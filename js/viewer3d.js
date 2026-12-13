@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/jsm/loaders/GLTFLoader.js';
 import { mergeVertices } from 'three/jsm/utils/BufferGeometryUtils.js';
+import { computeZones, BULGE, ZONES, MUSCLES_OF } from './muscles.js';
 import { createRig, makeMovements, HAS_3D, cycle } from './poses3d.js';
 
 export { HAS_3D };
@@ -11,15 +12,26 @@ async function init() {
   if (st) return st;
   if (loading) return loading;
   loading = (async () => {
+    const st0 = {};
     const gltf = await new GLTFLoader().loadAsync('./assets/models/male_base_mesh.glb');
     const model = gltf.scene;
     model.traverse(o => {
       if (o.isSkinnedMesh) {
-        // Normales lissées pour un rendu doux, matière mate.
+        // Normales lissées, volume musculaire léger, peinture par zones ; matière mate.
         const g = o.geometry; g.deleteAttribute('normal');
-        const m = mergeVertices(g, 1e-4); m.computeVertexNormals(); o.geometry = m;
-        o.material = new THREE.MeshStandardMaterial({ color: 0xc9c4e8, roughness: .88, metalness: 0 });
-        o.frustumCulled = false;
+        const m = mergeVertices(g, 1e-4); m.computeVertexNormals();
+        const names = o.skeleton.bones.map(b => b.name);
+        const Z = computeZones(m, names);
+        const P = m.attributes.position, N = m.attributes.normal;
+        for (let i = 0; i < P.count; i++) {
+          let d = 0; for (const k of ZONES) d += Z[k][i] * BULGE[k];
+          P.setXYZ(i, P.getX(i) + N.getX(i) * d, P.getY(i) + N.getY(i) * d, P.getZ(i) + N.getZ(i) * d);
+        }
+        m.computeVertexNormals();
+        m.setAttribute('color', new THREE.BufferAttribute(new Float32Array(P.count * 3).fill(1), 3));
+        o.geometry = m; o.userData.zones = Z;
+        o.material = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: .85, metalness: 0 });
+        o.frustumCulled = false; st0.mesh = o;
       }
     });
     const scene = new THREE.Scene();
@@ -39,12 +51,29 @@ async function init() {
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     const camera = new THREE.PerspectiveCamera(32, 1, .1, 50);
-    st = { scene, holder, props, rig, moves, renderer, camera, floor, ring, yaw: .3, cur: null, t0: performance.now(), raf: 0, host: null };
+    st = { scene, holder, props, rig, moves, renderer, camera, floor, ring, yaw: .3, cur: null, t0: performance.now(), raf: 0, host: null, mesh: st0.mesh };
     return st;
   })();
   return loading;
 }
 
+const BASE = [.64, .62, .80], PRIM = [1, .2, .16], SEC = [1, .62, .18];
+function paint(id, t = 0) {
+  const mesh = st.mesh, Z = mesh.userData.zones, col = mesh.geometry.attributes.color, mm = MUSCLES_OF[id];
+  const pulse = .9 + .1 * Math.sin(t * 4);
+  const n = col.count;
+  for (let i = 0; i < n; i++) {
+    let r = BASE[0], g = BASE[1], b = BASE[2];
+    if (mm) {
+      for (let pass = 0; pass < 2; pass++) for (const k of mm[pass]) {
+        const w = Math.min(1, Math.pow(Z[k][i], .55) * 1.15) * (pass ? .8 : pulse), c = pass ? SEC : PRIM;
+        r += (c[0] - r) * w; g += (c[1] - g) * w; b += (c[2] - b) * w;
+      }
+    }
+    col.setXYZ(i, r, g, b);
+  }
+  col.needsUpdate = true;
+}
 function mat(c) { return new THREE.MeshStandardMaterial({ color: c, roughness: .9, metalness: 0 }); }
 function buildProps(list = []) {
   const g = st.props; while (g.children.length) g.remove(g.children[0]);
@@ -68,8 +97,9 @@ function frame(now) {
   const m = st.cur, t = (now - st.t0) / 1000;
   const p = m.hold ? .5 : cycle(t, m.period);
   st.rig.apply(m.fn(p, t));
-  const c = m.cam, a = st.yaw;
-  const r = c.dist * 1.2;
+  if (!st.painted || now - st.painted > 60) { paint(st.id, t); st.painted = now; }
+  const c = m.cam, a = st.yaw + (st.touched ? 0 : Math.sin(t * .45) * .75);
+  const r = c.dist * .95;
   st.camera.position.set(c.target.x + Math.sin(a) * 0 + Math.sin(a) * r * .0, 0, 0);
   // Caméra orbitale centrée sur la cible, avec yaw ; yaw 0 = vue de profil côté droit (z+).
   st.camera.position.set(c.target.x + Math.sin(a) * r, c.target.y + .55, c.target.z + Math.cos(a) * r);
@@ -89,7 +119,7 @@ export async function show(host, id) {
   if (!host.isConnected) return false;
   const m = s.moves[id];
   cancelAnimationFrame(s.raf);
-  s.cur = m; s.host = host; s.yaw = m.yaw ?? .3; buildProps(m.props);
+  s.cur = m; s.host = host; s.id = id; s.painted = 0; s.touched = false; s.yaw = m.yaw ?? .3; buildProps(m.props);
   host.appendChild(s.renderer.domElement);
   s.renderer.domElement.className = 'v3d-canvas';
   host.classList.remove('loading');
@@ -97,7 +127,7 @@ export async function show(host, id) {
   if (!host._bound) {
     host._bound = true;
     let x0 = null;
-    host.addEventListener('pointerdown', e => { x0 = e.clientX; host.setPointerCapture(e.pointerId); });
+    host.addEventListener('pointerdown', e => { if (!s.touched) { s.yaw += Math.sin((performance.now() - s.t0) / 1000 * .45) * .75; s.touched = true; } x0 = e.clientX; host.setPointerCapture(e.pointerId); });
     host.addEventListener('pointermove', e => { if (x0 != null) { s.yaw -= (e.clientX - x0) * .012; x0 = e.clientX; } });
     const end = () => { x0 = null; };
     host.addEventListener('pointerup', end); host.addEventListener('pointercancel', end);
@@ -106,3 +136,4 @@ export async function show(host, id) {
   s.raf = requestAnimationFrame(frame);
   return true;
 }
+export function _debug() { return st; }

@@ -1,4 +1,5 @@
 // Routeur, fiche de compétence, objectifs, réglages.
+import { MUSCLES_OF, MUSCLE_LABEL } from './muscles.js';
 import * as S from './state.js';
 import { REGION, FOND, TIER_NAMES, byId, kids, regionOf, store, level, status, setLevel, toggleGoal, goalSteps, closure, MASTER_LEVEL, UNLOCK_LEVEL, MAX_GOALS } from './state.js';
 import { mountRegion } from './region.js';
@@ -122,7 +123,7 @@ function openSheet(id) {
   const steps = isGoal ? goalSteps(id).length : null;
   sheet.innerHTML = `
     <div class="grab"></div>
-    ${V3D_IDS.has(id) ? '<div class="v3d loading" id="v3d" aria-label="Démonstration 3D du mouvement"><span class="v3d-hint">⟲ glisser pour tourner</span></div>' : ''}
+    ${V3D_IDS.has(id) ? '<div class="v3d loading" id="v3d" aria-label="Démonstration 3D du mouvement"><span class="v3d-hint">⟲ glisser pour tourner</span></div>' + muscleChips(id) : ''}
     <h2>${esc(s.name)}</h2>
     <div class="meta"><span class="pill">${r.name}</span><span class="pill alt">${TIER_NAMES[s.tier]}</span>${s.landmark ? '<span class="pill alt">★ Emblématique</span>' : ''}${s.per_side ? '<span class="pill alt">Par côté</span>' : ''}</div>
     <div class="sub">Prérequis</div>
@@ -153,6 +154,11 @@ function openSheet(id) {
   });
 }
 const V3D_IDS = new Set(['push-up', 'incline-push-up', 'diamond-push-up', 'wall-push-up', 'pike-push-up', 'dip', 'support-hold', 'planche', 'planche-lean']);
+function muscleChips(id) {
+  const m = MUSCLES_OF[id]; if (!m) return '';
+  const chip = (k, c) => `<span class="mus ${c}">${MUSCLE_LABEL[k]}</span>`;
+  return `<div class="muscles">${m[0].map(k => chip(k, 'p')).join('')}${m[1].map(k => chip(k, 's')).join('')}</div>`;
+}
 let v3d = null;
 async function mount3d(id) {
   const host = $('#v3d'); if (!host) { v3d?.stop(); return; }

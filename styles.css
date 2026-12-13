@@ -204,3 +204,8 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .v3d.loading::after { content: ''; position: absolute; inset: 0; margin: auto; width: 28px; height: 28px; border-radius: 50%; border: 3px solid #6f63d8; border-top-color: transparent; animation: spin .8s linear infinite; }
 .v3d-hint { position: absolute; left: 12px; bottom: 8px; z-index: 1; font-size: 11px; color: #b9b3ee; opacity: .8; pointer-events: none; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+.muscles { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.mus { font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px; color: #fff; }
+.mus.p { background: #e0443a; }
+.mus.s { background: #c98a1c; }
