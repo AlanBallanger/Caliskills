@@ -97,10 +97,18 @@ function sectorImage() {
   return (sectorImg = `<image class="sectors" href="${cv.toDataURL()}" x="${X0}" y="${Y0}" width="${W}" height="${H}" preserveAspectRatio="none"/>`);
 }
 function sectors() {
-  const names = SECTORS.map(rid => { const p = sectorLabelAt(rid, 232), x = Math.min(352, Math.max(48, p.x));
-    return `<text class="sec-name" x="${x.toFixed(1)}" y="${(p.y + 5).toFixed(1)}" text-anchor="middle">${esc(REGION[rid].name)}</text>`; }).join('');
+  const names = SECTORS.map(rid => { const p = sectorLabelAt(rid, 232), x = Math.min(352, Math.max(48, p.x)) + (rid === 'legs' ? 4 : 0), st = regionStats(rid);
+    return `<g class="sec-label" transform="translate(${x.toFixed(1)} ${(p.y + (rid === 'legs' ? 62 : 0)).toFixed(1)})">
+      <g class="sec-ico" transform="translate(-11 -34)">${icon(rid, 22)}</g>
+      <text class="sec-name" y="-2" text-anchor="middle">${esc(REGION[rid].name)}</text>
+      <text class="sec-count" y="12" text-anchor="middle">${st.done ? `${st.done} / ${st.total}` : st.total} skills</text></g>`; }).join('');
   return { grads: '', halos: sectorImage(), names };
 }
+
+// Hexagone central (sommet vers le haut, angles arrondis).
+const HEX = (() => { const r = 52, rc = 9, v = [0, 1, 2, 3, 4, 5].map(i => { const a = (-90 + 60 * i) * Math.PI / 180; return [r * Math.cos(a), r * Math.sin(a)]; });
+  const to = (p, q) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); return [p[0] + (q[0] - p[0]) * rc / d, p[1] + (q[1] - p[1]) * rc / d]; };
+  return v.map((p, i) => { const a = to(p, v[(i + 5) % 6]), b = to(p, v[(i + 1) % 6]); return `${i ? 'L' : 'M'}${a[0].toFixed(1)} ${a[1].toFixed(1)}Q${p[0].toFixed(1)} ${p[1].toFixed(1)} ${b[0].toFixed(1)} ${b[1].toFixed(1)}`; }).join('') + 'Z'; })();
 
 export function hubMarkup() {
   const tot = totalStats();
@@ -115,11 +123,10 @@ export function hubMarkup() {
     ${sec.names}
     ${['push', 'pull', 'legs', 'core', 'balance'].map(cloud).join('')}
     <g class="center" transform="translate(${C.x} ${C.y})">
-      <circle r="38" class="c-bg"/>
-      <circle r="32" class="c-track"/>
-      <g class="c-arc" transform="translate(${-C.x} ${-C.y})">${arc(C.x, C.y, 32, tot.done / tot.total)}</g>
-      <text class="c-num" y="3" text-anchor="middle">${tot.done}</text>
-      <text class="c-sub" y="17" text-anchor="middle">/ ${tot.total}</text>
-      <text class="c-sub lbl" y="56" text-anchor="middle">maîtrisées</text>
+      <path class="c-glow" d="${HEX}"/>
+      <path class="c-bg" d="${HEX}"/>
+      <g class="c-bars"><rect x="-13" y="-31" width="6" height="10" rx="1.5"/><rect x="-3" y="-36" width="6" height="15" rx="1.5"/><rect x="7" y="-42" width="6" height="21" rx="1.5"/></g>
+      <text class="c-num" y="6" text-anchor="middle">${tot.done} / ${tot.total}</text>
+      <text class="c-sub" y="21" text-anchor="middle">skills</text>
     </g>`;
 }
