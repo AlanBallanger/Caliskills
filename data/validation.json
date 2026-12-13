@@ -1,0 +1,97 @@
+{
+ "skills": 472,
+ "dependencies": 580,
+ "landmarks": 35,
+ "expected": {
+  "skills": 472,
+  "dependencies": 580,
+  "landmarks": 35
+ },
+ "duplicate_ids": [],
+ "duplicate_edges": [],
+ "self_loops": 0,
+ "dangling_prerequisites": 0,
+ "cycle_nodes_remaining_after_toposort": 0,
+ "is_dag": true,
+ "roots_no_prerequisite": 32,
+ "isolated_nodes": [
+  "wrist-prep",
+  "shoulder-dislocate",
+  "wall-shoulder-opener",
+  "tuck-up-crunch",
+  "reverse-hyperextension",
+  "hyperextension",
+  "arch-hold",
+  "calf-raise",
+  "one-leg-deadlift",
+  "jumping-jack",
+  "mountain-climber",
+  "bear-crawl",
+  "jump-rope",
+  "squat-sky-reach"
+ ],
+ "leaf_nodes": 197,
+ "cross_category_edges": 44,
+ "cross_category_pairs": {
+  "core->pull": 10,
+  "push->pull": 17,
+  "core->push": 6,
+  "legs->push": 1,
+  "pull->push": 2,
+  "push->core": 3,
+  "legs->core": 1,
+  "pull->core": 3,
+  "push->legs": 1
+ },
+ "edges_going_to_lower_tier": 0,
+ "levels_not_increasing": [],
+ "by_category": {
+  "pull": 155,
+  "push": 156,
+  "core": 89,
+  "legs": 72
+ },
+ "by_tier": {
+  "1": 80,
+  "2": 99,
+  "3": 137,
+  "4": 107,
+  "5": 49
+ },
+ "by_category_tier": {
+  "core/1": 28,
+  "core/2": 20,
+  "core/3": 24,
+  "core/4": 14,
+  "core/5": 3,
+  "legs/1": 20,
+  "legs/2": 23,
+  "legs/3": 16,
+  "legs/4": 10,
+  "legs/5": 3,
+  "pull/1": 17,
+  "pull/2": 22,
+  "pull/3": 48,
+  "pull/4": 47,
+  "pull/5": 21,
+  "push/1": 15,
+  "push/2": 34,
+  "push/3": 49,
+  "push/4": 36,
+  "push/5": 22
+ },
+ "max_chain_depth": 14,
+ "units": {
+  "seconds": 128,
+  "reps": 344
+ },
+ "per_side_true": 92,
+ "skills_with_progression_text": 64,
+ "notes": [
+  "Schéma brut de la source : [id, nom, catégorie 0-3, palier 1-5, indices prérequis, emblématique 0/1, unité s/r, seuils 3 niveaux, unilatéral 0/1].",
+  "Tous les totaux publiés (472 / 580 / 35 / 32 racines / catégories / paliers) sont retrouvés exactement.",
+  "Graphe orienté acyclique, aucune arête vers un palier inférieur, profondeur maximale 14.",
+  "14 compétences isolées (échauffement, cardio, mobilité) : sans prérequis ni descendant.",
+  "Texte « ready » (condition de déblocage rédigée) disponible pour 64 compétences seulement."
+ ]
+}

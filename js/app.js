@@ -1,0 +1,205 @@
+// Routeur, fiche de compétence, objectifs, réglages.
+import * as S from './state.js';
+import { REGION, FOND, TIER_NAMES, byId, kids, regionOf, store, level, status, setLevel, toggleGoal, goalSteps, closure, MASTER_LEVEL, UNLOCK_LEVEL, MAX_GOALS } from './state.js';
+import { renderHub } from './hub.js';
+import { mountRegion } from './region.js';
+import { esc, icon } from './ui.js';
+
+const $ = s => document.querySelector(s);
+const view = $('#view'), sheet = $('#sheet'), title = $('#title'), headRight = $('#head-right');
+let map = null, selected = null, route = { name: 'hub' }, focusGoal = null;
+
+const meta = rid => rid === 'fond' ? FOND : REGION[rid];
+const unitLabel = s => s.unit === 'seconds' ? 's' : 'reps';
+const regionName = id => REGION[regionOf[id]].name;
+
+// ---------- Routage par hash ----------
+function parse() {
+  const h = location.hash.replace(/^#\/?/, '').split('/');
+  if (h[0] === 'r' && (REGION[h[1]] || h[1] === 'fond')) return { name: 'region', rid: h[1], focus: h[2] };
+  if (h[0] === 'goals') return { name: 'goals' };
+  if (h[0] === 'settings') return { name: 'settings' };
+  return { name: 'hub' };
+}
+const go = hash => { if (location.hash === hash) render(); else location.hash = hash; };
+addEventListener('hashchange', () => { closeSheet(); render(); });
+S.onChange(() => { if (route.name !== 'region') return; });
+
+function setNav() {
+  document.querySelectorAll('nav a').forEach(a => {
+    const on = a.dataset.nav === (route.name === 'region' ? 'hub' : route.name);
+    a.classList.toggle('on', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  });
+}
+
+function render() {
+  route = parse(); selected = null;
+  map?.destroy(); map = null;
+  setNav();
+  document.body.dataset.route = route.name;
+  if (route.name === 'hub') renderHome();
+  else if (route.name === 'region') renderRegion();
+  else if (route.name === 'goals') renderGoals();
+  else renderSettings();
+  view.scrollTop = 0;
+}
+
+// ---------- Accueil ----------
+function renderHome() {
+  title.textContent = 'Caliskills';
+  headRight.innerHTML = `<button class="icon-btn" id="search-btn" aria-label="Rechercher une compétence">${searchIcon}</button>`;
+  view.innerHTML = renderHub();
+  $('#search-btn').onclick = openSearch;
+  view.querySelectorAll('[data-region]').forEach(el => {
+    const open = () => go('#/r/' + el.dataset.region);
+    el.addEventListener('click', open);
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+  });
+  view.querySelectorAll('[data-skill]').forEach(el => el.addEventListener('click', () => openSheet(el.dataset.skill)));
+}
+const searchIcon = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>';
+
+// ---------- Région ----------
+function renderRegion() {
+  const m = meta(route.rid);
+  title.innerHTML = `<button class="back" id="back" aria-label="Retour à l'accueil">‹</button><span class="dot" style="background:${m.color}"></span>${m.name}`;
+  const st = S.regionStats(route.rid);
+  headRight.innerHTML = `<span class="count" style="--c:${m.color}">${st.done} / ${st.total}</span>`;
+  view.innerHTML = `<div class="map-wrap" id="map-host"></div>
+    <div class="zoom"><button id="zin" aria-label="Zoom avant">+</button><button id="zout" aria-label="Zoom arrière">−</button><button id="zfit" aria-label="Voir toute la région">⤢</button></div>
+    ${focusGoal && byId[focusGoal] ? `<button class="goal-chip" id="goal-chip">Objectif : ${esc(byId[focusGoal].name)} ✕</button>` : ''}`;
+  $('#back').onclick = () => go('#/');
+  map = mountRegion($('#map-host'), route.rid, { focusId: route.focus, onSelect: id => id ? openSheet(id) : closeSheet() });
+  $('#zin').onclick = () => map.zoom(1.35); $('#zout').onclick = () => map.zoom(1 / 1.35); $('#zfit').onclick = () => map.fit();
+  $('#goal-chip')?.addEventListener('click', () => { focusGoal = null; renderRegion(); });
+  applyHighlight();
+  if (route.focus && byId[route.focus]) openSheet(route.focus);
+}
+function goalPath() {
+  if (!focusGoal) return null;
+  return new Set([focusGoal, ...closure(focusGoal, 'pre')]);
+}
+function applyHighlight() { map?.highlight(selected, selected ? null : goalPath()); }
+
+// ---------- Fiche de compétence ----------
+const link = id => `<button data-go="${id}" style="--c:${REGION[regionOf[id]].color}">${esc(byId[id].name)}${map && !map.has(id) ? ` <small>· ${regionName(id)}</small>` : ''}</button>`;
+function openSheet(id) {
+  const prevScroll = sheet.scrollTop, prevId = selected;
+  selected = id;
+  const s = byId[id], r = REGION[regionOf[id]], ok = S.isUnlocked(id), l = level(id);
+  const isGoal = store.goals.includes(id);
+  sheet.style.setProperty('--c', r.color);
+  const steps = isGoal ? goalSteps(id).length : null;
+  sheet.innerHTML = `
+    <div class="grab"></div>
+    <h2>${esc(s.name)}</h2>
+    <div class="meta"><span class="pill">${r.name}</span><span class="pill alt">${TIER_NAMES[s.tier]}</span>${s.landmark ? '<span class="pill alt">★ Emblématique</span>' : ''}${s.per_side ? '<span class="pill alt">Par côté</span>' : ''}</div>
+    <div class="sub">Prérequis</div>
+    <div class="links">${s.prerequisites.length ? s.prerequisites.map(link).join('') : '<span>Aucun : point de départ libre</span>'}</div>
+    <div class="sub">Débloque</div>
+    <div class="links">${kids[id].length ? kids[id].map(link).join('') : '<span>Fin de branche</span>'}</div>
+    <div class="sub">Ma maîtrise</div>
+    <div class="levels">${[1, 2, 3].map(i => `<button class="lv ${l >= i ? 'on' : ''}" data-lv="${i}" ${ok ? '' : 'disabled'}>Niveau ${i}<small>${s.levels[i - 1]} ${unitLabel(s)}${s.per_side ? ' / côté' : ''}</small></button>`).join('')}</div>
+    <p class="note">${ok ? `Le niveau ${UNLOCK_LEVEL} débloque les compétences suivantes.` : `Atteignez le niveau ${UNLOCK_LEVEL} de tous les prérequis pour la débloquer.`}</p>
+    <div class="actions">
+      <button class="btn" id="goal">${isGoal ? 'Retirer des objectifs' : 'Ajouter aux objectifs'}</button>
+      ${isGoal ? '<button class="btn ghost" id="isolate">Voir le chemin</button>' : ''}
+      <button class="btn ghost" id="close">Fermer</button>
+    </div>`;
+  sheet.classList.add('open');
+  sheet.scrollTop = prevId === id ? prevScroll : 0;
+  sheet.querySelectorAll('[data-go]').forEach(b => b.onclick = () => goSkill(b.dataset.go));
+  sheet.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { const i = +b.dataset.lv; setLevel(id, l === i ? i - 1 : i); refresh(id); });
+  $('#goal').onclick = () => { if (!toggleGoal(id)) toast(`Vous avez déjà ${MAX_GOALS} objectifs`); openSheet(id); };
+  $('#isolate')?.addEventListener('click', () => { focusGoal = id; selected = null; closeSheet(); if (route.name === 'region') { renderRegion(); } else go('#/r/' + regionOf[id] + '/' + id); });
+  $('#close').onclick = closeSheet;
+  applyHighlight();
+}
+function closeSheet() { sheet.classList.remove('open'); selected = null; applyHighlight(); }
+function refresh(id) {
+  // Redessine l'écran courant en gardant la fiche ouverte.
+  if (route.name === 'region') { const keep = selected; renderRegion(); selected = keep; openSheet(id); }
+  else if (route.name === 'hub') { renderHome(); openSheet(id); }
+  else if (route.name === 'goals') { renderGoals(); openSheet(id); }
+}
+function goSkill(id) {
+  const rid = regionOf[id];
+  if (route.name === 'region' && map?.has(id)) { openSheet(id); map.centerOn(id, 1.05, 0.26); return; }
+  focusGoal = focusGoal; go('#/r/' + rid + '/' + id);
+}
+
+// ---------- Objectifs ----------
+function renderGoals() {
+  title.textContent = 'Objectifs'; headRight.innerHTML = `<span class="count">${store.goals.length} / ${MAX_GOALS}</span>`;
+  if (!store.goals.length) {
+    view.innerHTML = `<div class="page"><div class="empty"><h2>Aucun objectif</h2><p>Ouvrez une compétence et touchez « Ajouter aux objectifs » : l'app calcule alors toutes les étapes à franchir, dans l'ordre.</p><button class="btn" id="to-hub">Explorer la carte</button></div></div>`;
+    $('#to-hub').onclick = () => go('#/'); return;
+  }
+  view.innerHTML = `<div class="page">${store.goals.map(g => {
+    const s = byId[g], r = REGION[regionOf[g]], steps = goalSteps(g);
+    const total = closure(g, 'pre').size + 1, left = steps.length;
+    const next = steps.filter(i => S.isUnlocked(i));
+    return `<section class="goal" style="--c:${r.color}">
+      <header><div><h2>${esc(s.name)}</h2><span class="sub2">${r.name} · ${TIER_NAMES[s.tier]}</span></div><button class="icon-btn" data-rm="${g}" aria-label="Retirer l'objectif">✕</button></header>
+      <div class="bar"><i style="width:${Math.round(100 * (total - left) / total)}%"></i></div>
+      <p class="sub2">${left ? `${left} étape${left > 1 ? 's' : ''} restante${left > 1 ? 's' : ''} sur ${total}` : 'Objectif atteint'}</p>
+      ${next.length ? `<div class="sub">À travailler maintenant</div><div class="links">${next.slice(0, 6).map(i => `<button data-open="${i}" style="--c:${REGION[regionOf[i]].color}">${esc(byId[i].name)}</button>`).join('')}</div>` : ''}
+      <details><summary>Toutes les étapes</summary><ol class="steps">${steps.map(i => `<li class="${S.isUnlocked(i) ? 'ready' : ''}"><button data-open="${i}" style="--c:${REGION[regionOf[i]].color}">${esc(byId[i].name)}</button><small>${regionName(i)} · ${S.isUnlocked(i) ? 'prête' : 'verrouillée'}</small></li>`).join('')}</ol></details>
+      <button class="btn ghost" data-map="${g}">Voir sur la carte</button>
+    </section>`;
+  }).join('')}</div>`;
+  view.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { toggleGoal(b.dataset.rm); renderGoals(); });
+  view.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openSheet(b.dataset.open));
+  view.querySelectorAll('[data-map]').forEach(b => b.onclick = () => { focusGoal = b.dataset.map; go('#/r/' + regionOf[b.dataset.map] + '/' + b.dataset.map); });
+}
+
+// ---------- Réglages ----------
+function renderSettings() {
+  title.textContent = 'Réglages'; headRight.innerHTML = '';
+  const t = S.totalStats();
+  view.innerHTML = `<div class="page">
+    <section class="card"><h2>Ma progression</h2>
+      <p>${t.done} compétences maîtrisées sur ${t.total}. Les données restent sur cet appareil, sans compte.</p>
+      <label class="switch"><input type="checkbox" id="auto" ${store.auto ? 'checked' : ''}><span>Valider automatiquement les prérequis quand j'atteins le niveau ${UNLOCK_LEVEL}</span></label>
+    </section>
+    <section class="card"><h2>Sauvegarde</h2>
+      <div class="actions"><button class="btn" id="export">Exporter</button><label class="btn ghost file">Importer<input type="file" id="import" accept="application/json" hidden></label></div>
+    </section>
+    <section class="card danger"><h2>Réinitialiser</h2><p>Efface tous les niveaux et objectifs de cet appareil.</p><button class="btn ghost" id="reset">Tout effacer</button></section>
+    <p class="foot">Caliskills · version de travail. Jeu de données : ${t.total} compétences, 580 liens.</p>
+  </div>`;
+  $('#auto').onchange = e => S.setAuto(e.target.checked);
+  $('#export').onclick = () => {
+    const blob = new Blob([JSON.stringify({ levels: store.levels, goals: store.goals }, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'caliskills-progression.json'; a.click(); URL.revokeObjectURL(a.href);
+  };
+  $('#import').onchange = async e => {
+    try { S.importData(JSON.parse(await e.target.files[0].text())); toast('Progression importée'); renderSettings(); }
+    catch (err) { toast('Fichier invalide'); }
+  };
+  $('#reset').onclick = () => { if (confirm('Effacer toute la progression ?')) { S.resetAll(); renderSettings(); } };
+}
+
+// ---------- Recherche ----------
+function openSearch() {
+  const dlg = $('#search'); dlg.hidden = false;
+  const input = $('#q'), out = $('#results');
+  const show = () => {
+    const q = input.value.trim().toLowerCase();
+    const list = (q ? S.skills.filter(s => s.name.toLowerCase().includes(q)) : S.skills.filter(s => s.landmark)).slice(0, 40);
+    out.innerHTML = list.map(s => `<li><button data-id="${s.id}" style="--c:${REGION[regionOf[s.id]].color}"><span class="dot" style="background:${REGION[regionOf[s.id]].color}"></span>${esc(s.name)}<small>${regionName(s.id)} · ${TIER_NAMES[s.tier]}</small></button></li>`).join('') || '<li class="none">Aucune compétence trouvée</li>';
+  };
+  input.value = ''; show(); input.focus(); input.oninput = show;
+  out.onclick = e => { const b = e.target.closest('button'); if (!b) return; dlg.hidden = true; go('#/r/' + regionOf[b.dataset.id] + '/' + b.dataset.id); };
+  $('#search-close').onclick = () => { dlg.hidden = true; };
+}
+
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ---------- Démarrage ----------
+S.loadData().then(() => { render(); document.body.classList.add('ready'); }).catch(() => {
+  view.innerHTML = '<div class="page"><div class="empty"><h2>Chargement impossible</h2><p>Les données n\'ont pas pu être lues. Vérifiez la connexion puis rechargez.</p></div></div>';
+});
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
