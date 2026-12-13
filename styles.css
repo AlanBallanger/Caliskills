@@ -252,3 +252,6 @@ body.has-stage .scrim { opacity: 1; }
 .acc[open] .chev { transform: rotate(180deg); }
 .acc-body { padding: 2px 14px 14px; }
 .acc-body .note { margin-top: 10px; }
+
+.goal-cta { width: 100%; margin: 12px 0 4px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 0; border-radius: 20px; padding: 15px 16px; font-size: 16px; font-weight: 900; background: var(--gold); color: #2b2100; box-shadow: 0 6px 18px #ffc94d44; }
+.goal-cta.on { background: transparent; color: var(--gold); border: 2px solid var(--gold); box-shadow: none; }

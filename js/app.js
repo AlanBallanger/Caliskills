@@ -138,12 +138,12 @@ function openSheet(id) {
     <div class="sheet-in" id="sheet-in">
     <h2>${esc(s.name)}</h2>
     <div class="meta"><span class="pill">${r.name}</span><span class="pill alt">${TIER_NAMES[s.tier]}</span>${s.landmark ? '<span class="pill alt">★ Emblématique</span>' : ''}${s.per_side ? '<span class="pill alt">Par côté</span>' : ''}</div>
+    <button class="goal-cta${isGoal ? ' on' : ''}" id="goal"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>${isGoal ? '' : '<path d="M12 1v3M12 20v3M1 12h3M20 12h3"/>'}</svg>${isGoal ? 'Dans mes objectifs · Retirer' : 'Ajouter aux objectifs'}</button>
     ${s.prerequisites.length ? acc('pre', 'À maîtriser avant', 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3', s.prerequisites.map(p => byId[p].name).join(', '), `<div class="links">${s.prerequisites.map(link).join('')}</div>`) : ''}
     ${kids[id].length ? acc('next', 'Mène à', 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 6.8-1.3', kids[id].map(k => byId[k].name).join(', '), `<div class="links">${kids[id].map(link).join('')}</div>`) : ''}
     ${acc('lv', 'Ma maîtrise', 'M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.4 6.8 19.2l1-5.9L3.5 9.2l5.9-.8z', `Niveau ${l} sur 3`, `<div class="levels">${[1, 2, 3].map(i => `<button class="lv ${l >= i ? 'on' : ''}" data-lv="${i}" ${ok ? '' : 'disabled'}>Niveau ${i}<small>${s.levels[i - 1]} ${unitLabel(s)}${s.per_side ? ' / côté' : ''}</small></button>`).join('')}</div>
     <p class="note">${ok ? `Le niveau ${UNLOCK_LEVEL} débloque les compétences suivantes.` : `Atteignez le niveau ${UNLOCK_LEVEL} de tous les prérequis pour la débloquer.`}</p>`)}
     <div class="actions">
-      <button class="btn" id="goal">${isGoal ? 'Retirer des objectifs' : 'Ajouter aux objectifs'}</button>
       ${isGoal && !world ? '<button class="btn ghost" id="isolate">Voir le chemin</button>' : ''}
       <button class="btn ghost" id="close">Fermer</button>
     </div></div>`;
