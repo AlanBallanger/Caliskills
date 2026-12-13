@@ -1,10 +1,12 @@
 // Accueil : un centre, un badge Fondations et cinq régions (plus Préparation en pastille).
 import { REGION, FOND, regionStats, totalStats, nextUp, status, byId, level, MASTER_LEVEL } from './state.js';
 import { icon, esc } from './ui.js';
+import { pictogram, hasPictogram } from './figures.js';
+import { radialHas, curatedIds } from './radial.js';
 
 // Positions dans un repère 400 x 800.
 const C = { x: 200, y: 372 };
-const SPOTS = {
+export const SPOTS = {
   push:    { x: 98,  y: 232, minis: [[-58, 78], [-2, 94], [58, 74]] },
   pull:    { x: 302, y: 232, minis: [[-58, 74], [2, 94], [58, 78]] },
   legs:    { x: 98,  y: 478, minis: [[-60, 70], [-4, 86], [52, 62]] },
@@ -24,7 +26,7 @@ const arc = (cx, cy, r, frac) => {
 function cloud(rid) {
   const r = REGION[rid], sp = SPOTS[rid], st = regionStats(rid);
   const frac = st.total ? st.done / st.total : 0;
-  const minis = nextUp(rid, 3);
+  const minis = nextUp(rid, 3, radialHas(rid) ? curatedIds(rid) : null);
   const miniSvg = sp.minis.map(([dx, dy], i) => {
     const id = minis[i];
     const cx = sp.x + dx, cy = sp.y + dy;
@@ -33,7 +35,7 @@ function cloud(rid) {
     }
     const s = byId[id];
     return `<g transform="translate(${cx} ${cy})" class="mini ${status(id)}" data-skill="${id}" style="color:${r.color}" role="button" aria-label="${esc(s.name)}">
-      <circle r="${s.landmark ? 19 : 16}"/><text y="5" text-anchor="middle">${s.tier}</text>
+      <circle r="${s.landmark ? 19 : 16}"/>${hasPictogram(id) ? `<g transform="translate(-13 -13)">${pictogram(id, 26)}</g>` : `<text y="5" text-anchor="middle">${s.tier}</text>`}
       ${level(id) ? `<circle r="${s.landmark ? 19 : 16}" class="lvl" pathLength="3" stroke-dasharray="${level(id)} 3"/>` : ''}
     </g>`;
   }).join('');
@@ -52,13 +54,12 @@ function cloud(rid) {
   </g>`;
 }
 
-export function renderHub() {
+export function hubMarkup() {
   const tot = totalStats();
   const fs = regionStats('fond');
   const fdone = fs.done === fs.total;
   const prep = regionStats('prep');
   return `
-  <svg class="hub" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Carte des régions">
     <defs>
       <radialGradient id="core-glow"><stop offset="0" stop-color="#ffc94d" stop-opacity=".35"/><stop offset="1" stop-color="#ffc94d" stop-opacity="0"/></radialGradient>
     </defs>
@@ -85,6 +86,5 @@ export function renderHub() {
       <g transform="translate(-72 -10)">${icon('prep', 20)}</g>
       <text x="-46" y="5" class="pname2">Préparation</text>
       <text x="76" y="5" text-anchor="end" class="pcount">${prep.done}/${prep.total}</text>
-    </g>
-  </svg>`;
+    </g>`;
 }

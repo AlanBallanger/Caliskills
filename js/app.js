@@ -1,13 +1,15 @@
 // Routeur, fiche de compétence, objectifs, réglages.
 import * as S from './state.js';
 import { REGION, FOND, TIER_NAMES, byId, kids, regionOf, store, level, status, setLevel, toggleGoal, goalSteps, closure, MASTER_LEVEL, UNLOCK_LEVEL, MAX_GOALS } from './state.js';
-import { renderHub } from './hub.js';
 import { mountRegion } from './region.js';
+import { createWorld } from './world.js';
+import { radialHas, curatedIds } from './radial.js';
 import { esc, icon } from './ui.js';
 
 const $ = s => document.querySelector(s);
 const view = $('#view'), sheet = $('#sheet'), title = $('#title'), headRight = $('#head-right');
-let map = null, selected = null, route = { name: 'hub' }, focusGoal = null;
+let map = null, world = null, selected = null, route = { name: 'hub' }, focusGoal = null;
+const isWorldRoute = r => r.name === 'hub' || (r.name === 'region' && radialHas(r.rid));
 
 const meta = rid => rid === 'fond' ? FOND : REGION[rid];
 const unitLabel = s => s.unit === 'seconds' ? 's' : 'reps';
@@ -33,31 +35,59 @@ function setNav() {
 }
 
 function render() {
+  const prev = route, hadWorld = !!world;
   route = parse(); selected = null;
   map?.destroy(); map = null;
   setNav();
   document.body.dataset.route = route.name;
-  if (route.name === 'hub') renderHome();
-  else if (route.name === 'region') renderRegion();
-  else if (route.name === 'goals') renderGoals();
-  else renderSettings();
+  if (isWorldRoute(route)) { renderWorldRoute(hadWorld); }
+  else {
+    world?.destroy(); world = null;
+    document.body.dataset.mode = '';
+    if (route.name === 'region') renderRegion();
+    else if (route.name === 'goals') renderGoals();
+    else renderSettings();
+  }
   view.scrollTop = 0;
 }
 
-// ---------- Accueil ----------
-function renderHome() {
-  title.textContent = 'Caliskills';
-  headRight.innerHTML = `<button class="icon-btn" id="search-btn" aria-label="Rechercher une compétence">${searchIcon}</button>`;
-  view.innerHTML = renderHub();
-  $('#search-btn').onclick = openSearch;
-  view.querySelectorAll('[data-region]').forEach(el => {
-    const open = () => go('#/r/' + el.dataset.region);
-    el.addEventListener('click', open);
-    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
-  });
-  view.querySelectorAll('[data-skill]').forEach(el => el.addEventListener('click', () => openSheet(el.dataset.skill)));
-}
+// ---------- Accueil et régions radiales (même écran, zoom continu) ----------
 const searchIcon = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg>';
+function renderWorldRoute(hadWorld) {
+  const inRegion = route.name === 'region';
+  if (!world) {
+    view.innerHTML = `<div class="world-wrap" id="world-host"></div>
+      <div class="notice" id="notice" hidden></div>
+      <div class="count-pill" id="count-pill" hidden><b id="pill-n"></b><span>skills</span></div>
+      <div class="zoom" id="zoom" hidden><button id="zin" aria-label="Zoom avant">+</button><button id="zout" aria-label="Zoom arrière">−</button></div>`;
+    world = createWorld($('#world-host'), {
+      onRegion: rid => go('#/r/' + rid),
+      onSkill: id => openSheet(id),
+      onSelect: id => (id ? openSheet(id) : closeSheet()),
+      onExit: () => go('#/'),
+    });
+    $('#zin').onclick = () => world.zoomBy(1.35);
+    $('#zout').onclick = () => world.zoomBy(1 / 1.35);
+  }
+  if (inRegion) {
+    const m = meta(route.rid), st = S.regionStats(route.rid);
+    title.innerHTML = `<button class="back" id="back" aria-label="Retour à l'accueil">‹</button><span class="dot" style="background:${m.color}"></span>${m.name}`;
+    headRight.innerHTML = `<span class="count" style="--c:${m.color}">${st.done} / ${st.total}</span>`;
+    $('#back').onclick = () => go('#/');
+    const n = curatedIds(route.rid).length;
+    $('#notice').textContent = `Aperçu : ${n} compétences clés sur ${st.total}`;
+    const t = S.totalStats(); $('#pill-n').textContent = `${t.done} / ${t.total}`;
+    world.goRegion(route.rid, hadWorld);
+  } else {
+    title.textContent = 'Caliskills';
+    headRight.innerHTML = `<button class="icon-btn" id="search-btn" aria-label="Rechercher une compétence">${searchIcon}</button>`;
+    $('#search-btn').onclick = openSearch;
+    world.goHub(hadWorld);
+  }
+  document.body.dataset.mode = inRegion ? 'region' : 'hub';
+  $('#notice').hidden = !inRegion; $('#count-pill').hidden = !inRegion; $('#zoom').hidden = !inRegion;
+  if (inRegion && route.focus && byId[route.focus]) openSheet(route.focus);
+}
 
 // ---------- Région ----------
 function renderRegion() {
@@ -79,10 +109,10 @@ function goalPath() {
   if (!focusGoal) return null;
   return new Set([focusGoal, ...closure(focusGoal, 'pre')]);
 }
-function applyHighlight() { map?.highlight(selected, selected ? null : goalPath()); }
+function applyHighlight() { if (world) world.highlight(selected); else map?.highlight(selected, selected ? null : goalPath()); }
 
 // ---------- Fiche de compétence ----------
-const link = id => `<button data-go="${id}" style="--c:${REGION[regionOf[id]].color}">${esc(byId[id].name)}${map && !map.has(id) ? ` <small>· ${regionName(id)}</small>` : ''}</button>`;
+const link = id => `<button data-go="${id}" style="--c:${REGION[regionOf[id]].color}">${esc(byId[id].name)}${(map && !map.has(id)) || (world && route.name === 'region' && regionOf[id] !== route.rid) ? ` <small>· ${regionName(id)}</small>` : ''}</button>`;
 function openSheet(id) {
   const prevScroll = sheet.scrollTop, prevId = selected;
   selected = id;
@@ -103,7 +133,7 @@ function openSheet(id) {
     <p class="note">${ok ? `Le niveau ${UNLOCK_LEVEL} débloque les compétences suivantes.` : `Atteignez le niveau ${UNLOCK_LEVEL} de tous les prérequis pour la débloquer.`}</p>
     <div class="actions">
       <button class="btn" id="goal">${isGoal ? 'Retirer des objectifs' : 'Ajouter aux objectifs'}</button>
-      ${isGoal ? '<button class="btn ghost" id="isolate">Voir le chemin</button>' : ''}
+      ${isGoal && !world ? '<button class="btn ghost" id="isolate">Voir le chemin</button>' : ''}
       <button class="btn ghost" id="close">Fermer</button>
     </div>`;
   sheet.classList.add('open');
@@ -114,18 +144,32 @@ function openSheet(id) {
   $('#isolate')?.addEventListener('click', () => { focusGoal = id; selected = null; closeSheet(); if (route.name === 'region') { renderRegion(); } else go('#/r/' + regionOf[id] + '/' + id); });
   $('#close').onclick = closeSheet;
   applyHighlight();
+  // En vue radiale, on ramène le nœud dans la partie visible au-dessus de la fiche.
+  if (world && world.mode === 'region') requestAnimationFrame(() => {
+    const room = view.getBoundingClientRect().height - sheet.getBoundingClientRect().height;
+    if (room > 120) world.focusNode(id, room);
+  });
 }
 function closeSheet() { sheet.classList.remove('open'); selected = null; applyHighlight(); }
 function refresh(id) {
   // Redessine l'écran courant en gardant la fiche ouverte.
-  if (route.name === 'region') { const keep = selected; renderRegion(); selected = keep; openSheet(id); }
-  else if (route.name === 'hub') { renderHome(); openSheet(id); }
+  if (world) {
+    world.update();
+    if (route.name === 'region') {
+      const st = S.regionStats(route.rid), t = S.totalStats();
+      headRight.innerHTML = `<span class="count" style="--c:${meta(route.rid).color}">${st.done} / ${st.total}</span>`;
+      $('#pill-n').textContent = `${t.done} / ${t.total}`;
+    }
+    openSheet(id);
+  }
+  else if (route.name === 'region') { const keep = selected; renderRegion(); selected = keep; openSheet(id); }
   else if (route.name === 'goals') { renderGoals(); openSheet(id); }
 }
 function goSkill(id) {
   const rid = regionOf[id];
+  if (world && route.name === 'region' && rid === route.rid) { openSheet(id); return; }
   if (route.name === 'region' && map?.has(id)) { openSheet(id); map.centerOn(id, 1.05, 0.26); return; }
-  focusGoal = focusGoal; go('#/r/' + rid + '/' + id);
+  go('#/r/' + rid + '/' + id);
 }
 
 // ---------- Objectifs ----------

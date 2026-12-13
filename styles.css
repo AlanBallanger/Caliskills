@@ -162,3 +162,39 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
   .top, main, .bar-nav { width: 100%; max-width: 560px; }
   .bar-nav { border-radius: 20px 20px 0 0; }
 }
+
+/* ---------- Monde : accueil + vue radiale ---------- */
+.world-wrap { position: absolute; inset: 0; }
+.world { width: 100%; height: 100%; display: block; touch-action: none; }
+[data-mode=region] .world { cursor: grab; }
+.world .hub { }
+.hub .region.prep svg { color: currentColor; }
+.count-pill { position: absolute; left: 14px; bottom: 14px; display: flex; align-items: baseline; gap: 8px; background: #14123ad9; border: 2px solid var(--line); border-radius: 999px; padding: 8px 18px; font-weight: 800; backdrop-filter: blur(6px); }
+.count-pill b { font-size: 24px; color: var(--gold); font-variant-numeric: tabular-nums; }
+.count-pill span { color: var(--muted); font-size: 14px; }
+.notice { position: absolute; left: 50%; top: 4px; transform: translateX(-50%); background: #14123ad9; border: 2px solid var(--line); border-radius: 999px; padding: 5px 14px; font-size: 12px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.sheet[data-x] { }
+
+/* Vue radiale */
+.rad text { font-family: var(--font); }
+.rad .ring { fill: none; stroke: #ffffff12; stroke-width: 1.5; }
+.rad .ring-label { font-size: 10px; font-weight: 800; letter-spacing: 1px; fill: #ffffff3a; }
+.rad .edge { fill: none; stroke: #6a66c4; stroke-width: 3; opacity: .55; stroke-linecap: round; }
+.rad .edge.skip { stroke-dasharray: 2 7; }
+.rad .edge.done { stroke: #c9c4ff; opacity: .9; }
+.rad .edge.hot { stroke: var(--gold); stroke-width: 4.5; opacity: 1; }
+.rad .edge.dim { opacity: .07; }
+.rad .node { cursor: pointer; transition: opacity .15s; }
+.rad .node.dim { opacity: .17; }
+.rad .node .halo { fill: none; stroke-width: 2.4; stroke-dasharray: 2 6; stroke-linecap: round; opacity: .85; }
+.rad .node.sel .body { stroke: #fff; stroke-width: 3.5; }
+.rad .node .label { display: none; font-size: 11.5px; font-weight: 800; fill: #d6d2f7; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
+.rad .node.rel .label, .rad .node.sel .label { fill: #fff; }
+.rad .node .tick { fill: var(--gold); stroke: var(--bg); stroke-width: 2; }
+.rad .node .tickmark { stroke: #2b2100; stroke-width: 2.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.rad .medal-name { font-size: 15px; font-weight: 900; fill: #fff; }
+.world[data-zoom=near] .rad .node .label { display: block; }
+.rad .node.landmark .label, .rad .node.sel .label, .rad .node.rel .label { display: block; }
+.rad .edge { stroke: #7f7ae0; opacity: .7; }
+
+[hidden] { display: none !important; }

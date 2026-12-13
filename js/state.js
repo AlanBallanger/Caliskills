@@ -118,8 +118,9 @@ export function goalSteps(goal) {
 }
 
 // Prochaines compétences à travailler dans une région : débloquées et non maîtrisées, repères d'abord.
-export function nextUp(rid, n = 3) {
-  const ids = idsOf(rid).filter(i => status(i) === 'open' || status(i) === 'progress');
+export function nextUp(rid, n = 3, only = null) {
+  const keep = only ? new Set(only) : null;
+  const ids = idsOf(rid).filter(i => !keep || keep.has(i)).filter(i => status(i) === 'open' || status(i) === 'progress');
   ids.sort((a, b) => (status(b) === 'progress') - (status(a) === 'progress') || byId[b].landmark - byId[a].landmark || byId[a].tier - byId[b].tier);
   return ids.slice(0, n);
 }

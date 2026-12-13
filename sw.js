@@ -1,8 +1,8 @@
 // Hors ligne : l'enveloppe de l'app et les données sont mises en cache à l'installation.
 // Changer VERSION à chaque livraison pour renouveler le cache.
-const VERSION = 'caliskills-v1';
+const VERSION = 'caliskills-v2';
 const SHELL = ['./', './index.html', './styles.css', './manifest.webmanifest',
-  './js/app.js', './js/state.js', './js/hub.js', './js/region.js', './js/layout.js', './js/ui.js',
+  './js/app.js', './js/state.js', './js/hub.js', './js/region.js', './js/layout.js', './js/ui.js', './js/world.js', './js/radial.js', './js/figures.js',
   './data/skills.json', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
