@@ -65,29 +65,40 @@ function renderWorldRoute(hadWorld) {
       onRegion: rid => go('#/r/' + rid),
       onSkill: id => openSheet(id),
       onSelect: id => (id ? openSheet(id) : closeSheet()),
-      onExit: () => go('#/'),
+      onMode: rid => syncMode(rid),
     });
     $('#zin').onclick = () => world.zoomBy(1.35);
     $('#zout').onclick = () => world.zoomBy(1 / 1.35);
   }
+  worldChrome(inRegion ? route.rid : null);
+  if (inRegion) world.goRegion(route.rid, hadWorld); else world.goHub(hadWorld);
+  if (inRegion && route.focus && byId[route.focus]) openSheet(route.focus);
+}
+
+// En-tête et pastilles selon la région au centre de l'écran (ou l'accueil).
+function worldChrome(rid) {
+  const inRegion = !!rid;
   if (inRegion) {
-    const m = meta(route.rid), st = S.regionStats(route.rid);
+    const m = meta(rid), st = S.regionStats(rid);
     title.innerHTML = `<button class="back" id="back" aria-label="Retour à l'accueil">‹</button><span class="dot" style="background:${m.color}"></span>${m.name}`;
     headRight.innerHTML = `<span class="count" style="--c:${m.color}">${st.done} / ${st.total}</span>`;
     $('#back').onclick = () => go('#/');
-    const n = curatedIds(route.rid).length;
-    $('#notice').textContent = `Aperçu : ${n} compétences clés sur ${st.total}`;
+    $('#notice').textContent = `Aperçu : ${curatedIds(rid).length} compétences clés sur ${st.total}`;
     const t = S.totalStats(); $('#pill-n').textContent = `${t.done} / ${t.total}`;
-    world.goRegion(route.rid, hadWorld);
   } else {
     title.textContent = 'Caliskills';
     headRight.innerHTML = `<button class="icon-btn" id="search-btn" aria-label="Rechercher une compétence">${searchIcon}</button>`;
     $('#search-btn').onclick = openSearch;
-    world.goHub(hadWorld);
   }
   document.body.dataset.mode = inRegion ? 'region' : 'hub';
   $('#notice').hidden = !inRegion; $('#count-pill').hidden = !inRegion; $('#zoom').hidden = !inRegion;
-  if (inRegion && route.focus && byId[route.focus]) openSheet(route.focus);
+}
+// Le geste a changé la région courante : on met à jour l'écran et l'adresse sans relancer l'animation.
+function syncMode(rid) {
+  route = rid ? { name: 'region', rid } : { name: 'hub' };
+  history.replaceState(null, '', rid ? '#/r/' + rid : '#/');
+  if (!rid) closeSheet();
+  worldChrome(rid);
 }
 
 // ---------- Région ----------

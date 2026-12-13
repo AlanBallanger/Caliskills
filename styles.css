@@ -181,11 +181,12 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .rad .ring-label { font-size: 10px; font-weight: 800; letter-spacing: 1px; fill: #ffffff3a; }
 .rad .edge { fill: none; stroke: #6a66c4; stroke-width: 3; opacity: .55; stroke-linecap: round; }
 .rad .edge.skip { stroke-dasharray: 2 7; }
-.rad .edge.done { stroke: #c9c4ff; opacity: .9; }
-.rad .edge.hot { stroke: var(--gold); stroke-width: 4.5; opacity: 1; }
-.rad .edge.dim { opacity: .07; }
-.rad .node { cursor: pointer; transition: opacity .15s; }
-.rad .node.dim { opacity: .17; }
+.rad .edge.done { stroke: #c9c4ff; opacity: calc(var(--lod, 1) * .9); }
+.rad .edge.hot { stroke: var(--gold); stroke-width: 4.5; opacity: var(--lod, 1); }
+.rad .edge.dim { opacity: calc(var(--lod, 1) * .07); }
+.rad .node { cursor: pointer; opacity: var(--lod, 1); }
+.rad .off { pointer-events: none; }
+.rad .node.dim { opacity: calc(var(--lod, 1) * .17); }
 .rad .node .halo { fill: none; stroke-width: 2.4; stroke-dasharray: 2 6; stroke-linecap: round; opacity: .85; }
 .rad .node.sel .body { stroke: #fff; stroke-width: 3.5; }
 .rad .node .label { display: none; font-size: 11.5px; font-weight: 800; fill: #d6d2f7; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
@@ -194,8 +195,9 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .rad .node .tickmark { stroke: #2b2100; stroke-width: 2.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .rad .medal-name { font-size: 15px; font-weight: 900; fill: #fff; }
 .world[data-zoom=near] .rad .node .label { display: block; }
-.rad .node.landmark .label, .rad .node.sel .label, .rad .node.rel .label { display: block; }
-.rad .edge { stroke: #7f7ae0; opacity: .7; }
+.rad .node.sel .label, .rad .node.rel .label { display: block; }
+.rad .edge { stroke: #7f7ae0; opacity: calc(var(--lod, 1) * .7); }
+.rad .edge.skip { display: none; } .rad .edge.skip.hot { display: inline; }
 
 [hidden] { display: none !important; }
 

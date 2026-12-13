@@ -22,8 +22,12 @@ const CURATED = {
 
 export const radialHas = rid => rid in CURATED;
 export const curatedIds = rid => (CURATED[rid] || []).map(c => c[0]);
-const ringR = t => 96 + (t - 1) * 52;
-export const FIT_RADIUS = ringR(3) + 40;   // le cadrage de départ montre jusqu'au palier 3
+const ringR = t => 104 + (t - 1) * 60;
+export const FIT_RADIUS = ringR(3) + 38;
+export const radialRegions = () => Object.keys(CURATED);
+// Zoom (facteur de la caméra) à partir duquel un nœud apparaît : le palier le plus bas d'abord, les emblématiques plus tôt.
+const THR = [0, 2.6, 3.8, 5.2, 6.6, 7.6];
+export const lodOf = id => THR[byId[id].tier] - (byId[id].landmark ? 1.2 : 0);   // le cadrage de départ montre jusqu'au palier 3
 const rad = a => a * Math.PI / 180;
 
 export function radialPos(rid, id) {
@@ -61,8 +65,8 @@ export function radialMarkup(rid) {
   const pos = Object.fromEntries(ids.map(id => [id, radialPos(rid, id)]));
   const edgeSvg = edges.map(([a, b, direct]) => {
     const A = pos[a], B = pos[b];
-    const mx = (A.x + B.x) / 2 * .62, my = (A.y + B.y) / 2 * .62;
-    return `<path class="edge${direct ? '' : ' skip'}" data-a="${a}" data-b="${b}" d="M${A.x.toFixed(1)} ${A.y.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${B.x.toFixed(1)} ${B.y.toFixed(1)}"/>`;
+    const mx = (A.x + B.x) / 2 * .8, my = (A.y + B.y) / 2 * .8;
+    return `<path class="edge${direct ? '' : ' skip'}" data-lod="${Math.max(lodOf(a), lodOf(b)).toFixed(2)}" data-a="${a}" data-b="${b}" d="M${A.x.toFixed(1)} ${A.y.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${B.x.toFixed(1)} ${B.y.toFixed(1)}"/>`;
   }).join('');
 
   const rings = [1, 2, 3, 4, 5].map(t => {
@@ -77,7 +81,7 @@ export function radialMarkup(rid) {
     const locked = st === 'locked';
     const fill = locked ? '#1b1f45' : st === 'open' ? '#161a38' : col + (st === 'mastered' ? '66' : '3a');
     const picSize = r * 1.6;
-    return `<g class="node st-${st}${s.landmark ? ' landmark' : ''}" data-skill="${id}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})" role="button" aria-label="${esc(s.name)}" style="color:${locked ? '#98a0ea' : col}">
+    return `<g class="node st-${st}${s.landmark ? ' landmark' : ''}" data-skill="${id}" data-lod="${lodOf(id).toFixed(2)}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})" role="button" aria-label="${esc(s.name)}" style="color:${locked ? '#98a0ea' : col}">
       ${s.landmark ? `<circle class="halo" r="${r + 7}" stroke="${col}"/>` : ''}
       <circle class="body" r="${r}" fill="${fill}"/>
       ${levelRing(r, col, l, locked)}
@@ -92,5 +96,5 @@ export function radialMarkup(rid) {
       <g transform="translate(-15 -30)" style="color:#fff">${icon(rid, 30)}</g>
       <text y="26" text-anchor="middle" class="medal-name">${meta.name}</text>
     </g>`;
-  return `${rings}<g class="edges">${edgeSvg}</g>${center}<g class="nodes">${nodes}</g>`;
+  return `<g class="rad" data-rid="${rid}">${rings}<g class="edges">${edgeSvg}</g>${center}<g class="nodes">${nodes}</g></g>`;
 }
