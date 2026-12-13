@@ -1,5 +1,5 @@
 // Routeur, fiche de compétence, objectifs, réglages.
-import { MUSCLES_OF, MUSCLE_LABEL } from './muscles.js';
+import { MUSCLES_OF, MUSCLE_LABEL, MOVE3D } from './muscles.js';
 import * as S from './state.js';
 import { REGION, FOND, TIER_NAMES, byId, kids, regionOf, store, level, status, setLevel, toggleGoal, goalSteps, closure, MASTER_LEVEL, UNLOCK_LEVEL, MAX_GOALS } from './state.js';
 import { mountRegion } from './region.js';
@@ -164,7 +164,7 @@ function openSheet(id) {
     if (room > 120) world.focusNode(id, room);
   });
 }
-const V3D_IDS = new Set(['push-up', 'incline-push-up', 'diamond-push-up', 'wall-push-up', 'pike-push-up', 'dip', 'support-hold', 'planche', 'planche-lean']);
+const V3D_IDS = new Set(Object.keys(MOVE3D));
 function muscleChips(id) {
   const m = MUSCLES_OF[id]; if (!m) return '';
   const chip = (k, c) => `<span class="mus ${c}">${MUSCLE_LABEL[k]}</span>`;
@@ -234,6 +234,7 @@ function renderSettings() {
     <section class="card"><h2>Sauvegarde</h2>
       <div class="actions"><button class="btn" id="export">Exporter</button><label class="btn ghost file">Importer<input type="file" id="import" accept="application/json" hidden></label></div>
     </section>
+    <section class="card"><h2>Crédits</h2><p>Modèle anatomique 3D : human-muscle-rig © 2026 Robin Neubauer, licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Adapté de BodyParts3D, © The Database Center for Life Science, licence CC BY 4.0. Rendu avec three.js (MIT).</p></section>
     <section class="card danger"><h2>Réinitialiser</h2><p>Efface tous les niveaux et objectifs de cet appareil.</p><button class="btn ghost" id="reset">Tout effacer</button></section>
     <p class="foot">Caliskills · version de travail. Jeu de données : ${t.total} compétences, 580 liens.</p>
   </div>`;
