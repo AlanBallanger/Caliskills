@@ -71,14 +71,28 @@ function cloud(rid) {
   </g>`;
 }
 
+// Secteurs : un halo de la couleur de chaque région, qui s'estompe vers l'extérieur et se fond dans ses voisins.
+const SECTORS = ['push', 'pull', 'legs', 'core', 'balance'];
+function sectors() {
+  const grads = SECTORS.map(rid => `<radialGradient id="sec-${rid}"><stop offset="0" stop-color="${REGION[rid].color}" stop-opacity=".42"/><stop offset=".55" stop-color="${REGION[rid].color}" stop-opacity=".2"/><stop offset="1" stop-color="${REGION[rid].color}" stop-opacity="0"/></radialGradient>`).join('');
+  const halos = SECTORS.map(rid => `<circle cx="${SPOTS[rid].x}" cy="${SPOTS[rid].y}" r="${rid === 'balance' ? 130 : 150}" fill="url(#sec-${rid})"/>`).join('');
+  // Nom du secteur sur son bord extérieur, à l'opposé du centre.
+  const names = SECTORS.map(rid => { const sp = SPOTS[rid], dx = sp.x - C.x, dy = sp.y - C.y, d = Math.hypot(dx, dy), k = rid === 'balance' ? 118 : 108;
+    return `<text class="sec-name" x="${(sp.x + dx / d * k).toFixed(1)}" y="${(sp.y + dy / d * k + 5).toFixed(1)}" text-anchor="middle" style="fill:${REGION[rid].color}">${esc(REGION[rid].name)}</text>`; }).join('');
+  return { grads, halos, names };
+}
+
 export function hubMarkup() {
   const tot = totalStats();
-  const prep = regionStats('prep');
+  const sec = sectors();
   return `
     <defs>
       <radialGradient id="core-glow"><stop offset="0" stop-color="#ffc94d" stop-opacity=".35"/><stop offset="1" stop-color="#ffc94d" stop-opacity="0"/></radialGradient>
+      ${sec.grads}
     </defs>
+    <g class="sectors">${sec.halos}</g>
     <circle cx="${C.x}" cy="${C.y}" r="90" fill="url(#core-glow)"/>
+    ${sec.names}
     ${['push', 'pull', 'legs', 'core', 'balance'].map(cloud).join('')}
     <g class="center" transform="translate(${C.x} ${C.y})">
       <circle r="38" class="c-bg"/>
@@ -87,11 +101,5 @@ export function hubMarkup() {
       <text class="c-num" y="3" text-anchor="middle">${tot.done}</text>
       <text class="c-sub" y="17" text-anchor="middle">/ ${tot.total}</text>
       <text class="c-sub lbl" y="56" text-anchor="middle">maîtrisées</text>
-    </g>
-    <g class="region prep" data-region="prep" transform="translate(270 752)" style="color:${REGION.prep.color}" role="button" tabindex="0" aria-label="Préparation : ${prep.done} sur ${prep.total}">
-      <rect class="pillbtn" x="-84" y="-18" width="168" height="36" rx="18"/>
-      <g transform="translate(-72 -10)">${icon('prep', 20)}</g>
-      <text x="-46" y="5" class="pname2">Préparation</text>
-      <text x="76" y="5" text-anchor="end" class="pcount">${prep.done}/${prep.total}</text>
     </g>`;
 }

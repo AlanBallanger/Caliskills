@@ -35,6 +35,8 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .hub { width: 100%; height: 100%; display: block; }
 .hub text { font-family: var(--font); fill: var(--text); }
 .hub .spoke { fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; opacity: .75; }
+.hub .sectors { pointer-events: none; }
+.hub .sec-name { font-weight: 900; font-size: 15px; letter-spacing: 2px; text-transform: uppercase; opacity: .55; pointer-events: none; }
 .hub .spoke.fond { stroke: var(--gold); }
 .hub .mini-link { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-dasharray: 2 5; stroke-linecap: round; opacity: .55; }
 .hub .region { cursor: pointer; }
