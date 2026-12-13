@@ -170,6 +170,7 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 /* Zoomé sur une catégorie : pas de bandeau, la carte prend tout l'écran. */
 [data-mode=region] .top { display: none; }
 [data-mode=region] main { padding-top: env(safe-area-inset-top); }
+[data-mode=region] .scrim { top: 0; }
 .world .hub { }
 .hub .region.prep svg { color: currentColor; }
 .count-pill { position: absolute; left: 14px; bottom: 14px; display: flex; align-items: baseline; gap: 8px; background: #14123ad9; border: 2px solid var(--c, var(--line)); border-radius: 999px; padding: 8px 18px; font-weight: 800; backdrop-filter: blur(6px); }
