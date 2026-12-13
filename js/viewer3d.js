@@ -94,9 +94,14 @@ function frame(now) {
   if (!st.host || !st.cur) return;
   const m = st.cur, t = (now - st.t0) / 1000;
   if (m.clipData) applyClip(st, m.clipData, t % m.clipData.duration);
+  // La caméra suit le milieu du corps (bassin), pas les pieds ; légèrement amortie pour ne pas trembler.
+  st.model.updateMatrixWorld(true);
+  const pv = st.bones.pelvis.getWorldPosition(new THREE.Vector3());
+  if (!st.focus) st.focus = pv.clone(); else st.focus.lerp(pv, .12);
+  const fx = st.focus.x, fy = Math.max(.3, st.focus.y * .8), fz = st.focus.z;
   const a = st.yaw + (st.touched ? 0 : Math.sin(t * .4) * .6), r = 2.55;
-  st.camera.position.set(Math.sin(a) * r, .85, Math.cos(a) * r);
-  st.camera.lookAt(0, .42, 0);
+  st.camera.position.set(fx + Math.sin(a) * r, fy + .45, fz + Math.cos(a) * r);
+  st.camera.lookAt(fx, fy, fz);
   st.renderer.render(st.scene, st.camera);
   st.raf = requestAnimationFrame(frame);
 }
@@ -116,7 +121,7 @@ export async function show(host, id) {
   s.bones.root.position.copy(s.restRoot);
   if (mv.pose) applyPose(s, s.meta.poses[mv.pose]);
   paint(s, id);
-  s.cur = { clipData }; s.host = host; s.touched = false; s.yaw = mv.yaw ?? 1;
+  s.focus = null; s.cur = { clipData }; s.host = host; s.touched = false; s.yaw = mv.yaw ?? 1;
   host.appendChild(s.renderer.domElement);
   s.renderer.domElement.className = 'v3d-canvas';
   host.classList.remove('loading');
