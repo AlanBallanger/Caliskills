@@ -124,7 +124,7 @@ function applyHighlight() { if (world) world.highlight(selected); else map?.high
 const link = id => `<button data-go="${id}" style="--c:${REGION[regionOf[id]].color}">${esc(byId[id].name)}${(map && !map.has(id)) || (world && route.name === 'region' && regionOf[id] !== route.rid) ? ` <small>· ${regionName(id)}</small>` : ''}</button>`;
 const accOpen = new Set(['lv']);
 // Section dépliable de la fiche (l'état ouvert/fermé est conservé d'une fiche à l'autre).
-const acc = (key, label, path, count, body) => `<details class="acc" data-acc="${key}" ${accOpen.has(key) ? 'open' : ''}><summary><span class="ai"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg></span><b>${label}</b><em>${count}</em><svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></summary><div class="acc-body">${body}</div></details>`;
+const acc = (key, label, path, count, body) => `<details class="acc" data-acc="${key}" ${accOpen.has(key) ? 'open' : ''}><summary><span class="ai"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg></span><span class="at"><b>${label}</b><small>${esc(String(count))}</small></span><span class="cv"><svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></summary><div class="acc-body">${body}</div></details>`;
 function openSheet(id) {
   const prevScroll = $('#sheet-in')?.scrollTop || 0, prevId = selected;
   selected = id;
@@ -138,9 +138,9 @@ function openSheet(id) {
     <div class="sheet-in" id="sheet-in">
     <h2>${esc(s.name)}</h2>
     <div class="meta"><span class="pill">${r.name}</span><span class="pill alt">${TIER_NAMES[s.tier]}</span>${s.landmark ? '<span class="pill alt">★ Emblématique</span>' : ''}${s.per_side ? '<span class="pill alt">Par côté</span>' : ''}</div>
-    ${acc('pre', 'Prérequis', 'M5 12l5 5L20 7', s.prerequisites.length || '', `<div class="links">${s.prerequisites.length ? s.prerequisites.map(link).join('') : '<span>Aucun : point de départ libre</span>'}</div>`)}
-    ${acc('next', 'Débloque', 'M5 12h14M13 6l6 6-6 6', kids[id].length || '', `<div class="links">${kids[id].length ? kids[id].map(link).join('') : '<span>Fin de branche</span>'}</div>`)}
-    ${acc('lv', 'Ma maîtrise', 'M4 20V10M10 20V4M16 20v-7M22 20H2', `${l} / 3`, `<div class="levels">${[1, 2, 3].map(i => `<button class="lv ${l >= i ? 'on' : ''}" data-lv="${i}" ${ok ? '' : 'disabled'}>Niveau ${i}<small>${s.levels[i - 1]} ${unitLabel(s)}${s.per_side ? ' / côté' : ''}</small></button>`).join('')}</div>
+    ${s.prerequisites.length ? acc('pre', 'À maîtriser avant', 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3', s.prerequisites.map(p => byId[p].name).join(', '), `<div class="links">${s.prerequisites.map(link).join('')}</div>`) : ''}
+    ${kids[id].length ? acc('next', 'Mène à', 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 6.8-1.3', kids[id].map(k => byId[k].name).join(', '), `<div class="links">${kids[id].map(link).join('')}</div>`) : ''}
+    ${acc('lv', 'Ma maîtrise', 'M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.4 6.8 19.2l1-5.9L3.5 9.2l5.9-.8z', `Niveau ${l} sur 3`, `<div class="levels">${[1, 2, 3].map(i => `<button class="lv ${l >= i ? 'on' : ''}" data-lv="${i}" ${ok ? '' : 'disabled'}>Niveau ${i}<small>${s.levels[i - 1]} ${unitLabel(s)}${s.per_side ? ' / côté' : ''}</small></button>`).join('')}</div>
     <p class="note">${ok ? `Le niveau ${UNLOCK_LEVEL} débloque les compétences suivantes.` : `Atteignez le niveau ${UNLOCK_LEVEL} de tous les prérequis pour la débloquer.`}</p>`)}
     <div class="actions">
       <button class="btn" id="goal">${isGoal ? 'Retirer des objectifs' : 'Ajouter aux objectifs'}</button>
