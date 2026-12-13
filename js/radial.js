@@ -8,7 +8,7 @@ import { icon, wrap, esc } from './ui.js';
 const CURATED = {
   push: [
     // Pompes
-    ['wall-push-up', 1, -176], ['incline-push-up', 1, -146], ['push-up', 1, -140], ['diamond-push-up', 1, -78],
+    ['wall-push-up', 1, 178], ['incline-push-up', 1, -150], ['push-up', 1, -118], ['diamond-push-up', 1, -80],
     ['archer-push-up', 3, -130], ['one-arm-push-up', 4, -135],
     // Poussée en pike et levier
     ['pike-push-up', 1, -22], ['elbow-lever', 2, -52],
@@ -96,17 +96,15 @@ export function radialPos(rid, id) {
 
 const TIER_LABEL = ['', 'FONDATIONS', 'DÉBUTANT', 'INTERMÉDIAIRE', 'AVANCÉ', 'ÉLITE'];
 
-function levelRing(r, col, l, locked) {
-  let out = '';
-  for (let i = 0; i < 3; i++) {
-    const a0 = -Math.PI / 2 + i * 2 * Math.PI / 3 + .2, a1 = a0 + 2 * Math.PI / 3 - .4;
-    const p = a => [r * Math.cos(a), r * Math.sin(a)];
-    const [x0, y0] = p(a0), [x1, y1] = p(a1);
-    const c = i < l ? col : locked ? '#3b3f73' : col + '55';
-    out += `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" stroke="${c}" stroke-width="4" fill="none" stroke-linecap="round"/>`;
-  }
-  return out;
+// Anneau de progression : un arc continu proportionnel au niveau (0 à 3).
+function progressArc(r, l) {
+  if (l <= 0) return '';
+  if (l >= 3) return `<circle class="prog" r="${r}"/>`;
+  const a = -Math.PI / 2 + l / 3 * 2 * Math.PI, x = r * Math.cos(a), y = r * Math.sin(a);
+  return `<path class="prog" d="M0 ${-r} A${r} ${r} 0 ${l / 3 > .5 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}"/>`;
 }
+const LOCK = '<path class="lock" d="M-4 -1h8v6.5h-8zM-2.4 -1v-2.2a2.4 2.4 0 0 1 4.8 0V-1"/>';
+const CHECK = '<path class="check" d="M-3.4 .2l2.2 2.3 4.4-4.6"/>';
 
 export function radialMarkup(rid) {
   buildCurated();
@@ -123,10 +121,13 @@ export function radialMarkup(rid) {
     });
   });
   const pos = Object.fromEntries(ids.map(id => [id, radialPos(rid, id)]));
+  // Courbes qui partent vers l'extérieur (sens des anneaux), du prérequis vers la suite.
   const edgeSvg = edges.map(([a, b, direct]) => {
-    const A = pos[a], B = pos[b];
-    const mx = (A.x + B.x) / 2 * .8, my = (A.y + B.y) / 2 * .8;
-    return `<path class="edge${direct ? '' : ' skip'}" data-lod="${Math.max(lodOf(rid, a), lodOf(rid, b)).toFixed(2)}" data-a="${a}" data-b="${b}" d="M${A.x.toFixed(1)} ${A.y.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${B.x.toFixed(1)} ${B.y.toFixed(1)}"/>`;
+    const A = pos[a], B = pos[b], rA = Math.hypot(A.x, A.y), rB = Math.hypot(B.x, B.y);
+    const k = Math.max(18, Math.abs(rB - rA) * .5), f = v => v.toFixed(1);
+    const c1 = [A.x + A.x / rA * k, A.y + A.y / rA * k], c2 = [B.x - B.x / rB * k, B.y - B.y / rB * k];
+    const d = `M${f(A.x)} ${f(A.y)}C${f(c1[0])} ${f(c1[1])} ${f(c2[0])} ${f(c2[1])} ${f(B.x)} ${f(B.y)}`;
+    return `<g class="edge${direct ? '' : ' skip'}" data-lod="${Math.max(lodOf(rid, a), lodOf(rid, b)).toFixed(2)}" data-a="${a}" data-b="${b}"><path class="case" d="${d}"/><path class="line" d="${d}"/></g>`;
   }).join('');
 
   const rings = [1, 2, 3, 4, 5].map(t => {
@@ -134,27 +135,24 @@ export function radialMarkup(rid) {
     return `<circle class="ring" r="${ringR(t)}"/><text class="ring-label" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle">${TIER_LABEL[t]}</text>`;
   }).join('');
 
+  // Bulle « bouton » : socle décalé pour le relief, disque, pictogramme, anneau de progression, badge d'état.
   const nodes = ids.map(id => {
     const s = byId[id], p = pos[id], st = status(id), l = level(id);
-    const r = 22;
+    const r = s.landmark ? 24 : 21, picSize = r * 1.7;
     const lines = wrap(s.name, 13).slice(0, 2);
     const locked = st === 'locked';
-    const fill = locked ? '#1b1f45' : st === 'open' ? '#161a38' : col + (st === 'mastered' ? '66' : '3a');
-    const picSize = r * 1.6;
-    return `<g class="node st-${st}${s.landmark ? ' landmark' : ''}" data-skill="${id}" data-lod="${lodOf(rid, id).toFixed(2)}" data-key="${isKey(rid, id) ? 1 : 0}" data-r="${r}" data-x="${p.x.toFixed(1)}" data-y="${p.y.toFixed(1)}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})" role="button" aria-label="${esc(s.name)}" style="color:${locked ? '#98a0ea' : col}">
-      ${s.landmark ? `<circle class="halo" r="${r + 7}" stroke="${col}"/>` : ''}
-      <circle class="body" r="${r}" fill="${fill}"/>
-      ${levelRing(r, col, l, locked)}
-      <g transform="translate(${-picSize / 2} ${-picSize / 2})" ${locked ? 'opacity=".72"' : ''}>${hasPictogram(id) ? pictogram(id, picSize) : icon(rid, picSize * .62, `x="${picSize * .19}" y="${picSize * .19}" opacity=".85"`)}</g>
-      ${st === 'mastered' ? `<circle class="tick" cx="${r * .7}" cy="${-r * .7}" r="8"/><path d="M${r * .7 - 3.6} ${-r * .7} l2.4 2.6 l4.4 -5" class="tickmark"/>` : ''}
-      <text class="label" y="${r + 14}" text-anchor="middle">${lines.map((t, i) => `<tspan x="0" dy="${i ? 12.5 : 0}">${esc(t)}</tspan>`).join('')}</text>
+    const badge = st === 'mastered' ? `<g class="badge ok" transform="translate(${(r * .72).toFixed(1)} ${(-r * .72).toFixed(1)})"><circle r="7.5"/>${CHECK}</g>`
+      : locked ? `<g class="badge lk" transform="translate(${(r * .72).toFixed(1)} ${(-r * .72).toFixed(1)})"><circle r="7.5"/>${LOCK}</g>` : '';
+    return `<g class="node st-${st}${s.landmark ? ' landmark' : ''}" data-skill="${id}" data-lod="${lodOf(rid, id).toFixed(2)}" data-key="${isKey(rid, id) ? 1 : 0}" data-r="${r}" data-x="${p.x.toFixed(1)}" data-y="${p.y.toFixed(1)}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})" role="button" aria-label="${esc(s.name)}" style="--c:${col};--d:${meta.deep}">
+      <circle class="base" cy="3.5" r="${r}"/>
+      <circle class="body" r="${r}"/>
+      <circle class="rim" r="${r - 1.5}"/>
+      <g class="pic" transform="translate(${-picSize / 2} ${-picSize / 2})">${hasPictogram(id) ? pictogram(id, picSize) : icon(rid, picSize * .62, `x="${picSize * .19}" y="${picSize * .19}"`)}</g>
+      <circle class="track" r="${r + 4.5}"/>${progressArc(r + 4.5, l)}
+      ${badge}
+      <text class="label" y="${r + 17}" text-anchor="middle">${lines.map((t, i) => `<tspan x="0" dy="${i ? 12.5 : 0}">${esc(t)}</tspan>`).join('')}</text>
     </g>`;
   }).join('');
 
-  const center = `<g class="center-medal" data-region="${rid}" data-r="46" style="color:${col}">
-      <circle r="46" fill="${meta.deep}" stroke="${col}" stroke-width="4"/>
-      <g transform="translate(-15 -30)" style="color:#fff">${icon(rid, 30)}</g>
-      <text y="26" text-anchor="middle" class="medal-name">${meta.name}</text>
-    </g>`;
-  return `<g class="rad" data-rid="${rid}">${rings}<g class="edges">${edgeSvg}</g>${center}<g class="nodes">${nodes}</g></g>`;
+  return `<g class="rad" data-rid="${rid}">${rings}<g class="edges">${edgeSvg}</g><g class="nodes">${nodes}</g></g>`;
 }

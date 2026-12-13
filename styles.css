@@ -167,10 +167,13 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .world-wrap { position: absolute; inset: 0; }
 .world { width: 100%; height: 100%; display: block; touch-action: none; }
 [data-mode=region] .world { cursor: grab; }
+/* Zoomé sur une catégorie : pas de bandeau, la carte prend tout l'écran. */
+[data-mode=region] .top { display: none; }
+[data-mode=region] main { padding-top: env(safe-area-inset-top); }
 .world .hub { }
 .hub .region.prep svg { color: currentColor; }
-.count-pill { position: absolute; left: 14px; bottom: 14px; display: flex; align-items: baseline; gap: 8px; background: #14123ad9; border: 2px solid var(--line); border-radius: 999px; padding: 8px 18px; font-weight: 800; backdrop-filter: blur(6px); }
-.count-pill b { font-size: 24px; color: var(--gold); font-variant-numeric: tabular-nums; }
+.count-pill { position: absolute; left: 14px; bottom: 14px; display: flex; align-items: baseline; gap: 8px; background: #14123ad9; border: 2px solid var(--c, var(--line)); border-radius: 999px; padding: 8px 18px; font-weight: 800; backdrop-filter: blur(6px); }
+.count-pill b { font-size: 24px; color: var(--c, var(--gold)); font-variant-numeric: tabular-nums; }
 .count-pill span { color: var(--muted); font-size: 14px; }
 .notice { position: absolute; left: 50%; top: 4px; transform: translateX(-50%); background: #14123ad9; border: 2px solid var(--line); border-radius: 999px; padding: 5px 14px; font-size: 12px; font-weight: 800; color: var(--muted); white-space: nowrap; }
 .sheet[data-x] { }
@@ -179,25 +182,42 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .rad text { font-family: var(--font); }
 .rad .ring { fill: none; stroke: #ffffff12; stroke-width: 1.5; }
 .rad .ring-label { font-size: 10px; font-weight: 800; letter-spacing: 1px; fill: #ffffff3a; }
-.rad .edge { fill: none; stroke: #6a66c4; stroke-width: 3; opacity: .55; stroke-linecap: round; }
-.rad .edge.skip { stroke-dasharray: 2 7; }
-.rad .edge.done { stroke: #c9c4ff; opacity: calc(var(--lod, 1) * .9); }
-.rad .edge.hot { stroke: var(--gold); stroke-width: 4.5; opacity: var(--lod, 1); }
-.rad .edge.dim { opacity: calc(var(--lod, 1) * .07); }
+/* Liens : un liseré sombre sous un trait arrondi ; plein une fois le prérequis validé. */
+.rad .edge { opacity: var(--lod, 1); }
+.rad .edge path { fill: none; stroke-linecap: round; }
+.rad .edge .case { stroke: #0e0c28; stroke-width: 7; opacity: .7; }
+.rad .edge .line { stroke: #4a4690; stroke-width: 3; stroke-dasharray: 1 6.5; }
+.rad .edge.done .line { stroke: #8fc9ff; stroke-dasharray: none; }
+.rad .edge.hot .line { stroke: var(--gold); stroke-width: 3.5; stroke-dasharray: none; }
+.rad .edge.dim { opacity: calc(var(--lod, 1) * .1); }
+.rad .edge.skip { display: none; } .rad .edge.skip.hot { display: inline; }
+/* Bulles : bouton en relief, couleur de la région selon l'état. */
 .rad .node { cursor: pointer; opacity: var(--lod, 1); }
 .rad .off { pointer-events: none; }
-.rad .node.dim { opacity: calc(var(--lod, 1) * .17); }
-.rad .node .halo { fill: none; stroke-width: 2.4; stroke-dasharray: 2 6; stroke-linecap: round; opacity: .85; }
+.rad .node.dim { opacity: calc(var(--lod, 1) * .2); }
+.rad .node .base { fill: #0b0a24; }
+.rad .node .body { fill: #222758; stroke: #343a80; stroke-width: 2; }
+.rad .node .rim { fill: none; stroke: #ffffff14; stroke-width: 1.5; }
+.rad .node .pic { opacity: .5; }
+.rad .node .track { fill: none; stroke: none; }
+.rad .node .prog { fill: none; stroke: var(--gold); stroke-width: 3.5; stroke-linecap: round; }
+.rad .node.st-open .base, .rad .node.st-progress .base { fill: var(--d); }
+.rad .node.st-open .body, .rad .node.st-progress .body { fill: color-mix(in srgb, var(--c) 26%, #161a3c); stroke: var(--c); stroke-width: 2.5; }
+.rad .node.st-open .pic, .rad .node.st-progress .pic, .rad .node.st-mastered .pic { opacity: 1; }
+.rad .node.st-progress .track { stroke: #ffffff1c; stroke-width: 3.5; }
+.rad .node.st-mastered .base { fill: var(--d); }
+.rad .node.st-mastered .body { fill: color-mix(in srgb, var(--c) 70%, #161a3c); stroke: var(--gold); stroke-width: 3; }
+.rad .node.landmark.st-locked .body { stroke: #5a5fb0; stroke-width: 2; }
+.rad .node .badge circle { stroke: var(--bg); stroke-width: 2; }
+.rad .node .badge.ok circle { fill: var(--gold); }
+.rad .node .badge.lk circle { fill: #2e3270; }
+.rad .node .check { fill: none; stroke: #2b2100; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.rad .node .lock { fill: none; stroke: #a7acee; stroke-width: 1.5; stroke-linejoin: round; }
 .rad .node.sel .body { stroke: #fff; stroke-width: 3.5; }
 .rad .node .label { display: none; font-size: 11.5px; font-weight: 800; fill: #d6d2f7; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
 .rad .node.rel .label, .rad .node.sel .label { fill: #fff; }
-.rad .node .tick { fill: var(--gold); stroke: var(--bg); stroke-width: 2; }
-.rad .node .tickmark { stroke: #2b2100; stroke-width: 2.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.rad .medal-name { font-size: 15px; font-weight: 900; fill: #fff; }
 .world[data-zoom=near] .rad .node .label { display: block; }
 .rad .node.sel .label, .rad .node.rel .label { display: block; }
-.rad .edge { stroke: #7f7ae0; opacity: calc(var(--lod, 1) * .7); }
-.rad .edge.skip { display: none; } .rad .edge.skip.hot { display: inline; }
 
 [hidden] { display: none !important; }
 
@@ -220,7 +240,6 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .hub .chip-bg { fill: var(--deep, #141836); stroke: currentColor; stroke-width: 2.5; }
 .hub .chip .rname { font-size: 13px; }
 .hub .chip .rcount { font-size: 10px; }
-.rad .center-medal { cursor: pointer; }
 
 /* De loin, les compétences clés portent leur nom. */
 .world[data-zoom=mid] .rad .node[data-key="1"] .label { display: block; font-size: 17px; paint-order: stroke; stroke: #14172e; stroke-width: 4px; stroke-linejoin: round; }

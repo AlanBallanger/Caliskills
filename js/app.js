@@ -81,7 +81,7 @@ function worldChrome(rid) {
     headRight.innerHTML = `<span class="count" style="--c:${m.color}">${st.done} / ${st.total}</span>`;
     $('#back').onclick = () => go('#/');
     $('#notice').textContent = `Aperçu : ${curatedIds(rid).length} compétences clés sur ${st.total}`;
-    const t = S.totalStats(); $('#pill-n').textContent = `${t.done} / ${t.total}`;
+    pill(rid);
   } else {
     title.textContent = 'Caliskills';
     headRight.innerHTML = `<button class="icon-btn" id="search-btn" aria-label="Rechercher une compétence">${searchIcon}</button>`;
@@ -89,6 +89,12 @@ function worldChrome(rid) {
   }
   document.body.dataset.mode = inRegion ? 'region' : 'hub';
   $('#notice').hidden = !inRegion; $('#count-pill').hidden = !inRegion;
+}
+// Pastille en bas à gauche : compteur de la catégorie zoomée, dans sa couleur.
+function pill(rid) {
+  const st = S.regionStats(rid);
+  $('#pill-n').textContent = `${st.done} / ${st.total}`;
+  $('#count-pill').style.setProperty('--c', meta(rid).color);
 }
 // Le geste a changé la région courante : on met à jour l'écran et l'adresse sans relancer l'animation.
 function syncMode(rid) {
@@ -204,9 +210,9 @@ function refresh(id) {
   if (world) {
     world.update();
     if (route.name === 'region') {
-      const st = S.regionStats(route.rid), t = S.totalStats();
+      const st = S.regionStats(route.rid);
       headRight.innerHTML = `<span class="count" style="--c:${meta(route.rid).color}">${st.done} / ${st.total}</span>`;
-      $('#pill-n').textContent = `${t.done} / ${t.total}`;
+      pill(route.rid);
     }
     openSheet(id);
   }

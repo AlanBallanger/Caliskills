@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/jsm/libs/meshopt_decoder.module.js';
-import { MUSCLES_OF, GROUPS_OF, MOVE3D } from './muscles.js';
+import { MUSCLES_OF, GROUPS_OF, MOVE3D, PROPS } from './muscles.js';
 
 export const HAS_3D = new Set(Object.keys(MOVE3D));
 let st = null, loading = null;
@@ -33,15 +33,36 @@ async function init() {
     const sun = new THREE.DirectionalLight(0xfff2e0, 1.8); sun.position.set(2.5, 4, 3); scene.add(sun);
     const rim = new THREE.DirectionalLight(0x9aa6ff, .9); rim.position.set(-3, 2, -2); scene.add(rim);
     scene.add(model);
+    const props = buildProps(); scene.add(props);
     const restRoot = bones.root.position.clone();
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     const camera = new THREE.PerspectiveCamera(35, 1, .1, 50);
-    st = { scene, model, bones, meta, data, palette, renderer, camera, restRoot, yaw: 1, cur: null, t0: 0, raf: 0, host: null };
+    st = { scene, props, model, bones, meta, data, palette, renderer, camera, restRoot, yaw: 1, cur: null, t0: 0, raf: 0, host: null };
     return st;
   })();
   return loading;
 }
+
+// Agrès : un groupe par type, affiché selon le mouvement.
+function buildProps() {
+  const root = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({ color: 0x4a4294, roughness: .85, transparent: true, opacity: .92 });
+  const metal = new THREE.MeshStandardMaterial({ color: 0xb9b6d8, roughness: .35, metalness: .6 });
+  for (const [name, parts] of Object.entries(PROPS)) {
+    const g = new THREE.Group(); g.name = name; g.visible = false;
+    for (const p of parts) {
+      let m;
+      if (p[0] === 'box') { m = new THREE.Mesh(new THREE.BoxGeometry(...p[1]), wood); m.position.set(...p[2]); }
+      else if (p[0] === 'bar') { m = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, p[3], 20), metal); m.rotation.x = Math.PI / 2; m.position.set(p[1], p[2], 0); }
+      else { m = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, p[2], 12), metal); m.position.set(p[1], p[2] / 2, p[3]); }
+      g.add(m);
+    }
+    root.add(g);
+  }
+  return root;
+}
+const showProp = (S, name) => S.props.children.forEach(g => { g.visible = g.name === name; });
 
 // Réécrit la palette : gris neutre par couche, puis les muscles du mouvement en rouge (principaux) et orange (secondaires).
 const DEFAULT = { 0: [232, 226, 205], 1: [168, 164, 208], 2: [214, 219, 228], 3: [168, 164, 208] };
@@ -91,16 +112,20 @@ function resize() {
   const w = host.clientWidth, h = host.clientHeight;
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
 }
+const FOCUS_BONES = ['head', 'pelvis', 'hand_r', 'hand_l', 'foot_r', 'foot_l'];
 function frame(now) {
   if (!st.host || !st.cur) return;
   const m = st.cur, t = (now - st.t0) / 1000;
   if (m.clipData) applyClip(st, m.clipData, t % m.clipData.duration);
-  // La caméra suit le milieu du corps (bassin), pas les pieds ; légèrement amortie pour ne pas trembler.
+  // La caméra vise le centre du corps (tête, bassin, mains, pieds) ; légèrement amortie pour ne pas trembler.
   st.model.updateMatrixWorld(true);
-  const pv = st.bones.pelvis.getWorldPosition(new THREE.Vector3());
-  if (!st.focus) st.focus = pv.clone(); else st.focus.lerp(pv, .12);
-  const fx = st.focus.x, fy = Math.max(.3, st.focus.y * .8), fz = st.focus.z;
-  const a = st.yaw + (st.touched ? 0 : Math.sin(t * .4) * .6), r = 2.55 * Math.max(1, 1.15 / st.camera.aspect);
+  const box = new THREE.Box3();
+  for (const n of FOCUS_BONES) box.expandByPoint(st.bones[n].getWorldPosition(new THREE.Vector3()));
+  const pv = box.getCenter(new THREE.Vector3());
+  const span = box.max.y - box.min.y + .4;   // hauteur à cadrer (debout ou couché)
+  if (!st.focus) { st.focus = pv.clone(); st.span = span; } else { st.focus.lerp(pv, .12); st.span += (span - st.span) * .12; }
+  const fx = st.focus.x, fy = Math.max(.3, st.focus.y), fz = st.focus.z;
+  const a = st.yaw + (st.touched ? 0 : Math.sin(t * .4) * .6), r = 2.55 * Math.max(1, 1.15 / st.camera.aspect, st.span / 1.55);
   st.camera.position.set(fx + Math.sin(a) * r, fy + .45, fz + Math.cos(a) * r);
   st.camera.lookAt(fx, fy, fz);
   st.renderer.render(st.scene, st.camera);
@@ -121,6 +146,7 @@ export async function show(host, id) {
   Object.values(s.bones).forEach(b => b.quaternion.identity());
   s.bones.root.position.copy(s.restRoot);
   if (mv.pose) applyPose(s, s.meta.poses[mv.pose]);
+  showProp(s, mv.prop);
   s.id = id; s.panel = false; paint(s, id, true);
   host.dispatchEvent(new CustomEvent('muscledetail', { detail: false }));
   s.focus = null; s.cur = { clipData }; s.host = host; s.touched = false; s.yaw = mv.yaw ?? 1;
@@ -151,6 +177,7 @@ export async function renderStill(id, t, yaw = 1.15, size = 256) {
   Object.values(S.bones).forEach(b => b.quaternion.identity());
   S.bones.root.position.copy(S.restRoot);
   if (clip) applyClip(S, clip, t); else applyPose(S, S.meta.poses[mv.pose]);
+  showProp(S, mv.prop);
   paint(S, 'none', false);
   S.model.updateMatrixWorld(true);
   const box = new THREE.Box3(); S.bones.root.traverse(o => { if (o.isBone) box.expandByPoint(o.getWorldPosition(new THREE.Vector3())); });

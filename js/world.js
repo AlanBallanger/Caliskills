@@ -30,8 +30,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
     const hubOp = 1 - smooth((r - .5) / .3), ringOp = smooth((r - .5) / .35);
     hubL.style.opacity = hubOp; hubL.style.display = hubOp < .01 ? 'none' : '';
     hubL.style.pointerEvents = hubOp > .5 ? '' : 'none';
-    regL.querySelectorAll('.ring, .ring-label, .center-medal').forEach(e => { e.style.opacity = ringOp; });
-    regL.querySelectorAll('.center-medal').forEach(e => { e.style.pointerEvents = ringOp > .4 ? '' : 'none'; });
+    regL.querySelectorAll('.ring, .ring-label').forEach(e => { e.style.opacity = ringOp; });
     // Taille minimale à l'écran : les nœuds restent lisibles de loin.
     const grow = (el, x, y, rad, minR, max) => {
       const g = Math.min(max, Math.max(1, minR / (rad * ls * k)));
@@ -43,7 +42,6 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
       el.style.setProperty('--lod', o.toFixed(3)); el.classList.toggle('off', o < .12);
       grow(el, x, y, rad, key ? 13 : 9, key ? 5 : 3);
     }
-    regL.querySelectorAll('.center-medal').forEach(m => grow(m, 0, 0, 46, 15, 2.6));
     regL.querySelectorAll('.rad').forEach(g => { g.style.opacity = r > .8 && st.rid && g.dataset.rid !== st.rid ? .16 : 1; });
     svg.dataset.zoom = r >= 1.4 ? 'near' : 'mid';
   }
