@@ -16,10 +16,14 @@ export const MUSCLES_OF = {
   'push-up': [['chest', 'triceps', 'shoulders'], ['abs', 'serratus']],
   'pike-push-up': [['shoulders', 'triceps'], ['chest', 'traps', 'abs']],
   'planche': [['shoulders', 'chest', 'abs'], ['serratus', 'triceps', 'forearms', 'glutes']],
+  'planche-lean': [['shoulders', 'chest', 'serratus'], ['abs', 'triceps', 'forearms']],
+  'planche-straddle': [['shoulders', 'chest', 'abs'], ['serratus', 'triceps', 'forearms', 'glutes', 'hip_flexors']],
 };
 // Mouvement 3D d'une compétence : un clip enregistré (boucle) ou une pose tenue.
 export const MOVE3D = {
   'push-up': { clip: 'push_up', yaw: 1.15 },
   'pike-push-up': { clip: 'pike_push_up', yaw: 1.15 },
-  'planche': { pose: 'planche', yaw: 1.15, hold: true },
+  'planche': { pose: 'planche_hollow', yaw: 1.15, hold: true },
+  'planche-lean': { pose: 'planche_lean', yaw: 1.15, hold: true },
+  'planche-straddle': { pose: 'planche_straddle', yaw: 1.15, hold: true },
 };
