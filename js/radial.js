@@ -123,8 +123,13 @@ const KEY = {
   balance: ['handstand', 'handstand-push-up', 'press-handstand', 'one-arm-handstand'],
   prep: ['wrist-prep', 'bear-crawl', 'jump-rope', 'hyperextension'],
 };
-export const isKey = (rid, id) => (KEY[rid] || []).includes(id);
-export const keyIds = rid => KEY[rid] || [];
+// Compétences clés visibles de loin, hors de la zone où s'écrit le nom de la région (centre de la cellule).
+const KEYSET = {};
+export const keyIds = rid => KEYSET[rid] || (KEYSET[rid] = (KEY[rid] || []).filter(id => {
+  const p = hubLayout(rid)[id], c = cellCenter(rid);
+  return p && !(Math.abs(p.x - c.x) < 54 && p.y - c.y > -38 && p.y - c.y < 18);
+}));
+export const isKey = (rid, id) => keyIds(rid).includes(id);
 // Zoom relatif (zoom courant / zoom de la région) à partir duquel une compétence apparaît ; -1 : toujours visible.
 const THR = [0, .5, .56, .62, .68, .74];
 export const lodOf = (rid, id) => isKey(rid, id) ? -1 : (rid === 'prep' || structure(rid).isMain.has(id)) ? .5 : .72;
@@ -266,7 +271,7 @@ export function radialMarkup(rid) {
   const edgeSvg = links.map(([a, b, direct]) => {
     const A = pos[a], B = pos[b], dx = B.x - A.x, dy = B.y - A.y, n = Math.hypot(dx, dy) || 1, g = MAIN_R + 6;
     const d = `M${f(A.x + dx / n * g)} ${f(A.y + dy / n * g)}L${f(B.x - dx / n * g)} ${f(B.y - dy / n * g)}`;
-    return `<g class="edge" data-lod="${Math.max(lodOf(rid, a), lodOf(rid, b)).toFixed(2)}" data-a="${a}" data-b="${b}"><path class="case" d="${d}"/><path class="line" d="${d}"/></g>`;
+    return `<g class="edge" data-lod="${Math.max(.5, lodOf(rid, a), lodOf(rid, b)).toFixed(2)}" data-a="${a}" data-b="${b}"><path class="case" d="${d}"/><path class="line" d="${d}"/></g>`;
   }).join('');
 
   // Contour de la cellule et orbites des variations.

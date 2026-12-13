@@ -1,7 +1,7 @@
 // Accueil : un petit hexagone central (total maîtrisé) entouré de six hexagones, un par région.
 import { REGION, regionStats, totalStats } from './state.js';
 import { icon, esc } from './ui.js';
-import { HUB_C, RC, RO, EY, anchorOf, cellCenter, labelAt, hexVerts, roundedPath } from './radial.js';
+import { HUB_C, RC, RO, EY, anchorOf, cellCenter, hexVerts, roundedPath } from './radial.js';
 
 // Point d'ancrage de chaque région (la caméra s'y pose en zoomant) ; calculé à la demande car il dépend des données chargées après l'import.
 export const SPOTS = new Proxy({}, { get: (_, rid) => ({ ...anchorOf(rid), minis: [] }) });
@@ -17,14 +17,13 @@ function zones() {
       <path class="z-glow" d="${d}"/><path class="z-face" d="${d}"/></g>`;
   }).join('');
 }
-// Étiquette d'une région : icône, nom et nombre de skills, au centre haut de sa cellule.
+// Étiquette d'une région : icône et nom, au centre de sa cellule.
 function labels() {
   return SECTORS.map(rid => {
-    const c = labelAt(rid), st = regionStats(rid);
+    const c = cellCenter(rid);
     return `<g class="sec-label" transform="translate(${c.x.toFixed(1)} ${c.y.toFixed(1)})">
-      <g class="sec-ico" transform="translate(-11 -34)">${icon(rid, 22)}</g>
-      <text class="sec-name" y="-2" text-anchor="middle">${esc(REGION[rid].name)}</text>
-      <text class="sec-count" y="12" text-anchor="middle">${st.done ? `${st.done} / ${st.total}` : st.total} skills</text></g>`;
+      <g class="sec-ico" transform="translate(-11 -30)">${icon(rid, 22)}</g>
+      <text class="sec-name" y="10" text-anchor="middle">${esc(REGION[rid].name)}</text></g>`;
   }).join('');
 }
 
