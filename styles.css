@@ -39,12 +39,7 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .hub .z-glow { fill: none; stroke: currentColor; stroke-width: 8; opacity: .14; }
 .hub .z-face { fill: currentColor; fill-opacity: .17; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-opacity: .6; }
 .hub .mount { fill: #7f8fd0; opacity: .07; pointer-events: none; }
-.hub .sec-label { pointer-events: none; }
-.hub .sec-ico { color: #fff; opacity: .85; } .hub .sec-ico svg { stroke-width: 2; }
-.hub .sec-name { font-weight: 900; font-size: 16px; fill: #fff; }
-.hub .sec-count { font-weight: 700; font-size: 11px; fill: #ffffffb8; font-variant-numeric: tabular-nums; }
-.hub .c-glow { fill: none; stroke: var(--gold); stroke-width: 8; opacity: .16; }
-.hub .c-bars rect { fill: #7fa6f0; }
+.hub .sec-name { font-weight: 900; font-size: 17px; fill: #fff; pointer-events: none; }
 .hub .spoke.fond { stroke: var(--gold); }
 .hub .mini-link { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-dasharray: 2 5; stroke-linecap: round; opacity: .55; }
 .hub .region { cursor: pointer; }
@@ -70,10 +65,10 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .hub .fond-badge .pill { fill: var(--gold); }
 .hub .fond-badge text { fill: #2b2100; }
 .hub .fond-badge .pname { font-weight: 900; font-size: 14px; } .hub .fond-badge .psub { font-weight: 800; font-size: 11px; }
-.hub .c-bg { fill: #12113a; stroke: var(--gold); stroke-width: 2.5; stroke-linejoin: round; }
+.hub .c-bg { fill: #14123a; stroke: var(--gold); stroke-width: 2.5; }
 .hub .c-track { fill: none; stroke: #ffffff18; stroke-width: 5; }
 .hub .c-arc path, .hub .c-arc circle { stroke: var(--gold); stroke-width: 5; stroke-linecap: round; }
-.hub .c-num { font-weight: 900; font-size: 19px; fill: var(--gold); font-variant-numeric: tabular-nums; }
+.hub .c-num { font-weight: 900; font-size: 24px; fill: var(--gold); font-variant-numeric: tabular-nums; }
 .hub .c-sub { font-weight: 800; font-size: 10px; fill: var(--muted); }
 .hub .region.prep { cursor: pointer; }
 .hub .pillbtn { fill: #1d3a4a; stroke: currentColor; stroke-width: 2.5; }

@@ -126,7 +126,7 @@ const KEY = {
 // Compétences clés visibles de loin, hors de la zone où s'écrit le nom de la région (centre de la cellule).
 const KEYSET = {};
 export const keyIds = rid => KEYSET[rid] || (KEYSET[rid] = (KEY[rid] || []).filter(id => {
-  const p = hubLayout(rid)[id], c = cellCenter(rid);
+  const p = hubLayout(rid)[id], c = anchorOf(rid);
   return p && !(Math.abs(p.x - c.x) < 54 && p.y - c.y > -38 && p.y - c.y < 18);
 }));
 export const isKey = (rid, id) => keyIds(rid).includes(id);
@@ -162,11 +162,44 @@ const hw = s => RO * (.5 + .5 * (1 - Math.abs(2 * s - 1))) - 13;   // demi-large
 const HUBPOS = {}, BOX = {};
 // Positions absolues (unités accueil), par palier : les compétences gardent l'ordre de leur famille et se répartissent dans le secteur.
 const ROWPOS = {};
+const BLOB = {};
 function hubLayout(rid) {
   if (HUBPOS[rid]) return HUBPOS[rid];
   buildCurated();
-  return (HUBPOS[rid] = rid === 'prep' ? gridLayout(rid) : clusterLayout(rid));
+  const out = HUBPOS[rid] = rid === 'prep' ? gridLayout(rid) : clusterLayout(rid);
+  // contour arrondi qui épouse les compétences (et le nom des principales)
+  const pts = [];
+  Object.entries(out).forEach(([id, p]) => {
+    const r = sizeOf(rid, id) / L() + 13;
+    for (let k = 0; k < 14; k++) { const a = k * Math.PI / 7; pts.push([p.x + r * Math.cos(a), p.y + r * Math.sin(a)]); }
+    if (rid === 'prep' || isMainSkill(rid, id)) { const yb = p.y + (sizeOf(rid, id) + 30) / L(); pts.push([p.x - 16, yb], [p.x + 16, yb]); }
+  });
+  let h = convexHull(pts);
+  for (let it = 0; it < 3; it++) h = h.flatMap((p, i) => { const q = h[(i + 1) % h.length]; return [[.75 * p[0] + .25 * q[0], .75 * p[1] + .25 * q[1]], [.25 * p[0] + .75 * q[0], .25 * p[1] + .75 * q[1]]]; });   // coins arrondis
+  BLOB[rid] = h;
+  const xs = h.map(q => q[0]), ys = h.map(q => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  BOX[rid] = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 };
+  return out;
 }
+function convexHull(P) {
+  const q = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  q.forEach(p => { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); });
+  q.slice().reverse().forEach(p => { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); });
+  const h = lo.slice(0, -1).concat(up.slice(0, -1)), out = [];
+  h.forEach(p => { const l = out[out.length - 1]; if (!l || Math.hypot(p[0] - l[0], p[1] - l[1]) > 7) out.push(p); });
+  return out;
+}
+// Courbe fermée lisse (Catmull-Rom) passant par les points.
+export function smoothPath(v) {
+  const n = v.length, f = x => x.toFixed(1); let d = `M${f(v[0][0])} ${f(v[0][1])}`;
+  for (let i = 0; i < n; i++) {
+    const p0 = v[(i + n - 1) % n], p1 = v[i], p2 = v[(i + 1) % n], p3 = v[(i + 2) % n];
+    d += `C${f(p1[0] + (p2[0] - p0[0]) / 6)} ${f(p1[1] + (p2[1] - p0[1]) / 6)} ${f(p2[0] - (p3[0] - p1[0]) / 6)} ${f(p2[1] - (p3[1] - p1[1]) / 6)} ${f(p2[0])} ${f(p2[1])}`;
+  }
+  return d + 'Z';
+}
+export const blobPath = rid => { hubLayout(rid); return smoothPath(BLOB[rid]); };
 // Préparation : pas de paliers, des rangées de trois côté centre vers l'extérieur.
 function gridLayout(rid) {
   const out = {}, rows = {}, d = dirv(rid), ls = Math.hypot(d.vx, d.vy * EY), lr = Math.hypot(d.ux, d.uy * EY);
@@ -275,9 +308,9 @@ export function radialMarkup(rid) {
   }).join('');
 
   // Contour de la cellule et orbites des variations.
-  const c0 = cellCenter(rid);
-  const hexLocal = hexVerts(c0.x, c0.y, RO).map(([x, y]) => { const q = toLocal(rid, { x, y }); return [q.x, q.y]; });
-  const rings = `<path class="rhex ring" style="stroke:${col};fill:${col}" d="${roundedPath(hexLocal, 9 * L())}"/>`
+  hubLayout(rid);
+  const blobLocal = BLOB[rid].map(([x, y]) => { const q = toLocal(rid, { x, y }); return [q.x, q.y]; });
+  const rings = `<path class="rhex ring" style="stroke:${col};fill:${col}" d="${smoothPath(blobLocal)}"/>`
 ;
 
   // Bulle « bouton » : socle décalé pour le relief, disque, pictogramme, anneau de progression, badge d'état.
