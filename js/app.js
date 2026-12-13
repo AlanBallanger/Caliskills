@@ -168,11 +168,12 @@ const V3D_IDS = new Set(Object.keys(MOVE3D));
 function muscleChips(id) {
   const m = MUSCLES_OF[id]; if (!m) return '';
   const chip = (k, c) => `<span class="mus ${c}">${MUSCLE_LABEL[k]}</span>`;
-  return `<div class="muscles">${m[0].map(k => chip(k, 'p')).join('')}${m[1].map(k => chip(k, 's')).join('')}</div>`;
+  return `<div class="muscles" hidden>${m[0].map(k => chip(k, 'p')).join('')}${m[1].map(k => chip(k, 's')).join('')}</div>`;
 }
 let v3d = null;
 async function mount3d(id) {
   const host = $('#v3d'); if (!host) { v3d?.stop(); return; }
+  host.addEventListener('muscledetail', e => { const m = $('.muscles'); if (m) m.hidden = !e.detail; });
   try { v3d ||= await import('./viewer3d.js'); await v3d.show(host, id); } catch (e) { host.hidden = true; }
 }
 function closeSheet() { v3d?.stop(); sheet.classList.remove('open'); selected = null; applyHighlight(); }
@@ -236,7 +237,6 @@ function renderSettings() {
     </section>
     <section class="card"><h2>Crédits</h2><p>Modèle anatomique 3D : human-muscle-rig © 2026 Robin Neubauer, licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Adapté de BodyParts3D, © The Database Center for Life Science, licence CC BY 4.0. Rendu avec three.js (MIT).</p></section>
     <section class="card danger"><h2>Réinitialiser</h2><p>Efface tous les niveaux et objectifs de cet appareil.</p><button class="btn ghost" id="reset">Tout effacer</button></section>
-    <p class="foot">Caliskills · version de travail. Jeu de données : ${t.total} compétences, 580 liens.</p>
   </div>`;
   $('#auto').onchange = e => S.setAuto(e.target.checked);
   $('#export').onclick = () => {

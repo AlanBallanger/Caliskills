@@ -50,23 +50,27 @@ async function init() {
 // Réécrit la palette : gris neutre par couche, puis les muscles du mouvement en rouge (principaux) et orange (secondaires).
 const DEFAULT = { 0: [232, 226, 205], 1: [168, 164, 208], 2: [214, 219, 228], 3: [168, 164, 208] };
 const PRIM = [226, 62, 50], SEC = [240, 160, 50];
-function paintCell(S, cell, [r, g, b]) {
-  const { cellPixels, rows, width, shadeMin } = S.meta.palette;
+function paintCell(S, cell, [r, g, b], shadeMin = S.meta.palette.shadeMin) {
+  const { cellPixels, rows, width } = S.meta.palette;
   for (let row = 0; row < rows; row++) {
     const f = shadeMin + (1 - shadeMin) * row / (rows - 1);
     for (let p = 0; p < cellPixels; p++) S.data.set([Math.round(r * f), Math.round(g * f), Math.round(b * f), 255], (row * width + cell * cellPixels + p) * 4);
   }
 }
-function paint(S, id) {
-  const M = S.meta;
+// Sans détail : une seule teinte lisse. Avec détail : chaque muscle avec ses ombres, ceux du mouvement colorés.
+function paint(S, id, detail) {
+  const M = S.meta, SMOOTH = [196, 192, 226];
+  if (!detail) {
+    for (let i = 0; i < M.palette.cells; i++) paintCell(S, i, SMOOTH, .86);
+    S.palette.needsUpdate = true; return;
+  }
   const base = new Array(M.palette.cells);
-  M.layers.forEach(l => { const c = l.cells ? (l.color.join() === '232,226,205' ? DEFAULT[0] : l.color.join() === '214,219,228' ? DEFAULT[2] : DEFAULT[1]) : DEFAULT[1]; for (let i = l.cells[0]; i <= l.cells[1]; i++) base[i] = c; });
+  M.layers.forEach(l => { const c = l.color.join() === '232,226,205' ? DEFAULT[0] : l.color.join() === '214,219,228' ? DEFAULT[2] : DEFAULT[1]; for (let i = l.cells[0]; i <= l.cells[1]; i++) base[i] = c; });
   for (let i = 0; i < base.length; i++) paintCell(S, i, base[i] || DEFAULT[1]);
   const role = {};
   const mm = MUSCLES_OF[id] || [[], []];
   [mm[1], mm[0]].forEach((list, pass) => list.forEach(k => (GROUPS_OF[k] || []).forEach(g => (M.groups[g] || []).forEach(c => { role[c] = pass ? PRIM : SEC; }))));
   for (const [c, col] of Object.entries(role)) paintCell(S, +c, col);
-  // Taches : une zone profonde apparaît sous le muscle qui la couvre.
   for (const p of M.patches) { const c = [p.covering, ...p.deep].map(x => role[x]).find(Boolean); if (c) paintCell(S, p.cell, c); }
   S.palette.needsUpdate = true;
 }
@@ -121,7 +125,8 @@ export async function show(host, id) {
   Object.values(s.bones).forEach(b => b.quaternion.identity());
   s.bones.root.position.copy(s.restRoot);
   if (mv.pose) applyPose(s, s.meta.poses[mv.pose]);
-  paint(s, id);
+  s.id = id; paint(s, id, !!s.detail);
+  host.dispatchEvent(new CustomEvent('muscledetail', { detail: !!s.detail }));
   s.focus = null; s.cur = { clipData }; s.host = host; s.touched = false; s.yaw = mv.yaw ?? 1;
   host.appendChild(s.renderer.domElement);
   s.renderer.domElement.className = 'v3d-canvas';
@@ -129,10 +134,13 @@ export async function show(host, id) {
   resize();
   if (!host._bound) {
     host._bound = true;
-    let x0 = null;
-    host.addEventListener('pointerdown', e => { if (!s.touched) { s.yaw += Math.sin((performance.now() - s.t0) / 1000 * .4) * .6; s.touched = true; } x0 = e.clientX; host.setPointerCapture(e.pointerId); });
-    host.addEventListener('pointermove', e => { if (x0 != null) { s.yaw -= (e.clientX - x0) * .012; x0 = e.clientX; } });
-    const end = () => { x0 = null; };
+    let x0 = null, xs = 0, moved = 0;
+    host.addEventListener('pointerdown', e => { xs = e.clientX; moved = 0; if (!s.touched) { s.yaw += Math.sin((performance.now() - s.t0) / 1000 * .4) * .6; s.touched = true; } x0 = e.clientX; host.setPointerCapture(e.pointerId); });
+    host.addEventListener('pointermove', e => { if (x0 != null) { moved += Math.abs(e.clientX - x0); s.yaw -= (e.clientX - x0) * .012; x0 = e.clientX; } });
+    const end = e => {
+      if (x0 != null && e.type === 'pointerup' && moved < 8) { s.detail = !s.detail; paint(s, s.id, s.detail); host.dispatchEvent(new CustomEvent('muscledetail', { detail: s.detail })); }
+      x0 = null;
+    };
     host.addEventListener('pointerup', end); host.addEventListener('pointercancel', end);
   }
   s.t0 = performance.now();
@@ -146,7 +154,7 @@ export async function renderStill(id, t, yaw = 1.15, size = 256) {
   Object.values(S.bones).forEach(b => b.quaternion.identity());
   S.bones.root.position.copy(S.restRoot);
   if (clip) applyClip(S, clip, t); else applyPose(S, S.meta.poses[mv.pose]);
-  paint(S, 'none');
+  paint(S, 'none', false);
   S.model.updateMatrixWorld(true);
   const box = new THREE.Box3(); S.bones.root.traverse(o => { if (o.isBone) box.expandByPoint(o.getWorldPosition(new THREE.Vector3())); });
   box.expandByScalar(.18); const c = box.getCenter(new THREE.Vector3()), d = box.getSize(new THREE.Vector3()).length();
