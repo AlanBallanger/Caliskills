@@ -73,23 +73,13 @@ function cloud(rid) {
 
 export function hubMarkup() {
   const tot = totalStats();
-  const fs = regionStats('fond');
-  const fdone = fs.done === fs.total;
   const prep = regionStats('prep');
   return `
     <defs>
       <radialGradient id="core-glow"><stop offset="0" stop-color="#ffc94d" stop-opacity=".35"/><stop offset="1" stop-color="#ffc94d" stop-opacity="0"/></radialGradient>
     </defs>
     <circle cx="${C.x}" cy="${C.y}" r="140" fill="url(#core-glow)"/>
-    <path class="spoke fond" d="M200 140 L200 ${C.y - 66}"/>
     ${['push', 'pull', 'legs', 'core', 'balance'].map(cloud).join('')}
-    <g class="fond-badge ${fdone ? 'done' : ''}" data-region="fond" transform="translate(200 92)" role="button" tabindex="0" aria-label="Fondations : ${fs.done} sur ${fs.total}">
-      <path class="hex" d="M0 -46 L40 -23 L40 23 L0 46 L-40 23 L-40 -23 Z"/>
-      <g transform="translate(-16 -26)" class="hexicon">${icon(fdone ? 'fondDone' : 'fond', 32)}</g>
-      <rect class="pill" x="-62" y="30" width="124" height="34" rx="17"/>
-      <text class="pname" y="45" text-anchor="middle">Fondations</text>
-      <text class="psub" y="59" text-anchor="middle">${fdone ? 'Terminé' : `${fs.done} / ${fs.total}`}</text>
-    </g>
     <g class="center" transform="translate(${C.x} ${C.y})">
       <circle r="68" class="c-bg"/>
       <circle r="62" class="c-track"/>

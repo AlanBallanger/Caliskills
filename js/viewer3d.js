@@ -104,7 +104,7 @@ function frame(now) {
   const pv = st.bones.pelvis.getWorldPosition(new THREE.Vector3());
   if (!st.focus) st.focus = pv.clone(); else st.focus.lerp(pv, .12);
   const fx = st.focus.x, fy = Math.max(.3, st.focus.y * .8), fz = st.focus.z;
-  const a = st.yaw + (st.touched ? 0 : Math.sin(t * .4) * .6), r = 2.55;
+  const a = st.yaw + (st.touched ? 0 : Math.sin(t * .4) * .6), r = 2.55 * Math.max(1, 1.4 / st.camera.aspect);
   st.camera.position.set(fx + Math.sin(a) * r, fy + .45, fz + Math.cos(a) * r);
   st.camera.lookAt(fx, fy, fz);
   st.renderer.render(st.scene, st.camera);
