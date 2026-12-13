@@ -95,7 +95,7 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .goal-chip { position: absolute; left: 14px; top: 8px; background: var(--gold); color: #2b2100; border: 0; border-radius: 999px; padding: 8px 14px; font-weight: 900; font-size: 13px; max-width: 80%; }
 
 /* Fiche de compétence */
-.sheet { position: fixed; left: 0; right: 0; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); z-index: 30; background: var(--panel); border-top: 3px solid var(--c, var(--line)); border-radius: 28px 28px 0 0; padding: 8px 16px 16px; transform: translateY(calc(100% + var(--nav-h))); transition: transform .25s ease; max-height: 62%; overflow: auto; box-shadow: 0 -12px 40px #0009; visibility: hidden; }
+.sheet { position: fixed; left: 0; right: 0; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); z-index: 30; background: var(--panel); border-top: 3px solid var(--c, var(--line)); border-radius: 28px 28px 0 0; padding: 8px 0 0; transform: translateY(calc(100% + var(--nav-h) + 320px)); transition: transform .25s ease; overflow: visible; box-shadow: 0 -12px 40px #0009; visibility: hidden; }
 .sheet.open { transform: none; visibility: visible; }
 .grab { width: 44px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 10px; }
 .sheet h2 { margin: 0; font-size: 22px; font-weight: 900; }
@@ -226,3 +226,14 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .world[data-zoom=mid] .rad .node[data-key="1"] .label { display: block; font-size: 17px; paint-order: stroke; stroke: #14172e; stroke-width: 4px; stroke-linejoin: round; }
 
 .rad { transition: opacity .35s; }
+
+/* Fiche : le modèle 3D flotte au-dessus de la carte, sur le graphe assombri. */
+.sheet-in { max-height: 52vh; overflow: auto; padding: 0 16px 16px; overscroll-behavior: contain; }
+.grab { padding: 8px 0; background-clip: content-box; touch-action: none; }
+.sheet .v3dbox { position: absolute; left: 0; right: 0; bottom: 100%; height: 270px; margin: 0; z-index: 1; pointer-events: none; }
+.sheet .v3d { height: 100%; background: none; border-radius: 0; overflow: visible; pointer-events: auto; touch-action: none; }
+.sheet .v3d-canvas { filter: drop-shadow(0 10px 24px #0008); }
+.sheet .muscles { position: relative; pointer-events: auto; padding-top: 14px; }
+.sheet .v3dbox.detail .muscles { width: 40%; padding: 40px 12px 0 0; }
+.scrim { position: fixed; left: 0; right: 0; top: calc(var(--top-h) + env(safe-area-inset-top)); bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); z-index: 29; pointer-events: none; opacity: 0; transition: opacity .3s; background: radial-gradient(90% 60% at 50% 40%, #0a0820cc, #060514ee); }
+body.has-stage .scrim { opacity: 1; }

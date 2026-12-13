@@ -33,10 +33,6 @@ async function init() {
     const sun = new THREE.DirectionalLight(0xfff2e0, 1.8); sun.position.set(2.5, 4, 3); scene.add(sun);
     const rim = new THREE.DirectionalLight(0x9aa6ff, .9); rim.position.set(-3, 2, -2); scene.add(rim);
     scene.add(model);
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(2.4, 48), new THREE.MeshStandardMaterial({ color: 0x2a2450, roughness: 1 }));
-    floor.rotation.x = -Math.PI / 2; floor.position.y = -.002; scene.add(floor);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(2.25, 2.4, 64), new THREE.MeshBasicMaterial({ color: 0x6f63d8 }));
-    ring.rotation.x = -Math.PI / 2; ring.position.y = -.001; scene.add(ring);
     const restRoot = bones.root.position.clone();
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -104,7 +100,7 @@ function frame(now) {
   const pv = st.bones.pelvis.getWorldPosition(new THREE.Vector3());
   if (!st.focus) st.focus = pv.clone(); else st.focus.lerp(pv, .12);
   const fx = st.focus.x, fy = Math.max(.3, st.focus.y * .8), fz = st.focus.z;
-  const a = st.yaw + (st.touched ? 0 : Math.sin(t * .4) * .6), r = 2.55 * Math.max(1, 1.4 / st.camera.aspect);
+  const a = st.yaw + (st.touched ? 0 : Math.sin(t * .4) * .6), r = 2.55 * Math.max(1, 1.15 / st.camera.aspect);
   st.camera.position.set(fx + Math.sin(a) * r, fy + .45, fz + Math.cos(a) * r);
   st.camera.lookAt(fx, fy, fz);
   st.renderer.render(st.scene, st.camera);

@@ -123,15 +123,16 @@ function applyHighlight() { if (world) world.highlight(selected); else map?.high
 // ---------- Fiche de compétence ----------
 const link = id => `<button data-go="${id}" style="--c:${REGION[regionOf[id]].color}">${esc(byId[id].name)}${(map && !map.has(id)) || (world && route.name === 'region' && regionOf[id] !== route.rid) ? ` <small>· ${regionName(id)}</small>` : ''}</button>`;
 function openSheet(id) {
-  const prevScroll = sheet.scrollTop, prevId = selected;
+  const prevScroll = $('#sheet-in')?.scrollTop || 0, prevId = selected;
   selected = id;
   const s = byId[id], r = REGION[regionOf[id]], ok = S.isUnlocked(id), l = level(id);
   const isGoal = store.goals.includes(id);
   sheet.style.setProperty('--c', r.color);
   const steps = isGoal ? goalSteps(id).length : null;
   sheet.innerHTML = `
-    <div class="grab"></div>
     ${V3D_IDS.has(id) ? '<div class="v3dbox" id="v3dbox"><div class="v3d loading" id="v3d" aria-label="Démonstration 3D du mouvement"></div>' + muscleChips(id) + '</div>' : ''}
+    <div class="grab" id="grab"></div>
+    <div class="sheet-in" id="sheet-in">
     <h2>${esc(s.name)}</h2>
     <div class="meta"><span class="pill">${r.name}</span><span class="pill alt">${TIER_NAMES[s.tier]}</span>${s.landmark ? '<span class="pill alt">★ Emblématique</span>' : ''}${s.per_side ? '<span class="pill alt">Par côté</span>' : ''}</div>
     <div class="sub">Prérequis</div>
@@ -145,10 +146,11 @@ function openSheet(id) {
       <button class="btn" id="goal">${isGoal ? 'Retirer des objectifs' : 'Ajouter aux objectifs'}</button>
       ${isGoal && !world ? '<button class="btn ghost" id="isolate">Voir le chemin</button>' : ''}
       <button class="btn ghost" id="close">Fermer</button>
-    </div>`;
+    </div></div>`;
   sheet.classList.add('open');
+  document.body.classList.toggle('has-stage', V3D_IDS.has(id));
   mount3d(id);
-  sheet.scrollTop = prevId === id ? prevScroll : 0;
+  $('#sheet-in').scrollTop = prevId === id ? prevScroll : 0;
   sheet.querySelectorAll('[data-go]').forEach(b => b.onclick = () => goSkill(b.dataset.go));
   sheet.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { const i = +b.dataset.lv; setLevel(id, l === i ? i - 1 : i); refresh(id); });
   $('#goal').onclick = () => { if (!toggleGoal(id)) toast(`Vous avez déjà ${MAX_GOALS} objectifs`); openSheet(id); };
@@ -167,13 +169,35 @@ function muscleChips(id) {
   const chip = (k, c) => `<span class="mus ${c}">${MUSCLE_LABEL[k]}</span>`;
   return `<div class="muscles">${m[0].length ? '<b>Principaux</b>' : ''}${m[0].map(k => chip(k, 'p')).join('')}${m[1].length ? '<b>Secondaires</b>' : ''}${m[1].map(k => chip(k, 's')).join('')}</div>`;
 }
+// Glisser la fiche vers le bas (depuis la poignée, ou depuis le haut du texte) pour revenir au graphe.
+(() => {
+  let y0 = null, dy = 0;
+  const inner = () => $('#sheet-in');
+  sheet.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) return;
+    const onGrab = e.target.closest('#grab'), top = (inner()?.scrollTop || 0) <= 0;
+    y0 = onGrab || top ? e.touches[0].clientY : null; dy = 0;
+  }, { passive: true });
+  sheet.addEventListener('touchmove', e => {
+    if (y0 == null) return;
+    dy = e.touches[0].clientY - y0;
+    if (dy > 6 && ((inner()?.scrollTop || 0) <= 0)) { e.preventDefault(); sheet.style.transition = 'none'; sheet.style.transform = `translateY(${dy}px)`; }
+    else if (dy < 0) { y0 = null; sheet.style.transform = ''; }
+  }, { passive: false });
+  const end = () => {
+    if (y0 == null) return; y0 = null; sheet.style.transition = '';
+    if (dy > 90) closeSheet(); else sheet.style.transform = '';
+    dy = 0;
+  };
+  sheet.addEventListener('touchend', end); sheet.addEventListener('touchcancel', end);
+})();
 let v3d = null;
 async function mount3d(id) {
   const host = $('#v3d'); if (!host) { v3d?.stop(); return; }
   host.addEventListener('muscledetail', e => { $('#v3dbox')?.classList.toggle('detail', !!e.detail); });
   try { v3d ||= await import('./viewer3d.js'); await v3d.show(host, id); } catch (e) { host.hidden = true; }
 }
-function closeSheet() { v3d?.stop(); sheet.classList.remove('open'); selected = null; applyHighlight(); }
+function closeSheet() { v3d?.stop(); sheet.classList.remove('open'); sheet.style.transform = ''; document.body.classList.remove('has-stage'); selected = null; applyHighlight(); }
 function refresh(id) {
   // Redessine l'écran courant en gardant la fiche ouverte.
   if (world) {
