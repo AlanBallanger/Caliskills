@@ -1,6 +1,7 @@
 // Visionneuse 3D : écorché animé (human-muscle-rig), muscles colorés par rôle, rotation au doigt.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/jsm/libs/meshopt_decoder.module.js';
 import { MUSCLES_OF, GROUPS_OF, MOVE3D } from './muscles.js';
 
 export const HAS_3D = new Set(Object.keys(MOVE3D));
@@ -18,7 +19,7 @@ async function init() {
   if (st) return st;
   if (loading) return loading;
   loading = (async () => {
-    const [gltf, meta] = await Promise.all([new GLTFLoader().loadAsync('./assets/muscle/body.glb'), fetch('./assets/muscle/meta.json').then(r => r.json())]);
+    const [gltf, meta] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('./assets/muscle/body.glb'), fetch('./assets/muscle/meta.json').then(r => r.json())]);
     const model = gltf.scene, bones = {};
     let mesh = null;
     model.traverse(o => { if (o.isBone) bones[o.name] = o; if (o.isSkinnedMesh) { mesh = o; o.frustumCulled = false; } });
