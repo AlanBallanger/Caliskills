@@ -4,7 +4,7 @@ import * as S from './state.js';
 import { REGION, FOND, TIER_NAMES, byId, kids, regionOf, store, level, status, setLevel, toggleGoal, goalSteps, closure, MASTER_LEVEL, UNLOCK_LEVEL, MAX_GOALS } from './state.js';
 import { mountRegion } from './region.js';
 import { createWorld } from './world.js';
-import { radialHas, curatedIds } from './radial.js';
+import { radialHas } from './radial.js';
 import { esc, icon } from './ui.js';
 
 const $ = s => document.querySelector(s);
@@ -58,8 +58,7 @@ function renderWorldRoute(hadWorld) {
   const inRegion = route.name === 'region';
   if (!world) {
     view.innerHTML = `<div class="world-wrap" id="world-host"></div>
-      <div class="notice" id="notice" hidden></div>
-      <div class="count-pill" id="count-pill" hidden><b id="pill-n"></b><span>skills</span></div>`;
+      <div class="count-pill" id="count-pill"><b id="pill-n"></b><span>skills</span></div>`;
     world = createWorld($('#world-host'), {
       onRegion: rid => go('#/r/' + rid),
       onSkill: id => openSheet(id),
@@ -75,26 +74,18 @@ function renderWorldRoute(hadWorld) {
 // En-tête et pastilles selon la région au centre de l'écran (ou l'accueil).
 function worldChrome(rid) {
   const inRegion = !!rid;
-  if (inRegion) {
-    const m = meta(rid), st = S.regionStats(rid);
-    title.innerHTML = `<button class="back" id="back" aria-label="Retour à l'accueil">‹</button><span class="dot" style="background:${m.color}"></span>${m.name}`;
-    headRight.innerHTML = `<span class="count" style="--c:${m.color}">${st.done} / ${st.total}</span>`;
-    $('#back').onclick = () => go('#/');
-    $('#notice').textContent = `Aperçu : ${curatedIds(rid).length} compétences clés sur ${st.total}`;
-    pill(rid);
-  } else {
-    title.textContent = 'Caliskills';
-    headRight.innerHTML = `<button class="icon-btn" id="search-btn" aria-label="Rechercher une compétence">${searchIcon}</button>`;
-    $('#search-btn').onclick = openSearch;
-  }
+  title.textContent = 'Caliskills';
+  headRight.innerHTML = `<button class="icon-btn" id="search-btn" aria-label="Rechercher une compétence">${searchIcon}</button>`;
+  $('#search-btn').onclick = openSearch;
   document.body.dataset.mode = inRegion ? 'region' : 'hub';
-  $('#notice').hidden = !inRegion; $('#count-pill').hidden = !inRegion;
+  pill(rid);
 }
 // Pastille en bas à gauche : compteur de la catégorie zoomée, dans sa couleur.
+// Sans région : total des compétences maîtrisées, en or.
 function pill(rid) {
-  const st = S.regionStats(rid);
+  const st = rid ? S.regionStats(rid) : S.totalStats();
   $('#pill-n').textContent = `${st.done} / ${st.total}`;
-  $('#count-pill').style.setProperty('--c', meta(rid).color);
+  $('#count-pill').style.setProperty('--c', rid ? meta(rid).color : 'var(--gold)');
 }
 // Le geste a changé la région courante : on met à jour l'écran et l'adresse sans relancer l'animation.
 function syncMode(rid) {
@@ -209,11 +200,7 @@ function refresh(id) {
   // Redessine l'écran courant en gardant la fiche ouverte.
   if (world) {
     world.update();
-    if (route.name === 'region') {
-      const st = S.regionStats(route.rid);
-      headRight.innerHTML = `<span class="count" style="--c:${meta(route.rid).color}">${st.done} / ${st.total}</span>`;
-      pill(route.rid);
-    }
+    pill(route.name === 'region' ? route.rid : null);
     openSheet(id);
   }
   else if (route.name === 'region') { const keep = selected; renderRegion(); selected = keep; openSheet(id); }

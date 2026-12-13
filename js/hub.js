@@ -88,7 +88,7 @@ export function hubMarkup() {
       <text class="c-sub" y="17" text-anchor="middle">/ ${tot.total}</text>
       <text class="c-sub lbl" y="56" text-anchor="middle">maîtrisées</text>
     </g>
-    <g class="region prep" data-region="prep" transform="translate(200 752)" style="color:${REGION.prep.color}" role="button" tabindex="0" aria-label="Préparation : ${prep.done} sur ${prep.total}">
+    <g class="region prep" data-region="prep" transform="translate(270 752)" style="color:${REGION.prep.color}" role="button" tabindex="0" aria-label="Préparation : ${prep.done} sur ${prep.total}">
       <rect class="pillbtn" x="-84" y="-18" width="168" height="36" rx="18"/>
       <g transform="translate(-72 -10)">${icon('prep', 20)}</g>
       <text x="-46" y="5" class="pname2">Préparation</text>
