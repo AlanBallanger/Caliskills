@@ -7,11 +7,11 @@ import { radialHas, curatedIds } from './radial.js';
 // Positions dans un repère 400 x 800.
 const C = { x: 200, y: 372 };
 export const SPOTS = {
-  push:    { x: 98,  y: 232, minis: [[-58, 78], [-2, 94], [58, 74]] },
-  pull:    { x: 302, y: 232, minis: [[-58, 74], [2, 94], [58, 78]] },
-  legs:    { x: 98,  y: 478, minis: [[-60, 70], [-4, 86], [52, 62]] },
-  core:    { x: 302, y: 478, minis: [[-52, 62], [4, 86], [60, 70]] },
-  balance: { x: 200, y: 640, minis: [[-124, 16], [-112, 74], [124, 46]] },
+  push:    { x: 108,  y: 218, minis: [[-58, 78], [-2, 94], [58, 74]] },
+  pull:    { x: 292, y: 218, minis: [[-58, 74], [2, 94], [58, 78]] },
+  legs:    { x: 108,  y: 508, minis: [[-60, 70], [-4, 86], [52, 62]] },
+  core:    { x: 292, y: 508, minis: [[-52, 62], [4, 86], [60, 70]] },
+  balance: { x: 200, y: 636, minis: [[-124, 16], [-112, 74], [124, 46]] },
 };
 
 const arc = (cx, cy, r, frac) => {
@@ -36,8 +36,11 @@ function chip(rid) {
   </g>`;
 }
 
+// Région en vue circulaire : plus de plaque, seulement le fil vers ses compétences clés.
 function cloud(rid) {
-  if (radialHas(rid)) return chip(rid);
+  if (radialHas(rid)) {
+    return '';
+  }
   const r = REGION[rid], sp = SPOTS[rid], st = regionStats(rid);
   const frac = st.total ? st.done / st.total : 0;
   const minis = nextUp(rid, 3, radialHas(rid) ? curatedIds(rid) : null);

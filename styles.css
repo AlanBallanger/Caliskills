@@ -217,3 +217,8 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .hub .chip .rname { font-size: 13px; }
 .hub .chip .rcount { font-size: 10px; }
 .rad .center-medal { cursor: pointer; }
+
+/* De loin, les compétences clés portent leur nom. */
+.world[data-zoom=mid] .rad .node[data-key="1"] .label { display: block; font-size: 17px; paint-order: stroke; stroke: #14172e; stroke-width: 4px; stroke-linejoin: round; }
+
+.rad { transition: opacity .35s; }

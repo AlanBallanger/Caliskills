@@ -4,7 +4,7 @@ import { closure, level } from './state.js';
 import { SPOTS, hubMarkup } from './hub.js';
 import { radialMarkup, radialPos, radialRegions, FIT_RADIUS } from './radial.js';
 
-const RAD_HUB = 96;   // rayon (en unités de l'accueil) qu'occupe le contenu d'une région vue de loin
+const RAD_HUB = 88;   // rayon (en unités de l'accueil) qu'occupe le contenu d'une région vue de loin
 let ZOOM = 2.5;
 const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -30,7 +30,8 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
     const hubOp = 1 - smooth((r - .5) / .3), ringOp = smooth((r - .5) / .35);
     hubL.style.opacity = hubOp; hubL.style.display = hubOp < .01 ? 'none' : '';
     hubL.style.pointerEvents = hubOp > .5 ? '' : 'none';
-    regL.querySelectorAll('.ring, .ring-label, .medal-name').forEach(e => { e.style.opacity = ringOp; });
+    regL.querySelectorAll('.ring, .ring-label, .center-medal').forEach(e => { e.style.opacity = ringOp; });
+    regL.querySelectorAll('.center-medal').forEach(e => { e.style.pointerEvents = ringOp > .4 ? '' : 'none'; });
     // Taille minimale à l'écran : les nœuds restent lisibles de loin.
     const grow = (el, x, y, rad, minR, max) => {
       const g = Math.min(max, Math.max(1, minR / (rad * ls * k)));
@@ -43,6 +44,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
       grow(el, x, y, rad, key ? 13 : 9, key ? 5 : 3);
     }
     regL.querySelectorAll('.center-medal').forEach(m => grow(m, 0, 0, 46, 15, 2.6));
+    regL.querySelectorAll('.rad').forEach(g => { g.style.opacity = r > .8 && st.rid && g.dataset.rid !== st.rid ? .16 : 1; });
     svg.dataset.zoom = r >= 1.4 ? 'near' : 'mid';
   }
   function layout(snap = false) {
@@ -161,6 +163,13 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
       pinch = d; moved = 99;
     }
   });
+  // Toucher le fond près d'un groupe de compétences clés : on y zoome.
+  const nearestRegion = (cx, cy) => {
+    const r = svg.getBoundingClientRect(), wx = (cx - r.left - st.x) / st.k, wy = (cy - r.top - st.y) / st.k;
+    let best = 1e9, rid = null;
+    radialRegions().forEach(g => { const [ax, ay] = anchor(g), d = Math.hypot(ax - wx, ay - wy); if (d < best) { best = d; rid = g; } });
+    return best < RAD_HUB * hs * 1.05 ? rid : null;
+  };
   const end = e => {
     const had = ptrs.has(e.pointerId); ptrs.delete(e.pointerId); pinch = 0;
     if (!had || ptrs.size) return;
@@ -170,6 +179,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
       if (el && el.closest('.rad')) onSelect(el.dataset.skill);
       else if (el) onSkill(el.dataset.skill);
       else if (rg && st.k < ZOOM * .75) onRegion(rg.dataset.region);
+      else if (st.k < ZOOM * .75 && nearestRegion(e.clientX, e.clientY)) onRegion(nearestRegion(e.clientX, e.clientY));
       else onSelect(null);
     } else settle();
   };
