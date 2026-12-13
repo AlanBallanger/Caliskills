@@ -122,6 +122,7 @@ function openSheet(id) {
   const steps = isGoal ? goalSteps(id).length : null;
   sheet.innerHTML = `
     <div class="grab"></div>
+    ${V3D_IDS.has(id) ? '<div class="v3d loading" id="v3d" aria-label="Démonstration 3D du mouvement"><span class="v3d-hint">⟲ glisser pour tourner</span></div>' : ''}
     <h2>${esc(s.name)}</h2>
     <div class="meta"><span class="pill">${r.name}</span><span class="pill alt">${TIER_NAMES[s.tier]}</span>${s.landmark ? '<span class="pill alt">★ Emblématique</span>' : ''}${s.per_side ? '<span class="pill alt">Par côté</span>' : ''}</div>
     <div class="sub">Prérequis</div>
@@ -137,6 +138,7 @@ function openSheet(id) {
       <button class="btn ghost" id="close">Fermer</button>
     </div>`;
   sheet.classList.add('open');
+  mount3d(id);
   sheet.scrollTop = prevId === id ? prevScroll : 0;
   sheet.querySelectorAll('[data-go]').forEach(b => b.onclick = () => goSkill(b.dataset.go));
   sheet.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { const i = +b.dataset.lv; setLevel(id, l === i ? i - 1 : i); refresh(id); });
@@ -150,7 +152,13 @@ function openSheet(id) {
     if (room > 120) world.focusNode(id, room);
   });
 }
-function closeSheet() { sheet.classList.remove('open'); selected = null; applyHighlight(); }
+const V3D_IDS = new Set(['push-up', 'incline-push-up', 'diamond-push-up', 'wall-push-up', 'pike-push-up', 'dip', 'support-hold', 'planche', 'planche-lean']);
+let v3d = null;
+async function mount3d(id) {
+  const host = $('#v3d'); if (!host) { v3d?.stop(); return; }
+  try { v3d ||= await import('./viewer3d.js'); await v3d.show(host, id); } catch (e) { host.hidden = true; }
+}
+function closeSheet() { v3d?.stop(); sheet.classList.remove('open'); selected = null; applyHighlight(); }
 function refresh(id) {
   // Redessine l'écran courant en gardant la fiche ouverte.
   if (world) {

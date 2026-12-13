@@ -198,3 +198,9 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .rad .edge { stroke: #7f7ae0; opacity: .7; }
 
 [hidden] { display: none !important; }
+
+.v3d { position: relative; height: 170px; margin: 4px -4px 8px; border-radius: 20px; overflow: hidden; background: radial-gradient(120% 90% at 50% 0%, #2c2560, #171330); touch-action: pan-y; cursor: grab; }
+.v3d-canvas { width: 100%; height: 100%; display: block; }
+.v3d.loading::after { content: ''; position: absolute; inset: 0; margin: auto; width: 28px; height: 28px; border-radius: 50%; border: 3px solid #6f63d8; border-top-color: transparent; animation: spin .8s linear infinite; }
+.v3d-hint { position: absolute; left: 12px; bottom: 8px; z-index: 1; font-size: 11px; color: #b9b3ee; opacity: .8; pointer-events: none; }
+@keyframes spin { to { transform: rotate(360deg); } }

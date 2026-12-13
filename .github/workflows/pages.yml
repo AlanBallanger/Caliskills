@@ -22,7 +22,7 @@ jobs:
       # Pas de build : on publie uniquement les fichiers de l'app.
       - run: |
           mkdir _site
-          cp -r index.html styles.css manifest.webmanifest sw.js js data icons _site/
+          cp -r index.html styles.css manifest.webmanifest sw.js js data icons vendor assets _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
