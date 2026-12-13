@@ -138,4 +138,26 @@ export async function show(host, id) {
   s.raf = requestAnimationFrame(frame);
   return true;
 }
+// Image fixe (fond transparent) d'un mouvement à l'instant t : sert d'icône. Muscles non colorés.
+export async function renderStill(id, t, yaw = 1.15, size = 256) {
+  const mv = MOVE3D[id], S = await init();
+  const clip = mv.clip ? await loadClip(mv.clip) : null;
+  Object.values(S.bones).forEach(b => b.quaternion.identity());
+  S.bones.root.position.copy(S.restRoot);
+  if (clip) applyClip(S, clip, t); else applyPose(S, S.meta.poses[mv.pose]);
+  paint(S, 'none');
+  S.model.updateMatrixWorld(true);
+  const box = new THREE.Box3(); S.bones.root.traverse(o => { if (o.isBone) box.expandByPoint(o.getWorldPosition(new THREE.Vector3())); });
+  box.expandByScalar(.18); const c = box.getCenter(new THREE.Vector3()), d = box.getSize(new THREE.Vector3()).length();
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  r.setSize(size, size, false); r.setClearColor(0, 0);
+  const cam = new THREE.PerspectiveCamera(30, 1, .1, 50), dist = d * 1.55;
+  cam.position.set(c.x + Math.sin(yaw) * dist, c.y + d * .15, c.z + Math.cos(yaw) * dist); cam.lookAt(c);
+  const floor = S.scene.children.filter(o => o.geometry && (o.geometry.type === 'CircleGeometry' || o.geometry.type === 'RingGeometry'));
+  floor.forEach(o => { o.visible = false; });
+  r.render(S.scene, cam);
+  floor.forEach(o => { o.visible = true; });
+  const url = r.domElement.toDataURL('image/png'); r.dispose();
+  return url;
+}
 export function _debug() { return st; }

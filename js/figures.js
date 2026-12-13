@@ -1,4 +1,5 @@
 // Pictogrammes de mouvements : silhouettes pleines (ombre) d'un pratiquant, de profil ou de face.
+import { MOVE3D } from './muscles.js';
 // Repère 64 x 64, sol à y = 58. Chaque pose empile des formes pleines (membres à épaisseur variable),
 // fondues en une seule silhouette par un filtre ; les membres du second plan sont plus sombres.
 
@@ -59,8 +60,9 @@ const POSES = {
 
 const DEFS = '<defs><filter id="sil" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceGraphic" stdDeviation="1.15" result="b"/><feColorMatrix in="b" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 20 -8"/></filter></defs>';
 
-export const hasPictogram = id => id in POSES;
+export const hasPictogram = id => id in POSES || id in MOVE3D;
 export function pictogram(id, size = 28, attrs = '') {
+  if (MOVE3D[id]) return `<svg viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true" ${attrs}><image href="./assets/muscle/icons/${id}.png" width="64" height="64"/></svg>`;
   const draw = POSES[id];
   if (!draw) return '';
   cur = { main: '', far: '', props: '' };
