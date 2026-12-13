@@ -103,7 +103,6 @@ function progressArc(r, l) {
   const a = -Math.PI / 2 + l / 3 * 2 * Math.PI, x = r * Math.cos(a), y = r * Math.sin(a);
   return `<path class="prog" d="M0 ${-r} A${r} ${r} 0 ${l / 3 > .5 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}"/>`;
 }
-const LOCK = '<path class="lock" d="M-4 -1h8v6.5h-8zM-2.4 -1v-2.2a2.4 2.4 0 0 1 4.8 0V-1"/>';
 const CHECK = '<path class="check" d="M-3.4 .2l2.2 2.3 4.4-4.6"/>';
 
 export function radialMarkup(rid) {
@@ -142,7 +141,7 @@ export function radialMarkup(rid) {
     const lines = wrap(s.name, 13).slice(0, 2);
     const locked = st === 'locked';
     const badge = st === 'mastered' ? `<g class="badge ok" transform="translate(${(r * .72).toFixed(1)} ${(-r * .72).toFixed(1)})"><circle r="7.5"/>${CHECK}</g>`
-      : locked ? `<g class="badge lk" transform="translate(${(r * .72).toFixed(1)} ${(-r * .72).toFixed(1)})"><circle r="7.5"/>${LOCK}</g>` : '';
+      : '';
     return `<g class="node st-${st}${s.landmark ? ' landmark' : ''}" data-skill="${id}" data-lod="${lodOf(rid, id).toFixed(2)}" data-key="${isKey(rid, id) ? 1 : 0}" data-r="${r}" data-x="${p.x.toFixed(1)}" data-y="${p.y.toFixed(1)}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})" role="button" aria-label="${esc(s.name)}" style="--c:${col};--d:${meta.deep}">
       <circle class="base" cy="3.5" r="${r}"/>
       <circle class="body" r="${r}"/>

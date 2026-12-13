@@ -201,14 +201,13 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .rad .node.st-open .body, .rad .node.st-progress .body { fill: color-mix(in srgb, var(--c) 26%, #161a3c); stroke: var(--c); stroke-width: 2.5; }
 .rad .node.st-open .pic, .rad .node.st-progress .pic, .rad .node.st-mastered .pic { opacity: 1; }
 .rad .node.st-progress .track { stroke: #ffffff1c; stroke-width: 3.5; }
-.rad .node.st-mastered .base { fill: var(--d); }
-.rad .node.st-mastered .body { fill: color-mix(in srgb, var(--c) 70%, #161a3c); stroke: var(--gold); stroke-width: 3; }
+.rad .node.st-mastered .base { fill: #157a3e; }
+.rad .node.st-mastered .body { fill: #2fb860; stroke: #7cf0a4; stroke-width: 2.5; }
+.rad .node.st-mastered .prog { stroke: #4fe08a; }
 .rad .node.landmark.st-locked .body { stroke: #5a5fb0; stroke-width: 2; }
 .rad .node .badge circle { stroke: var(--bg); stroke-width: 2; }
-.rad .node .badge.ok circle { fill: var(--gold); }
-.rad .node .badge.lk circle { fill: #2e3270; }
-.rad .node .check { fill: none; stroke: #2b2100; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.rad .node .lock { fill: none; stroke: #a7acee; stroke-width: 1.5; stroke-linejoin: round; }
+.rad .node .badge.ok circle { fill: #4fe08a; }
+.rad .node .check { fill: none; stroke: #0d3a1f; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .rad .node.sel .body { stroke: #fff; stroke-width: 3.5; }
 .rad .node .label { display: none; font-size: 11.5px; font-weight: 800; fill: #d6d2f7; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
 .rad .node.rel .label, .rad .node.sel .label { fill: #fff; }
