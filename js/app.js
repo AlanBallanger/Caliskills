@@ -134,7 +134,7 @@ function openSheet(id) {
   const steps = isGoal ? goalSteps(id).length : null;
   sheet.innerHTML = `
     <div class="grab"></div>
-    ${V3D_IDS.has(id) ? '<div class="v3d loading" id="v3d" aria-label="Démonstration 3D du mouvement"><span class="v3d-hint">⟲ glisser pour tourner</span></div>' + muscleChips(id) : ''}
+    ${V3D_IDS.has(id) ? '<div class="v3d loading" id="v3d" aria-label="Démonstration 3D du mouvement"></div>' + muscleChips(id) : ''}
     <h2>${esc(s.name)}</h2>
     <div class="meta"><span class="pill">${r.name}</span><span class="pill alt">${TIER_NAMES[s.tier]}</span>${s.landmark ? '<span class="pill alt">★ Emblématique</span>' : ''}${s.per_side ? '<span class="pill alt">Par côté</span>' : ''}</div>
     <div class="sub">Prérequis</div>
