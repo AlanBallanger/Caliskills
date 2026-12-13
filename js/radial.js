@@ -92,8 +92,9 @@ const rad = a => a * Math.PI / 180;
 // est difficile (palier), plus elle est loin du centre. Unités « accueil » (repère 400 x 800).
 export const HUB_C = { x: 200, y: 372 };
 export const RAD_HUB = 70;                       // rayon (unités accueil) que remplit une région zoomée
-const WEDGE = { push: -126, pull: -54, core: 30, balance: 90, legs: 150 };   // angle central du secteur
-const HALF_OF = { push: 34, pull: 32, core: 27, balance: 27, legs: 31 }, EY = 1.4;                       // demi-ouverture (degrés) ; étirement vertical (écran portrait)
+export const WEDGE = { push: -126, pull: -54, core: 30, balance: 90, legs: 150 };   // angle central du secteur
+const HALF_OF = { push: 34, pull: 32, core: 27, balance: 27, legs: 31 };
+export const EY = 1.4;                       // demi-ouverture (degrés) ; étirement vertical (écran portrait)
 const ringH = t => 80 + t * 28;                  // rayon du palier t
 const L = () => FIT_RADIUS / RAD_HUB;            // unités locales par unité accueil
 const ell = (R, deg) => ({ x: HUB_C.x + R * Math.cos(rad(deg)), y: HUB_C.y + EY * R * Math.sin(rad(deg)) });

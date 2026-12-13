@@ -2,7 +2,7 @@
 import { REGION, FOND, regionStats, totalStats, nextUp, status, byId, level, MASTER_LEVEL } from './state.js';
 import { icon, esc } from './ui.js';
 import { pictogram, hasPictogram } from './figures.js';
-import { radialHas, curatedIds, HUB_C, anchorOf, sectorLabelAt } from './radial.js';
+import { radialHas, curatedIds, HUB_C, anchorOf, sectorLabelAt, WEDGE, EY } from './radial.js';
 
 // Positions dans un repère 400 x 800 : centre, et point d'ancrage de chaque secteur (voir radial.js).
 const C = HUB_C;
@@ -68,13 +68,38 @@ function cloud(rid) {
 
 // Secteurs : un halo de la couleur de chaque région, qui s'estompe vers l'extérieur et se fond dans ses voisins.
 const SECTORS = ['push', 'pull', 'legs', 'core', 'balance'];
+// Fond des secteurs : la couleur dépend de l'angle autour du centre et passe directement d'une région
+// à sa voisine ; elle reste pleine près du centre et ne s'estompe que vers l'extérieur.
+const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+let sectorImg = null;
+function sectorImage() {
+  if (sectorImg) return sectorImg;
+  const X0 = -200, Y0 = -100, W = 800, H = 1000, S = .25;          // zone couverte (unités accueil), résolution
+  const cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S;
+  const g = cv.getContext('2d'), img = g.createImageData(cv.width, cv.height);
+  const stops = SECTORS.map(rid => [WEDGE[rid], hex(REGION[rid].color)]).sort((a, b) => a[0] - b[0]);
+  const smooth = x => x * x * (3 - 2 * x);
+  for (let j = 0; j < cv.height; j++) for (let i = 0; i < cv.width; i++) {
+    const x = X0 + i / S - HUB_C.x, y = (Y0 + j / S - HUB_C.y) / EY;
+    let a = Math.atan2(y, x) * 180 / Math.PI;
+    // secteurs voisins de part et d'autre de l'angle
+    let k = stops.findIndex(st => st[0] > a); if (k < 0) k = 0;
+    const p = stops[(k + stops.length - 1) % stops.length], n = stops[k];
+    let span = n[0] - p[0]; if (span <= 0) span += 360;
+    let u = a - p[0]; if (u < 0) u += 360;
+    const f = smooth(Math.min(1, Math.max(0, (u / span - .25) / .5)));   // couleur pure au cœur du secteur, fondu entre les deux
+    const r = Math.hypot(x, y), fade = 1 - smooth(Math.min(1, Math.max(0, (r - 190) / 110)));
+    const o = (j * cv.width + i) * 4;
+    for (let c = 0; c < 3; c++) img.data[o + c] = p[1][c] + (n[1][c] - p[1][c]) * f;
+    img.data[o + 3] = 255 * .42 * fade;
+  }
+  g.putImageData(img, 0, 0);
+  return (sectorImg = `<image class="sectors" href="${cv.toDataURL()}" x="${X0}" y="${Y0}" width="${W}" height="${H}" preserveAspectRatio="none"/>`);
+}
 function sectors() {
-  const grads = SECTORS.map(rid => `<radialGradient id="sec-${rid}"><stop offset="0" stop-color="${REGION[rid].color}" stop-opacity=".42"/><stop offset=".55" stop-color="${REGION[rid].color}" stop-opacity=".2"/><stop offset="1" stop-color="${REGION[rid].color}" stop-opacity="0"/></radialGradient>`).join('');
-  const halos = SECTORS.map(rid => `<circle cx="${SPOTS[rid].x}" cy="${SPOTS[rid].y}" r="165" fill="url(#sec-${rid})"/>`).join('');
-  // Nom du secteur sur son bord extérieur, à l'opposé du centre.
   const names = SECTORS.map(rid => { const p = sectorLabelAt(rid, 232), x = Math.min(352, Math.max(48, p.x));
-    return `<text class="sec-name" x="${x.toFixed(1)}" y="${(p.y + 5).toFixed(1)}" text-anchor="middle" style="fill:${REGION[rid].color}">${esc(REGION[rid].name)}</text>`; }).join('');
-  return { grads, halos, names };
+    return `<text class="sec-name" x="${x.toFixed(1)}" y="${(p.y + 5).toFixed(1)}" text-anchor="middle">${esc(REGION[rid].name)}</text>`; }).join('');
+  return { grads: '', halos: sectorImage(), names };
 }
 
 export function hubMarkup() {
@@ -85,7 +110,7 @@ export function hubMarkup() {
       <radialGradient id="core-glow"><stop offset="0" stop-color="#ffc94d" stop-opacity=".35"/><stop offset="1" stop-color="#ffc94d" stop-opacity="0"/></radialGradient>
       ${sec.grads}
     </defs>
-    <g class="sectors">${sec.halos}</g>
+    ${sec.halos}
     <circle cx="${C.x}" cy="${C.y}" r="90" fill="url(#core-glow)"/>
     ${sec.names}
     ${['push', 'pull', 'legs', 'core', 'balance'].map(cloud).join('')}
