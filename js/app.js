@@ -59,16 +59,13 @@ function renderWorldRoute(hadWorld) {
   if (!world) {
     view.innerHTML = `<div class="world-wrap" id="world-host"></div>
       <div class="notice" id="notice" hidden></div>
-      <div class="count-pill" id="count-pill" hidden><b id="pill-n"></b><span>skills</span></div>
-      <div class="zoom" id="zoom" hidden><button id="zin" aria-label="Zoom avant">+</button><button id="zout" aria-label="Zoom arrière">−</button></div>`;
+      <div class="count-pill" id="count-pill" hidden><b id="pill-n"></b><span>skills</span></div>`;
     world = createWorld($('#world-host'), {
       onRegion: rid => go('#/r/' + rid),
       onSkill: id => openSheet(id),
       onSelect: id => (id ? openSheet(id) : closeSheet()),
       onMode: rid => syncMode(rid),
     });
-    $('#zin').onclick = () => world.zoomBy(1.35);
-    $('#zout').onclick = () => world.zoomBy(1 / 1.35);
   }
   worldChrome(inRegion ? route.rid : null);
   if (inRegion) world.goRegion(route.rid, hadWorld); else world.goHub(hadWorld);
@@ -91,7 +88,7 @@ function worldChrome(rid) {
     $('#search-btn').onclick = openSearch;
   }
   document.body.dataset.mode = inRegion ? 'region' : 'hub';
-  $('#notice').hidden = !inRegion; $('#count-pill').hidden = !inRegion; $('#zoom').hidden = !inRegion;
+  $('#notice').hidden = !inRegion; $('#count-pill').hidden = !inRegion;
 }
 // Le geste a changé la région courante : on met à jour l'écran et l'adresse sans relancer l'animation.
 function syncMode(rid) {

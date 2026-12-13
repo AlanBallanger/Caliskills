@@ -4,7 +4,8 @@ import { closure, level } from './state.js';
 import { SPOTS, hubMarkup } from './hub.js';
 import { radialMarkup, radialPos, radialRegions, FIT_RADIUS } from './radial.js';
 
-const ZOOM = 6;
+const RAD_HUB = 96;   // rayon (en unités de l'accueil) qu'occupe le contenu d'une région vue de loin
+let ZOOM = 2.5;
 const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
@@ -17,31 +18,38 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
   let anim = 0;
 
   const anchor = rid => [ox + SPOTS[rid].x * hs, oy + SPOTS[rid].y * hs];
-  const localScale = () => Math.min(W, H) / 2 * 0.96 / FIT_RADIUS / ZOOM;
+  const localScale = () => RAD_HUB * hs / FIT_RADIUS;
   const regionCam = rid => { const [ax, ay] = anchor(rid); return { k: ZOOM, x: W / 2 - ZOOM * ax, y: H * .53 - ZOOM * ay }; };
 
   let lodEls = [];
-  const collectLod = () => { lodEls = [...regL.querySelectorAll('[data-lod]')].map(el => ({ el, thr: +el.dataset.lod })); };
+  const collectLod = () => { lodEls = [...regL.querySelectorAll('[data-lod]')].map(el => ({ el, thr: +el.dataset.lod, key: el.dataset.key === '1', x: +el.dataset.x, y: +el.dataset.y, rad: +el.dataset.r })); };
   function apply() {
-    const k = st.k;
+    const k = st.k, r = k / ZOOM, ls = localScale();
     cam.setAttribute('transform', `translate(${st.x.toFixed(2)} ${st.y.toFixed(2)}) scale(${k.toFixed(4)})`);
-    // L'accueil s'estompe pendant que les compétences apparaissent : même scène, seul le niveau de détail change.
-    const hubOp = 1 - smooth((k - 1.5) / 2.3), ringOp = smooth((k - 1.9) / 1.8);
+    // La plaque de catégorie s'efface en zoomant ; les compétences clés restent à leur place, les autres apparaissent autour.
+    const hubOp = 1 - smooth((r - .5) / .3), ringOp = smooth((r - .5) / .35);
     hubL.style.opacity = hubOp; hubL.style.display = hubOp < .01 ? 'none' : '';
     hubL.style.pointerEvents = hubOp > .5 ? '' : 'none';
-    regL.style.display = ringOp < .01 ? 'none' : '';
-    regL.querySelectorAll('.ring, .ring-label, .center-medal').forEach(e => { e.style.opacity = ringOp; });
-    for (const { el, thr } of lodEls) {
-      const o = smooth((k - thr) / 1.1);
-      el.style.setProperty('--lod', o.toFixed(3));
-      el.classList.toggle('off', o < .12);
+    regL.querySelectorAll('.ring, .ring-label, .medal-name').forEach(e => { e.style.opacity = ringOp; });
+    // Taille minimale à l'écran : les nœuds restent lisibles de loin.
+    const grow = (el, x, y, rad, minR, max) => {
+      const g = Math.min(max, Math.max(1, minR / (rad * ls * k)));
+      el.setAttribute('transform', `translate(${x} ${y}) scale(${g.toFixed(3)})`);
+    };
+    for (const { el, thr, key, x, y, rad } of lodEls) {
+      if (!el.dataset.skill) { el.style.setProperty('--lod', smooth((r - thr) / .28).toFixed(3)); el.classList.toggle('off', smooth((r - thr) / .28) < .12); continue; }
+      const o = smooth((r - thr) / .28);
+      el.style.setProperty('--lod', o.toFixed(3)); el.classList.toggle('off', o < .12);
+      grow(el, x, y, rad, key ? 13 : 9, key ? 5 : 3);
     }
-    svg.dataset.zoom = k >= ZOOM * 1.4 ? 'near' : 'mid';
+    regL.querySelectorAll('.center-medal').forEach(m => grow(m, 0, 0, 46, 15, 2.6));
+    svg.dataset.zoom = r >= 1.4 ? 'near' : 'mid';
   }
   function layout(snap = false) {
     const r = svg.getBoundingClientRect(); W = r.width; H = r.height;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     hs = Math.min(W / 400, H / 800); ox = (W - 400 * hs) / 2; oy = (H - 800 * hs) / 2;
+    ZOOM = Math.min(W, H) / 2 * .96 / (RAD_HUB * hs);   // à ce zoom la région remplit l'écran
     hubL.setAttribute('transform', `translate(${ox} ${oy}) scale(${hs})`);
     regL.querySelectorAll('[data-rid]').forEach(g => {
       const [ax, ay] = anchor(g.dataset.rid);
@@ -83,11 +91,11 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
   function settle() {
     if (anim) return;
     let rid = null;
-    if (st.k >= 3.4) {
+    if (st.k >= ZOOM * .75) {
       const wx = (W / 2 - st.x) / st.k, wy = (H * .5 - st.y) / st.k;
       let best = 1e9;
       radialRegions().forEach(r => { const [ax, ay] = anchor(r), d = Math.hypot(ax - wx, ay - wy); if (d < best) { best = d; rid = r; } });
-      if (best > 140 * hs) rid = null;
+      if (best > 100 * hs) rid = null;
     }
     const mode = rid ? 'region' : 'hub';
     if (mode !== st.mode || rid !== st.rid) { st.mode = mode; st.rid = rid; if (!rid) { st.sel = null; highlight(null); } onMode(rid); }
@@ -126,13 +134,13 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
 
   // ----- Gestes (uniquement dans la vue région) -----
   let wt = 0; const ptrs = new Map(); let moved = 0, pinch = 0;
-  const kMin = 1, kMax = ZOOM * 3.2;
+  const kMin = 1, kMax = () => ZOOM * 3.2;
   const clamp = () => {   // on ne s'éloigne pas de la carte
     const mx = W * .35, my = H * .35;
     st.x = Math.max(W - st.k * W - mx, Math.min(mx, st.x)); st.y = Math.max(H - st.k * H - my, Math.min(my, st.y));
   };
   const zoomAt = (sx, sy, f) => {
-    const nk = Math.max(kMin, Math.min(kMax, st.k * f)), r = nk / st.k;
+    const nk = Math.max(kMin, Math.min(kMax(), st.k * f)), r = nk / st.k;
     st.x = sx - (sx - st.x) * r; st.y = sy - (sy - st.y) * r; st.k = nk; clamp(); apply();
   };
   const active = () => { if (anim) { cancelAnimationFrame(anim); anim = 0; } return true; };
@@ -161,7 +169,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
       const el = hit?.closest('[data-skill]'), rg = hit?.closest('[data-region]');
       if (el && el.closest('.rad')) onSelect(el.dataset.skill);
       else if (el) onSkill(el.dataset.skill);
-      else if (rg && st.k < 3.4) onRegion(rg.dataset.region);
+      else if (rg && st.k < ZOOM * .75) onRegion(rg.dataset.region);
       else onSelect(null);
     } else settle();
   };
@@ -183,7 +191,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
 
   return {
     goRegion, goHub, update, highlight, focusNode,
-    zoomBy: f => { active(); const a = { k: st.k }; tween((() => { const nk = Math.max(kMin, Math.min(kMax, st.k * f)), r = nk / st.k; return { k: nk, x: W / 2 - (W / 2 - st.x) * r, y: H / 2 - (H / 2 - st.y) * r }; })(), 280, settle); },
+    zoomBy: f => { active(); const a = { k: st.k }; tween((() => { const nk = Math.max(kMin, Math.min(kMax(), st.k * f)), r = nk / st.k; return { k: nk, x: W / 2 - (W / 2 - st.x) * r, y: H / 2 - (H / 2 - st.y) * r }; })(), 280, settle); },
     get mode() { return st.mode; }, get rid() { return st.rid; },
     destroy: () => { cancelAnimationFrame(anim); ro.disconnect(); },
   };

@@ -211,3 +211,9 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .mus { font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px; color: #fff; }
 .mus.p { background: #e0443a; }
 .mus.s { background: #c98a1c; }
+
+.hub .chip { cursor: pointer; }
+.hub .chip-bg { fill: var(--deep, #141836); stroke: currentColor; stroke-width: 2.5; }
+.hub .chip .rname { font-size: 13px; }
+.hub .chip .rcount { font-size: 10px; }
+.rad .center-medal { cursor: pointer; }

@@ -23,7 +23,21 @@ const arc = (cx, cy, r, frac) => {
   return `<path d="M${x1} ${y1} A${r} ${r} 0 ${frac > 0.5 ? 1 : 0} 1 ${x2} ${y2}" fill="none"/>`;
 };
 
+// Région avec vue en cercles : de loin on ne voit qu'une étiquette discrète sous ses compétences clés (dessinées par le monde).
+function chip(rid) {
+  const r = REGION[rid], sp = SPOTS[rid], st = regionStats(rid), frac = st.total ? st.done / st.total : 0;
+  return `
+  <path class="spoke" d="M${C.x} ${C.y} C${(C.x + sp.x) / 2} ${C.y}, ${sp.x} ${(C.y + sp.y) / 2}, ${sp.x} ${sp.y}" style="color:${r.color}"/>
+  <g class="chip" data-region="${rid}" transform="translate(${sp.x - 30} ${sp.y + 112})" style="color:${r.color}" role="button" tabindex="0" aria-label="${r.name} : ${st.done} sur ${st.total}">
+    <rect class="chip-bg" x="-52" y="-17" width="104" height="38" rx="19"/>
+    <text class="rname" y="-1" text-anchor="middle">${r.name}</text>
+    <text class="rcount" y="13" text-anchor="middle">${st.done} / ${st.total}</text>
+    <rect class="bar-bg" x="-34" y="17" width="68" height="4" rx="2"/><rect class="bar" x="-34" y="17" width="${68 * frac}" height="4" rx="2"/>
+  </g>`;
+}
+
 function cloud(rid) {
+  if (radialHas(rid)) return chip(rid);
   const r = REGION[rid], sp = SPOTS[rid], st = regionStats(rid);
   const frac = st.total ? st.done / st.total : 0;
   const minis = nextUp(rid, 3, radialHas(rid) ? curatedIds(rid) : null);
