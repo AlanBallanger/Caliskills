@@ -15,7 +15,7 @@ Le service worker n'est actif qu'en `localhost` ou en HTTPS.
 
 ## Publier
 
-GitHub Pages sur la branche `main`, dossier racine. Tous les chemins sont relatifs.
+Déploiement par GitHub Actions (`.github/workflows/pages.yml`) à chaque push sur `main` ; réglage : Settings, Pages, Source « GitHub Actions ». Tous les chemins sont relatifs.
 Changer `VERSION` dans `sw.js` à chaque livraison pour renouveler le cache hors ligne.
 
 ## Organisation
