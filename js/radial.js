@@ -211,7 +211,7 @@ export function radialMarkup(rid) {
   hubLayout(rid);
   const rows = [...new Set(CURATED[rid].map(c => c[1]))].filter(t => rid !== 'prep');
   const P = (r, l) => toLocal(rid, cellPt(rid, r, l)), f = v => v.toFixed(1);
-  const rings = `<path class="rhex ring" style="stroke:${col}" d="${roundedPath(hexVerts(cellCenter(rid).x, cellCenter(rid).y, RO).map(([x, y]) => { const q = toLocal(rid, { x, y }); return [q.x, q.y]; }), 9 * L())}"/>`
+  const rings = `<path class="rhex ring" style="stroke:${col};fill:${col}" d="${roundedPath(hexVerts(cellCenter(rid).x, cellCenter(rid).y, RO).map(([x, y]) => { const q = toLocal(rid, { x, y }); return [q.x, q.y]; }), 9 * L())}"/>`
     + rows.map(t => { const rp = ROWPOS[rid][t], h = rp.h + 7, p0 = P(rp.r, -h), p1 = P(rp.r, h);
       return `<path class="ring" d="M${f(p0.x)} ${f(p0.y)}L${f(p1.x)} ${f(p1.y)}"/>`; }).join('');
 

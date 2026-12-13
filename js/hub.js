@@ -14,11 +14,8 @@ function zones() {
   return SECTORS.map(rid => {
     const c = cellCenter(rid), st = regionStats(rid), col = REGION[rid].color, d = hexAt(c, RO);
     return `<g class="zone" data-region="${rid}" role="button" tabindex="0" aria-label="${esc(REGION[rid].name)} : ${st.done} sur ${st.total}" style="color:${col}">
-      <path class="z-glow" d="${d}"/><path class="z-face" d="${d}" fill="url(#zg-${rid})"/></g>`;
+      <path class="z-glow" d="${d}"/><path class="z-face" d="${d}"/></g>`;
   }).join('');
-}
-function zoneDefs() {
-  return SECTORS.map(rid => `<linearGradient id="zg-${rid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${REGION[rid].color}" stop-opacity=".30"/><stop offset="1" stop-color="${REGION[rid].color}" stop-opacity=".07"/></linearGradient>`).join('');
 }
 // Étiquette d'une région : icône, nom et nombre de skills, au centre haut de sa cellule.
 function labels() {
@@ -34,7 +31,7 @@ function labels() {
 export function hubMarkup() {
   const tot = totalStats(), HEX = hexAt(HUB_C, RC);
   return `
-    <defs>${zoneDefs()}</defs>
+    
     <path class="mount" d="${MOUNTAINS}"/>
     ${zones()}
     <g class="center" transform="translate(${HUB_C.x} ${HUB_C.y})">
