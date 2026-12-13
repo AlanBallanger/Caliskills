@@ -29,6 +29,9 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
     const hubOp = 1 - smooth((r - .5) / .3), ringOp = smooth((r - .5) / .35);
     hubL.style.opacity = hubOp; hubL.style.display = hubOp < .01 ? 'none' : '';
     hubL.style.pointerEvents = hubOp > .5 ? '' : 'none';
+    // Les graphes de compétences n'apparaissent que lorsque la tuile s'ouvre.
+    const regOp = smooth((r - .45) / .35);
+    regL.style.opacity = regOp; regL.style.pointerEvents = regOp > .5 ? '' : 'none';
     regL.querySelectorAll('.ring, .ring-label').forEach(e => { e.style.opacity = ringOp; });
     // Taille minimale à l'écran : les nœuds restent lisibles de loin.
     const grow = (el, x, y, rad, minR, max) => {

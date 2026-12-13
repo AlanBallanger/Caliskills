@@ -34,43 +34,27 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 /* Accueil */
 .hub { width: 100%; height: 100%; display: block; }
 .hub text { font-family: var(--font); fill: var(--text); }
-.hub .spoke { fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; opacity: .75; }
-.hub .sectors { pointer-events: none; }
-.hub .sec-name { font-weight: 900; font-size: 15px; letter-spacing: 2px; text-transform: uppercase; fill: #fff; opacity: .7; pointer-events: none; }
-.hub .spoke.fond { stroke: var(--gold); }
-.hub .mini-link { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-dasharray: 2 5; stroke-linecap: round; opacity: .55; }
-.hub .region { cursor: pointer; }
-.hub .region .cloud { fill: var(--deep); stroke: currentColor; stroke-width: 3; }
-.hub .region .disc { fill: currentColor; stroke: #fff3; stroke-width: 2; }
-.hub .region .glyph { color: #14172e; }
-.hub .region .glyph svg { stroke-width: 2.2; }
-.hub .rname { font-weight: 900; font-size: 17px; }
-.hub .rcount { font-weight: 800; font-size: 12px; fill: #ffffffcc; font-variant-numeric: tabular-nums; }
-.hub .bar-bg { fill: #0005; } .hub .bar { fill: currentColor; }
-.hub .region:active .cloud, .hub .region:hover .cloud { filter: brightness(1.2); }
-.hub .mini { cursor: pointer; }
-.hub .mini circle:first-child { fill: #151833; stroke: currentColor; stroke-width: 3; }
-.hub .mini.progress circle:first-child { fill: color-mix(in srgb, currentColor 28%, #151833); }
-.hub .mini text { font-weight: 900; font-size: 14px; fill: currentColor; }
-.hub .mini .lvl { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; transform: rotate(-90deg); opacity: .9; }
-.hub .mini.done { opacity: .55; }
-.hub .mini.done svg { stroke: currentColor; }
-.hub .fond-badge { cursor: pointer; }
-.hub .fond-badge .hex { fill: #8a5a00; stroke: var(--gold); stroke-width: 4; }
-.hub .fond-badge.done .hex { fill: #b8860b; }
-.hub .fond-badge .hexicon { color: #ffe9a8; }
-.hub .fond-badge .pill { fill: var(--gold); }
-.hub .fond-badge text { fill: #2b2100; }
-.hub .fond-badge .pname { font-weight: 900; font-size: 14px; } .hub .fond-badge .psub { font-weight: 800; font-size: 11px; }
-.hub .c-bg { fill: #14123a; stroke: var(--gold); stroke-width: 2.5; }
-.hub .c-track { fill: none; stroke: #ffffff18; stroke-width: 5; }
-.hub .c-arc path, .hub .c-arc circle { stroke: var(--gold); stroke-width: 5; stroke-linecap: round; }
-.hub .c-num { font-weight: 900; font-size: 24px; fill: var(--gold); font-variant-numeric: tabular-nums; }
-.hub .c-sub { font-weight: 800; font-size: 10px; fill: var(--muted); }
-.hub .region.prep { cursor: pointer; }
-.hub .pillbtn { fill: #1d3a4a; stroke: currentColor; stroke-width: 2.5; }
-.hub .region.prep svg { color: currentColor; stroke: currentColor; }
-.hub .pname2 { font-weight: 800; font-size: 14px; } .hub .pcount { font-weight: 800; font-size: 12px; fill: var(--muted); }
+.hub .mount { fill: #7f8fd0; opacity: .07; pointer-events: none; }
+.hub .tile { cursor: pointer; }
+.hub .tile .glow { fill: none; stroke: currentColor; stroke-width: 8; opacity: .16; }
+.hub .tile .face { stroke: currentColor; stroke-width: 2.5; stroke-linejoin: round; }
+.hub .tile:active .face, .hub .tile:hover .face { stroke-width: 3.5; }
+.hub .tile .glyph { color: currentColor; }
+.hub .tile .glyph svg { stroke-width: 2; }
+.hub .tname { font-weight: 900; font-size: 17px; fill: #fff; }
+.hub .tcount { font-weight: 700; font-size: 11px; fill: #ffffffa8; font-variant-numeric: tabular-nums; }
+.hub .ml { fill: none; stroke: currentColor; stroke-width: 2; opacity: .4; stroke-linecap: round; }
+.hub .ml.on { opacity: .9; stroke: #4fe08a; }
+.hub .mn path { fill: #12142e; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; opacity: .85; }
+.hub .mn.progress path { fill: color-mix(in srgb, currentColor 35%, #12142e); }
+.hub .mn.mastered path { fill: #2fb860; stroke: #7cf0a4; opacity: 1; }
+.hub .mn svg { color: #06260f; stroke-width: 3.5; }
+.hub .c-glow { fill: none; stroke: var(--gold); stroke-width: 8; opacity: .14; }
+.hub .c-bg { fill: #12113a; stroke: var(--gold); stroke-width: 2.5; stroke-linejoin: round; }
+.hub .c-bars rect { fill: #5b86d6; }
+.hub .c-num { font-weight: 900; font-size: 19px; fill: #fff; font-variant-numeric: tabular-nums; }
+.hub .c-sub { font-weight: 700; font-size: 11px; fill: var(--muted); }
+.hub .c-bar-bg { fill: #ffffff1c; } .hub .c-bar { fill: var(--gold); }
 
 /* Carte de région */
 .map-wrap { position: absolute; inset: 0; }
@@ -170,7 +154,6 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .world { width: 100%; height: 100%; display: block; touch-action: none; }
 [data-mode=region] .world { cursor: grab; }
 .world .hub { }
-.hub .region.prep svg { color: currentColor; }
 .count-pill { position: absolute; left: 12px; bottom: 12px; display: flex; align-items: baseline; gap: 6px; background: #14123ad9; border: 2px solid var(--c, var(--line)); border-radius: 999px; padding: 5px 13px; font-weight: 800; backdrop-filter: blur(6px); }
 .count-pill b { font-size: 17px; color: var(--c, var(--gold)); font-variant-numeric: tabular-nums; }
 .count-pill span { color: var(--muted); font-size: 12px; }
@@ -234,10 +217,6 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .mus.p { background: #e0443a; }
 .mus.s { background: #c98a1c; }
 
-.hub .chip { cursor: pointer; }
-.hub .chip-bg { fill: var(--deep, #141836); stroke: currentColor; stroke-width: 2.5; }
-.hub .chip .rname { font-size: 13px; }
-.hub .chip .rcount { font-size: 10px; }
 
 /* De loin, les compétences clés portent leur nom. */
 .world[data-zoom=mid] .rad .node[data-key="1"] .label { display: block; font-size: 17px; paint-order: stroke; stroke: #14172e; stroke-width: 4px; stroke-linejoin: round; }
