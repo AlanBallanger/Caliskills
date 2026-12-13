@@ -1,121 +1,48 @@
-// Accueil : un centre, un badge Fondations et cinq régions (plus Préparation en pastille).
-import { REGION, FOND, regionStats, totalStats, nextUp, status, byId, level, MASTER_LEVEL } from './state.js';
+// Accueil : un petit hexagone central (total maîtrisé) entouré de six hexagones, un par région.
+import { REGION, regionStats, totalStats } from './state.js';
 import { icon, esc } from './ui.js';
-import { pictogram, hasPictogram } from './figures.js';
-import { radialHas, curatedIds, HUB_C, anchorOf, regionSize } from './radial.js';
+import { HUB_C, RC, RO, EY, anchorOf, cellCenter, labelAt, hexVerts, roundedPath } from './radial.js';
 
-// Positions dans un repère 400 x 800 : centre, et point d'ancrage de chaque secteur (voir radial.js).
-const C = HUB_C;
-// Calculé à la demande : les positions dépendent des données, chargées après l'import.
+// Point d'ancrage de chaque région (la caméra s'y pose en zoomant) ; calculé à la demande car il dépend des données chargées après l'import.
 export const SPOTS = new Proxy({}, { get: (_, rid) => ({ ...anchorOf(rid), minis: [] }) });
 
-const arc = (cx, cy, r, frac) => {
-  if (frac <= 0) return '';
-  if (frac >= 0.9999) return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none"/>`;
-  const a = -Math.PI / 2, b = a + frac * 2 * Math.PI;
-  const p = t => [cx + r * Math.cos(t), cy + r * Math.sin(t)];
-  const [x1, y1] = p(a), [x2, y2] = p(b);
-  return `<path d="M${x1} ${y1} A${r} ${r} 0 ${frac > 0.5 ? 1 : 0} 1 ${x2} ${y2}" fill="none"/>`;
-};
-
-// Région avec vue en cercles : de loin on ne voit qu'une étiquette discrète sous ses compétences clés (dessinées par le monde).
-function chip(rid) {
-  const r = REGION[rid], sp = SPOTS[rid], st = regionStats(rid), frac = st.total ? st.done / st.total : 0;
-  return `
-  <path class="spoke" d="M${C.x} ${C.y} C${(C.x + sp.x) / 2} ${C.y}, ${sp.x} ${(C.y + sp.y) / 2}, ${sp.x} ${sp.y}" style="color:${r.color}"/>
-  <g class="chip" data-region="${rid}" transform="translate(${sp.x - 30} ${sp.y + 112})" style="color:${r.color}" role="button" tabindex="0" aria-label="${r.name} : ${st.done} sur ${st.total}">
-    <rect class="chip-bg" x="-52" y="-17" width="104" height="38" rx="19"/>
-    <text class="rname" y="-1" text-anchor="middle">${r.name}</text>
-    <text class="rcount" y="13" text-anchor="middle">${st.done} / ${st.total}</text>
-    <rect class="bar-bg" x="-34" y="17" width="68" height="4" rx="2"/><rect class="bar" x="-34" y="17" width="${68 * frac}" height="4" rx="2"/>
-  </g>`;
-}
-
-// Région en vue circulaire : plus de plaque, seulement le fil vers ses compétences clés.
-function cloud(rid) {
-  if (radialHas(rid)) {
-    return '';
-  }
-  const r = REGION[rid], sp = SPOTS[rid], st = regionStats(rid);
-  const frac = st.total ? st.done / st.total : 0;
-  const minis = nextUp(rid, 3, radialHas(rid) ? curatedIds(rid) : null);
-  const miniSvg = sp.minis.map(([dx, dy], i) => {
-    const id = minis[i];
-    const cx = sp.x + dx, cy = sp.y + dy;
-    if (!id) {
-      return `<g transform="translate(${cx} ${cy})" class="mini done" style="color:${r.color}"><circle r="15"/>${st.done === st.total ? icon('check', 16, 'x="-8" y="-8"') : icon('lock', 14, 'x="-7" y="-7"')}</g>`;
-    }
-    const s = byId[id];
-    return `<g transform="translate(${cx} ${cy})" class="mini ${status(id)}" data-skill="${id}" style="color:${r.color}" role="button" aria-label="${esc(s.name)}">
-      <circle r="${s.landmark ? 19 : 16}"/>${hasPictogram(id) ? `<g transform="translate(-13 -13)">${pictogram(id, 26)}</g>` : `<text y="5" text-anchor="middle">${s.tier}</text>`}
-      ${level(id) ? `<circle r="${s.landmark ? 19 : 16}" class="lvl" pathLength="3" stroke-dasharray="${level(id)} 3"/>` : ''}
-    </g>`;
-  }).join('');
-  const links = sp.minis.map(([dx, dy]) => `<path d="M${sp.x} ${sp.y + 20} Q${sp.x + dx * .3} ${sp.y + dy * .5} ${sp.x + dx} ${sp.y + dy}" class="mini-link" style="color:${r.color}"/>`).join('');
-  return `
-  <path class="spoke" d="M${C.x} ${C.y} C${(C.x + sp.x) / 2} ${C.y}, ${sp.x} ${(C.y + sp.y) / 2}, ${sp.x} ${sp.y}" style="color:${r.color}"/>
-  ${links}${miniSvg}
-  <g class="region" data-region="${rid}" transform="translate(${sp.x} ${sp.y})" style="color:${r.color};--deep:${r.deep}" role="button" tabindex="0" aria-label="${r.name} : ${st.done} sur ${st.total}">
-    <rect class="cloud" x="-72" y="-30" width="144" height="76" rx="38"/>
-    <circle class="disc" cy="-34" r="33"/>
-    <g class="glyph" transform="translate(-14 -48)">${icon(rid, 28)}</g>
-    <text class="rname" y="14" text-anchor="middle">${r.name}</text>
-    <text class="rcount" y="31" text-anchor="middle">${st.done} / ${st.total}</text>
-    <rect class="bar-bg" x="-44" y="37" width="88" height="6" rx="3"/>
-    <rect class="bar" x="-44" y="37" width="${88 * frac}" height="6" rx="3"/>
-  </g>`;
-}
-
-// Zones : un hexagone vitré de la couleur de chaque région, posé derrière ses compétences.
-const SECTORS = ['push', 'pull', 'legs', 'core', 'balance'];
-function hexPath(r, rc = 12) {
-  const v = [0, 1, 2, 3, 4, 5].map(i => { const a = (-90 + 60 * i) * Math.PI / 180; return [r * Math.cos(a), r * Math.sin(a)]; });
-  const to = (p, q) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); return [p[0] + (q[0] - p[0]) * rc / d, p[1] + (q[1] - p[1]) * rc / d]; };
-  return v.map((p, i) => { const a = to(p, v[(i + 5) % 6]), b = to(p, v[(i + 1) % 6]); return `${i ? 'L' : 'M'}${a[0].toFixed(1)} ${a[1].toFixed(1)}Q${p[0].toFixed(1)} ${p[1].toFixed(1)} ${b[0].toFixed(1)} ${b[1].toFixed(1)}`; }).join('') + 'Z';
-}
-const MOUNTAINS = 'M-200 800V720L-90 660L-10 705L80 630L170 705L230 668L330 735L420 660L520 715L600 680V800Z';
-const zoneR = rid => { const b = regionSize(rid); return Math.min(94, Math.max(b.w * 1.0 / Math.sqrt(3), b.h * .92 / 2)); };
+// Zones : un hexagone vitré de la couleur de chaque région, autour d'un petit hexagone central.
+const SECTORS = ['push', 'pull', 'legs', 'core', 'balance', 'prep'];
+const hexAt = (c, r) => roundedPath(hexVerts(c.x, c.y, r), 10);
+const MOUNTAINS = 'M-200 800V730L-90 672L-10 716L80 645L170 716L230 680L330 744L420 672L520 724L600 692V800Z';
 function zones() {
   return SECTORS.map(rid => {
-    const b = regionSize(rid), R = zoneR(rid), c = REGION[rid].color;
-    return `<g class="zone" transform="translate(${b.x.toFixed(1)} ${b.y.toFixed(1)})" style="color:${c}">
-      <path class="z-glow" d="${hexPath(R)}"/><path class="z-face" d="${hexPath(R)}" fill="url(#zg-${rid})"/></g>`;
+    const c = cellCenter(rid), st = regionStats(rid), col = REGION[rid].color, d = hexAt(c, RO);
+    return `<g class="zone" data-region="${rid}" role="button" tabindex="0" aria-label="${esc(REGION[rid].name)} : ${st.done} sur ${st.total}" style="color:${col}">
+      <path class="z-glow" d="${d}"/><path class="z-face" d="${d}" fill="url(#zg-${rid})"/></g>`;
   }).join('');
 }
 function zoneDefs() {
   return SECTORS.map(rid => `<linearGradient id="zg-${rid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${REGION[rid].color}" stop-opacity=".30"/><stop offset="1" stop-color="${REGION[rid].color}" stop-opacity=".07"/></linearGradient>`).join('');
 }
-function sectors() {
-  const names = SECTORS.map(rid => { const b = regionSize(rid), p = { x: b.x + ({ push: -34, core: 34 }[rid] || 0), y: b.y - zoneR(rid) - 18 - (rid === 'core' ? 24 : 0) }, x = Math.min(352, Math.max(48, p.x)), st = regionStats(rid);
-    return `<g class="sec-label" transform="translate(${x.toFixed(1)} ${p.y.toFixed(1)})">
+// Étiquette d'une région : icône, nom et nombre de skills, au centre haut de sa cellule.
+function labels() {
+  return SECTORS.map(rid => {
+    const c = labelAt(rid), st = regionStats(rid);
+    return `<g class="sec-label" transform="translate(${c.x.toFixed(1)} ${c.y.toFixed(1)})">
       <g class="sec-ico" transform="translate(-11 -34)">${icon(rid, 22)}</g>
       <text class="sec-name" y="-2" text-anchor="middle">${esc(REGION[rid].name)}</text>
-      <text class="sec-count" y="12" text-anchor="middle">${st.done ? `${st.done} / ${st.total}` : st.total} skills</text></g>`; }).join('');
-  return { grads: zoneDefs(), halos: `<path class="mount" d="${MOUNTAINS}"/>${zones()}`, names };
+      <text class="sec-count" y="12" text-anchor="middle">${st.done ? `${st.done} / ${st.total}` : st.total} skills</text></g>`;
+  }).join('');
 }
 
-// Hexagone central (sommet vers le haut, angles arrondis).
-const HEX = (() => { const r = 52, rc = 9, v = [0, 1, 2, 3, 4, 5].map(i => { const a = (-90 + 60 * i) * Math.PI / 180; return [r * Math.cos(a), r * Math.sin(a)]; });
-  const to = (p, q) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); return [p[0] + (q[0] - p[0]) * rc / d, p[1] + (q[1] - p[1]) * rc / d]; };
-  return v.map((p, i) => { const a = to(p, v[(i + 5) % 6]), b = to(p, v[(i + 1) % 6]); return `${i ? 'L' : 'M'}${a[0].toFixed(1)} ${a[1].toFixed(1)}Q${p[0].toFixed(1)} ${p[1].toFixed(1)} ${b[0].toFixed(1)} ${b[1].toFixed(1)}`; }).join('') + 'Z'; })();
-
 export function hubMarkup() {
-  const tot = totalStats();
-  const sec = sectors();
+  const tot = totalStats(), HEX = hexAt(HUB_C, RC);
   return `
-    <defs>
-      <radialGradient id="core-glow"><stop offset="0" stop-color="#ffc94d" stop-opacity=".35"/><stop offset="1" stop-color="#ffc94d" stop-opacity="0"/></radialGradient>
-      ${sec.grads}
-    </defs>
-    ${sec.halos}
-    <circle cx="${C.x}" cy="${C.y}" r="90" fill="url(#core-glow)"/>
-    ${sec.names}
-    ${['push', 'pull', 'legs', 'core', 'balance'].map(cloud).join('')}
-    <g class="center" transform="translate(${C.x} ${C.y})">
-      <path class="c-glow" d="${HEX}"/>
-      <path class="c-bg" d="${HEX}"/>
-      <g class="c-bars"><rect x="-13" y="-31" width="6" height="10" rx="1.5"/><rect x="-3" y="-36" width="6" height="15" rx="1.5"/><rect x="7" y="-42" width="6" height="21" rx="1.5"/></g>
+    <defs>${zoneDefs()}</defs>
+    <path class="mount" d="${MOUNTAINS}"/>
+    ${zones()}
+    <g class="center" transform="translate(${HUB_C.x} ${HUB_C.y})">
+      <path class="c-glow" transform="translate(${-HUB_C.x} ${-HUB_C.y})" d="${HEX}"/>
+      <path class="c-bg" transform="translate(${-HUB_C.x} ${-HUB_C.y})" d="${HEX}"/>
+      <g class="c-bars"><rect x="-13" y="-34" width="6" height="10" rx="1.5"/><rect x="-3" y="-39" width="6" height="15" rx="1.5"/><rect x="7" y="-45" width="6" height="21" rx="1.5"/></g>
       <text class="c-num" y="6" text-anchor="middle">${tot.done} / ${tot.total}</text>
-      <text class="c-sub" y="21" text-anchor="middle">skills</text>
-    </g>`;
+      <text class="c-sub" y="22" text-anchor="middle">skills</text>
+    </g>
+    ${labels()}`;
 }

@@ -6,6 +6,8 @@ import { icon, wrap, esc } from './ui.js';
 
 // { id, tier, angle en degrés (0 = droite, -90 = haut) }
 const CURATED = {
+  // Préparation : pas de paliers, les compétences se rangent par rangées de trois (rang, ordre).
+  prep: ['wrist-prep', 'shoulder-dislocate', 'wall-shoulder-opener', 'tuck-up-crunch', 'reverse-hyperextension', 'hyperextension', 'arch-hold', 'calf-raise', 'one-leg-deadlift', 'jumping-jack', 'mountain-climber', 'bear-crawl', 'jump-rope', 'squat-sky-reach'].map((id, i) => [id, Math.floor(i / 3) + 1, i]),
   push: [
     // Pompes
     ['wall-push-up', 1, 178], ['incline-push-up', 1, -150], ['push-up', 1, -118], ['diamond-push-up', 1, -80],
@@ -80,44 +82,80 @@ const KEY = {
   core: ['l-sit', 'dragon-flag', 'toes-to-bar', 'bridge'],
   legs: ['squat', 'pistol-squat', 'nordic-curl', 'front-split'],
   balance: ['handstand', 'handstand-push-up', 'press-handstand', 'one-arm-handstand'],
+  prep: ['wrist-prep', 'bear-crawl', 'jump-rope', 'hyperextension'],
 };
 export const isKey = (rid, id) => (KEY[rid] || []).includes(id);
 export const keyIds = rid => KEY[rid] || [];
 // Zoom relatif (zoom courant / zoom de la région) à partir duquel une compétence apparaît ; -1 : toujours visible.
 const THR = [0, .5, .56, .62, .68, .74];
-export const lodOf = (rid, id) => isKey(rid, id) ? -1 : THR[byId[id].tier];
+export const lodOf = (rid, id) => isKey(rid, id) ? -1 : THR[rid === 'prep' ? 3 : byId[id].tier];
 const rad = a => a * Math.PI / 180;
 
-// Carte globale : chaque région occupe un secteur autour du centre de l'accueil ; plus une compétence
-// est difficile (palier), plus elle est loin du centre. Unités « accueil » (repère 400 x 800).
-export const HUB_C = { x: 200, y: 372 };
+// Carte globale : un petit hexagone central et six hexagones autour, un par région, chacun face à un côté du central
+// (à distance, sans le toucher). Dans une région, plus une compétence est difficile (palier), plus elle s'éloigne du centre.
+// Unités « accueil » (repère 400 x 800) ; le tout est étiré en hauteur (EY) pour l'écran portrait.
+export const HUB_C = { x: 200, y: 392 };
 export const RAD_HUB = 70;                       // rayon (unités accueil) que remplit une région zoomée
-export const WEDGE = { push: -126, pull: -54, core: 30, balance: 90, legs: 150 };   // angle central du secteur
-const HALF_OF = { push: 34, pull: 32, core: 27, balance: 27, legs: 31 };
-export const EY = 1.4;                       // demi-ouverture (degrés) ; étirement vertical (écran portrait)
-const ringH = t => 80 + t * 28;                  // rayon du palier t
+export const EY = 1.6;                          // étirement vertical
+const SQ3 = Math.sqrt(3);
+export const RC = 50, RO = 75, GAP = 6;          // rayon de l'hexagone central et des hexagones de région, écart entre hexagones de région
+const AO = RO * SQ3 / 2, DD = 2 * AO + GAP;   // les six hexagones se côtoient autour du central, qui reste à distance
+export const CELL_DIR = { prep: 270, pull: 330, core: 30, balance: 90, legs: 150, push: 210 };   // direction (degrés, 0 = droite, sens horaire)
+const OLD_AXIS = { push: -126, pull: -54, core: 30, balance: 90, legs: 150, prep: 0 };            // sert seulement à ordonner les familles
 const L = () => FIT_RADIUS / RAD_HUB;            // unités locales par unité accueil
-const ell = (R, deg) => ({ x: HUB_C.x + R * Math.cos(rad(deg)), y: HUB_C.y + EY * R * Math.sin(rad(deg)) });
-const sectorLabelAt0 = (rid, R) => ell(R, WEDGE[rid]);
-export const sectorLabelAt = sectorLabelAt0;
+const dirv = rid => { const a = rad(CELL_DIR[rid]); return { ux: Math.cos(a), uy: Math.sin(a), vx: -Math.sin(a), vy: Math.cos(a) }; };
+const cellPt = (rid, r, l) => { const d = dirv(rid); return { x: HUB_C.x + r * d.ux + l * d.vx, y: HUB_C.y + EY * (r * d.uy + l * d.vy) }; };
+export const cellCenter = rid => cellPt(rid, DD, 0);
+export const hexVerts = (cx, cy, R) => [0, 1, 2, 3, 4, 5].map(i => { const a = rad(60 * i); return [cx + R * Math.cos(a), cy + EY * R * Math.sin(a)]; });
+// Contour d'un polygone aux angles arrondis.
+export function roundedPath(v, rc = 9) {
+  const to = (p, q) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); return [p[0] + (q[0] - p[0]) * rc / d, p[1] + (q[1] - p[1]) * rc / d]; };
+  return v.map((p, i) => { const a = to(p, v[(i + v.length - 1) % v.length]), b = to(p, v[(i + 1) % v.length]); return `${i ? 'L' : 'M'}${a[0].toFixed(1)} ${a[1].toFixed(1)}Q${p[0].toFixed(1)} ${p[1].toFixed(1)} ${b[0].toFixed(1)} ${b[1].toFixed(1)}`; }).join('') + 'Z';
+}
+const ROW_S = [.14, .32, .5, .68, .86];          // position d'un palier dans la cellule (0 = côté du centre, 1 = côté extérieur)
+const rowR = t => (DD - AO) + 2 * AO * ROW_S[t - 1];
+const hw = s => RO * (.5 + .5 * (1 - Math.abs(2 * s - 1))) - 13;   // demi-largeur utile de la cellule à la position s
 const HUBPOS = {}, BOX = {};
 // Positions absolues (unités accueil), par palier : les compétences gardent l'ordre de leur famille et se répartissent dans le secteur.
+const ROWPOS = {};
 function hubLayout(rid) {
   if (HUBPOS[rid]) return HUBPOS[rid];
   buildCurated();
-  const out = {}, byTier = {};
-  CURATED[rid].forEach(([id, t, a]) => (byTier[t] ||= []).push([id, ((a % 360) + 540) % 360 - 180]));
-  Object.entries(byTier).forEach(([t, list]) => {
-    list.sort((p, q) => p[1] - q[1]);
-    const HALF = HALF_OF[rid], n = list.length, step = Math.min(2 * HALF / n, 22);
-    list.forEach(([id], i) => {
-      const deg = WEDGE[rid] + (i - (n - 1) / 2) * step;
-      out[id] = ell(ringH(+t) + (step < 9.5 ? (i % 2 ? 5 : -5) : 0), deg);
-    });
+  const out = {}, rows = {}, d = dirv(rid), ls = Math.hypot(d.vx, d.vy * EY), lr = Math.hypot(d.ux, d.uy * EY), SP = 21;
+  CURATED[rid].forEach(([id, t, a]) => (rows[t] ||= []).push([id, ((a - OLD_AXIS[rid]) % 360 + 540) % 360 - 180]));
+  const span = 2 * AO * lr;                                        // profondeur de la cellule en pixels d'accueil
+  const nsubAt = (n, sv) => Math.max(1, Math.ceil(n * SP / (2 * hw(sv) * ls)));
+  // Rangs empilés du côté du centre vers l'extérieur ; un rang trop plein se dédouble en sous-rangs décalés.
+  let cur = .08; const plan = Object.keys(rows).map(Number).sort((p, q) => p - q).map(t => {
+    const n = rows[t].length, ns0 = nsubAt(n, Math.min(.5, cur + .08)), sc = cur + ((ns0 - 1) * SP / 2 + 13) / span;
+    const nsub = nsubAt(n, Math.min(.5, sc)); cur = sc + ((nsub - 1) * SP / 2 + 15) / span; return { t, sc, nsub };
   });
-  const xs = Object.values(out).map(p => p.x), ys = Object.values(out).map(p => p.y);
-  BOX[rid] = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+  const k = cur > .98 ? (.9 - .08) / (plan[plan.length - 1].sc - .08) : 1;   // trop de rangs : on resserre
+  ROWPOS[rid] = {};
+  plan.forEach(({ t, sc, nsub }) => {
+    const sv = Math.min(.92, .08 + (sc - .08) * k), h = hw(sv), list = rows[t].sort((p, q) => p[1] - q[1]), n = list.length, step = 2 * h / n, r0 = (DD - AO) + 2 * AO * sv;
+    ROWPOS[rid][t] = { r: r0, h };
+    list.forEach(([id], i) => { out[id] = cellPt(rid, r0 + (i % nsub - (nsub - 1) / 2) * SP / lr, -h + step * (i + .5)); });
+  });
+  BOX[rid] = { ...cellCenter(rid), w: 2 * RO, h: SQ3 * RO * EY };   // la cellule entière : la caméra s'y pose et s'ajuste à elle
   return (HUBPOS[rid] = out);
+}
+// Emplacement de l'étiquette de région : l'endroit de la cellule le plus éloigné des compétences clés (visibles de loin).
+const inPoly = (pt, v) => { let c = false; for (let i = 0, j = v.length - 1; i < v.length; j = i++) if (((v[i][1] > pt[1]) !== (v[j][1] > pt[1])) && pt[0] < (v[j][0] - v[i][0]) * (pt[1] - v[i][1]) / (v[j][1] - v[i][1]) + v[i][0]) c = !c; return c; };
+const LABEL = {};
+export function labelAt(rid) {
+  if (LABEL[rid]) return LABEL[rid];
+  const c = cellCenter(rid), poly = hexVerts(c.x, c.y, RO - 3), hp = hubLayout(rid), keys = keyIds(rid).map(id => hp[id]).filter(Boolean);
+  const HW = 38, UP = 36, DN = 16;                  // demi-largeur, haut et bas de l'étiquette
+  let best = null;
+  for (let sv = .08; sv <= .96; sv += .04) for (let l = -50; l <= 50; l += 5) {
+    const q = cellPt(rid, (DD - AO) + 2 * AO * sv, l);
+    if (![[-HW, -UP], [HW, -UP], [-HW, DN], [HW, DN]].every(([dx, dy]) => inPoly([q.x + dx, q.y + dy], poly))) continue;
+    const sep = Math.min(...keys.map(k => Math.max(Math.abs(k.x - q.x) - (HW + 14), k.y > q.y ? (k.y - 14) - (q.y + DN) : (q.y - UP) - (k.y + 14))), 99);
+    const score = sep - Math.hypot(q.x - c.x, q.y - c.y) * .02;
+    if (!best || score > best.score) best = { x: q.x, y: q.y, score };
+  }
+  return (LABEL[rid] = best || { x: c.x, y: c.y });
 }
 // Point d'ancrage d'une région = centre de ses compétences ; c'est là que la caméra se pose en zoomant.
 export const anchorOf = rid => { hubLayout(rid); return { x: BOX[rid].x, y: BOX[rid].y }; };
@@ -169,13 +207,13 @@ export function radialMarkup(rid) {
     return `<g class="edge${direct ? '' : ' skip'}" data-lod="${Math.max(lodOf(rid, a), lodOf(rid, b)).toFixed(2)}" data-a="${a}" data-b="${b}"><path class="case" d="${d}"/><path class="line" d="${d}"/></g>`;
   }).join('');
 
-  // Paliers : arcs centrés sur le centre de l'accueil, limités au secteur.
-  const k = L(), A = anchorOf(rid);
-  const HALF = HALF_OF[rid];
-  const rings = [1, 2, 3, 4, 5].map(t => {
-    const R = ringH(t), p0 = toLocal(rid, ell(R, WEDGE[rid] - HALF - 4)), p1 = toLocal(rid, ell(R, WEDGE[rid] + HALF + 4)), lb = toLocal(rid, ell(R, WEDGE[rid] + HALF + 9));
-    return `<path class="ring" d="M${p0.x.toFixed(1)} ${p0.y.toFixed(1)} A${(R * k).toFixed(1)} ${(R * EY * k).toFixed(1)} 0 0 1 ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}"/><text class="ring-label" x="${lb.x.toFixed(1)}" y="${lb.y.toFixed(1)}" text-anchor="middle">${TIER_LABEL[t]}</text>`;
-  }).join('');
+  // Contour de la cellule et paliers : une corde par rang, du côté du centre vers l'extérieur.
+  hubLayout(rid);
+  const rows = [...new Set(CURATED[rid].map(c => c[1]))].filter(t => rid !== 'prep');
+  const P = (r, l) => toLocal(rid, cellPt(rid, r, l)), f = v => v.toFixed(1);
+  const rings = `<path class="rhex ring" style="stroke:${col}" d="${roundedPath(hexVerts(cellCenter(rid).x, cellCenter(rid).y, RO).map(([x, y]) => { const q = toLocal(rid, { x, y }); return [q.x, q.y]; }), 9 * L())}"/>`
+    + rows.map(t => { const rp = ROWPOS[rid][t], h = rp.h + 7, p0 = P(rp.r, -h), p1 = P(rp.r, h);
+      return `<path class="ring" d="M${f(p0.x)} ${f(p0.y)}L${f(p1.x)} ${f(p1.y)}"/>`; }).join('');
 
   // Bulle « bouton » : socle décalé pour le relief, disque, pictogramme, anneau de progression, badge d'état.
   const nodes = ids.map(id => {

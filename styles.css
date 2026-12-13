@@ -35,7 +35,7 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .hub { width: 100%; height: 100%; display: block; }
 .hub text { font-family: var(--font); fill: var(--text); }
 .hub .spoke { fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; opacity: .75; }
-.hub .zone { pointer-events: none; }
+.hub .zone { cursor: pointer; }
 .hub .z-glow { fill: none; stroke: currentColor; stroke-width: 8; opacity: .14; }
 .hub .z-face { stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-opacity: .6; }
 .hub .mount { fill: #7f8fd0; opacity: .07; pointer-events: none; }
@@ -187,6 +187,7 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 /* Vue radiale */
 .rad text { font-family: var(--font); }
 .rad .ring { fill: none; stroke: #ffffff12; stroke-width: 1.5; }
+.rad .rhex { stroke-width: 5; stroke-opacity: .5; stroke-linejoin: round; pointer-events: none; }
 .rad .ring-label { font-size: 10px; font-weight: 800; letter-spacing: 1px; fill: #ffffff3a; }
 /* Liens : un liseré sombre sous un trait arrondi ; plein une fois le prérequis validé. */
 .rad .edge { opacity: var(--lod, 1); }
@@ -248,6 +249,7 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .hub .chip .rcount { font-size: 10px; }
 
 /* De loin, les compétences clés portent leur nom. */
+.world[data-far="1"] .rad .node .label { display: none !important; }
 .world[data-zoom=mid] .rad .node[data-key="1"] .label { display: block; font-size: 17px; paint-order: stroke; stroke: #14172e; stroke-width: 4px; stroke-linejoin: round; }
 
 .rad { transition: opacity .35s; }

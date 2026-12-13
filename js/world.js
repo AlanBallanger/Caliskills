@@ -23,7 +23,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
   let lodEls = [];
   const collectLod = () => { lodEls = [...regL.querySelectorAll('[data-lod]')].map(el => ({ el, thr: +el.dataset.lod, key: el.dataset.key === '1', x: +el.dataset.x, y: +el.dataset.y, rad: +el.dataset.r })); };
   function apply() {
-    const k = st.k, r = k / ZOOM, ls = localScale();
+    const k = st.k, r = k / ZOOM, ls = localScale(), far = r < .55;
     cam.setAttribute('transform', `translate(${st.x.toFixed(2)} ${st.y.toFixed(2)}) scale(${k.toFixed(4)})`);
     // La plaque de catégorie s'efface en zoomant ; les compétences clés restent à leur place, les autres apparaissent autour.
     const hubOp = 1 - smooth((r - .5) / .3), ringOp = smooth((r - .5) / .35);
@@ -39,17 +39,17 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
       if (!el.dataset.skill) { el.style.setProperty('--lod', smooth((r - thr) / .28).toFixed(3)); el.classList.toggle('off', smooth((r - thr) / .28) < .12); continue; }
       const o = smooth((r - thr) / .28);
       el.style.setProperty('--lod', o.toFixed(3)); el.classList.toggle('off', o < .12);
-      grow(el, x, y, rad, key ? 13 : 9, key ? 5 : 3);
+      grow(el, x, y, rad, key ? (far ? 10 : 13) : 9, key ? 5 : 3);
     }
     regL.querySelectorAll('.rad').forEach(g => { g.style.opacity = r > .8 && st.rid && g.dataset.rid !== st.rid ? .16 : 1; });
-    svg.dataset.zoom = r >= 1.4 ? 'near' : 'mid';
+    svg.dataset.zoom = r >= 1.4 ? 'near' : 'mid'; svg.dataset.far = far ? 1 : 0;
   }
   function layout(snap = false) {
     const r = svg.getBoundingClientRect(); W = r.width; H = r.height;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     hs = Math.min(W / 400, H / 800); ox = (W - 400 * hs) / 2; oy = (H - 800 * hs) / 2;
     // à ce zoom, chaque région (boîte de ses compétences, avec étiquettes) tient dans l'écran
-    ZOOM = Math.min(...radialRegions().map(rid => { const b = regionSize(rid); return Math.min(W * .9 / ((b.w + 26) * hs), H * .86 / ((b.h + 40) * hs)); }));
+    ZOOM = Math.min(...radialRegions().map(rid => { const b = regionSize(rid); return Math.min(W * .97 / ((b.w + 10) * hs), H * .95 / ((b.h + 30) * hs)); }));
     hubL.setAttribute('transform', `translate(${ox} ${oy}) scale(${hs})`);
     regL.querySelectorAll('[data-rid]').forEach(g => {
       const [ax, ay] = anchor(g.dataset.rid);
