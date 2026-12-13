@@ -2,7 +2,7 @@
 import { REGION, FOND, regionStats, totalStats, nextUp, status, byId, level, MASTER_LEVEL } from './state.js';
 import { icon, esc } from './ui.js';
 import { pictogram, hasPictogram } from './figures.js';
-import { radialHas, curatedIds, HUB_C, anchorOf, sectorLabelAt, WEDGE, EY } from './radial.js';
+import { radialHas, curatedIds, HUB_C, anchorOf, regionSize } from './radial.js';
 
 // Positions dans un repère 400 x 800 : centre, et point d'ancrage de chaque secteur (voir radial.js).
 const C = HUB_C;
@@ -66,43 +66,32 @@ function cloud(rid) {
   </g>`;
 }
 
-// Secteurs : un halo de la couleur de chaque région, qui s'estompe vers l'extérieur et se fond dans ses voisins.
+// Zones : un hexagone vitré de la couleur de chaque région, posé derrière ses compétences.
 const SECTORS = ['push', 'pull', 'legs', 'core', 'balance'];
-// Fond des secteurs : la couleur dépend de l'angle autour du centre et passe directement d'une région
-// à sa voisine ; elle reste pleine près du centre et ne s'estompe que vers l'extérieur.
-const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
-let sectorImg = null;
-function sectorImage() {
-  if (sectorImg) return sectorImg;
-  const X0 = -200, Y0 = -100, W = 800, H = 1000, S = .25;          // zone couverte (unités accueil), résolution
-  const cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S;
-  const g = cv.getContext('2d'), img = g.createImageData(cv.width, cv.height);
-  const stops = SECTORS.map(rid => [WEDGE[rid], hex(REGION[rid].color)]).sort((a, b) => a[0] - b[0]);
-  const smooth = x => x * x * (3 - 2 * x);
-  for (let j = 0; j < cv.height; j++) for (let i = 0; i < cv.width; i++) {
-    const x = X0 + i / S - HUB_C.x, y = (Y0 + j / S - HUB_C.y) / EY;
-    let a = Math.atan2(y, x) * 180 / Math.PI;
-    // secteurs voisins de part et d'autre de l'angle
-    let k = stops.findIndex(st => st[0] > a); if (k < 0) k = 0;
-    const p = stops[(k + stops.length - 1) % stops.length], n = stops[k];
-    let span = n[0] - p[0]; if (span <= 0) span += 360;
-    let u = a - p[0]; if (u < 0) u += 360;
-    const f = smooth(Math.min(1, Math.max(0, (u / span - .25) / .5)));   // couleur pure au cœur du secteur, fondu entre les deux
-    const r = Math.hypot(x, y), fade = 1 - smooth(Math.min(1, Math.max(0, (r - 190) / 110)));
-    const o = (j * cv.width + i) * 4;
-    for (let c = 0; c < 3; c++) img.data[o + c] = p[1][c] + (n[1][c] - p[1][c]) * f;
-    img.data[o + 3] = 255 * .42 * fade;
-  }
-  g.putImageData(img, 0, 0);
-  return (sectorImg = `<image class="sectors" href="${cv.toDataURL()}" x="${X0}" y="${Y0}" width="${W}" height="${H}" preserveAspectRatio="none"/>`);
+function hexPath(r, rc = 12) {
+  const v = [0, 1, 2, 3, 4, 5].map(i => { const a = (-90 + 60 * i) * Math.PI / 180; return [r * Math.cos(a), r * Math.sin(a)]; });
+  const to = (p, q) => { const d = Math.hypot(q[0] - p[0], q[1] - p[1]); return [p[0] + (q[0] - p[0]) * rc / d, p[1] + (q[1] - p[1]) * rc / d]; };
+  return v.map((p, i) => { const a = to(p, v[(i + 5) % 6]), b = to(p, v[(i + 1) % 6]); return `${i ? 'L' : 'M'}${a[0].toFixed(1)} ${a[1].toFixed(1)}Q${p[0].toFixed(1)} ${p[1].toFixed(1)} ${b[0].toFixed(1)} ${b[1].toFixed(1)}`; }).join('') + 'Z';
+}
+const MOUNTAINS = 'M-200 800V720L-90 660L-10 705L80 630L170 705L230 668L330 735L420 660L520 715L600 680V800Z';
+const zoneR = rid => { const b = regionSize(rid); return Math.min(94, Math.max(b.w * 1.0 / Math.sqrt(3), b.h * .92 / 2)); };
+function zones() {
+  return SECTORS.map(rid => {
+    const b = regionSize(rid), R = zoneR(rid), c = REGION[rid].color;
+    return `<g class="zone" transform="translate(${b.x.toFixed(1)} ${b.y.toFixed(1)})" style="color:${c}">
+      <path class="z-glow" d="${hexPath(R)}"/><path class="z-face" d="${hexPath(R)}" fill="url(#zg-${rid})"/></g>`;
+  }).join('');
+}
+function zoneDefs() {
+  return SECTORS.map(rid => `<linearGradient id="zg-${rid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${REGION[rid].color}" stop-opacity=".30"/><stop offset="1" stop-color="${REGION[rid].color}" stop-opacity=".07"/></linearGradient>`).join('');
 }
 function sectors() {
-  const names = SECTORS.map(rid => { const p = sectorLabelAt(rid, 232), x = Math.min(352, Math.max(48, p.x)) + (rid === 'legs' ? 4 : 0), st = regionStats(rid);
-    return `<g class="sec-label" transform="translate(${x.toFixed(1)} ${(p.y + (rid === 'legs' ? 62 : 0)).toFixed(1)})">
+  const names = SECTORS.map(rid => { const b = regionSize(rid), p = { x: b.x + ({ push: -34, core: 34 }[rid] || 0), y: b.y - zoneR(rid) - 18 - (rid === 'core' ? 24 : 0) }, x = Math.min(352, Math.max(48, p.x)), st = regionStats(rid);
+    return `<g class="sec-label" transform="translate(${x.toFixed(1)} ${p.y.toFixed(1)})">
       <g class="sec-ico" transform="translate(-11 -34)">${icon(rid, 22)}</g>
       <text class="sec-name" y="-2" text-anchor="middle">${esc(REGION[rid].name)}</text>
       <text class="sec-count" y="12" text-anchor="middle">${st.done ? `${st.done} / ${st.total}` : st.total} skills</text></g>`; }).join('');
-  return { grads: '', halos: sectorImage(), names };
+  return { grads: zoneDefs(), halos: `<path class="mount" d="${MOUNTAINS}"/>${zones()}`, names };
 }
 
 // Hexagone central (sommet vers le haut, angles arrondis).
