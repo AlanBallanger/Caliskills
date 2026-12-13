@@ -249,8 +249,9 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .hub .chip .rcount { font-size: 10px; }
 
 /* De loin, les compétences clés portent leur nom. */
+.rad .orbit { fill: none; stroke: #ffffff1c; stroke-width: 1.5; opacity: var(--lod, 1); pointer-events: none; }
 .world[data-far="1"] .rad .node .label { display: none !important; }
-.world[data-zoom=mid] .rad .node[data-key="1"] .label { display: block; font-size: 17px; paint-order: stroke; stroke: #14172e; stroke-width: 4px; stroke-linejoin: round; }
+.world[data-zoom=mid] .rad .node.main .label { display: block; font-size: 15px; paint-order: stroke; stroke: #14172e; stroke-width: 4px; stroke-linejoin: round; }
 
 .rad { transition: opacity .35s; }
 

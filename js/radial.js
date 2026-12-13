@@ -1,6 +1,6 @@
 // Vue radiale d'une région : le palier donne l'anneau, la famille de mouvements donne l'angle.
 // Première livraison : sélection de compétences clés de Push (le reste arrive par lots).
-import { REGION, byId, closure, level, status, regionOf } from './state.js';
+import { REGION, byId, kids, closure, level, status, regionOf } from './state.js';
 import { pictogram, hasPictogram } from './figures.js';
 import { icon, wrap, esc } from './ui.js';
 
@@ -70,6 +70,45 @@ export function buildCurated() {
   if (built) return; built = true;
   Object.entries(FAMILIES).forEach(([rid, f]) => { CURATED[rid] = autoLayout(f); });
 }
+
+// Structure d'une région : les compétences principales (points de repère, grosses) et leurs variations (petites, en orbite autour d'elles).
+export const MAIN_R = 30, SAT_R = 14, PREP_R = 22;     // rayons locaux
+const STRUCT = {};
+function structure(rid) {
+  if (STRUCT[rid]) return STRUCT[rid];
+  buildCurated();
+  const ids = CURATED[rid].map(c => c[0]), set = new Set(ids);
+  const mains = rid === 'prep' ? ids.slice() : ids.filter(id => byId[id].landmark);
+  const isMain = new Set(mains), sat = {}, orbit = {};
+  if (rid !== 'prep') {
+    // une variation s'attache à la compétence principale la plus proche dans les prérequis (six variations au plus par orbite)
+    const adj = id => [...byId[id].prerequisites, ...(kids[id] || [])], load = {};
+    mains.forEach(m => { load[m] = 0; });
+    const near = {};
+    ids.filter(id => !isMain.has(id)).forEach(id => {
+      const seen = new Set([id]); let front = [id]; const found = [];
+      for (let d = 1; d <= 9; d++) { front = front.flatMap(adj).filter(x => !seen.has(x) && seen.add(x)); front.filter(x => isMain.has(x)).forEach(x => found.push([x, d])); }
+      found.sort((p, q) => p[1] - q[1] || Math.abs(byId[p[0]].tier - byId[id].tier) - Math.abs(byId[q[0]].tier - byId[id].tier) || (p[0] < q[0] ? -1 : 1));
+      near[id] = found.length ? found : [[mains[0], 9]];
+    });
+    Object.keys(near).sort((p, q) => near[p][0][1] - near[q][0][1] || (p < q ? -1 : 1)).forEach(id => {
+      const c = near[id], pick = c.find(([m, d]) => load[m] < 6 && d <= c[0][1] + 3) || c.slice().sort((p, q) => load[p[0]] - load[q[0]])[0];
+      sat[id] = pick[0]; load[pick[0]]++;
+    });
+  }
+  mains.forEach(m => { orbit[m] = []; });
+  Object.entries(sat).forEach(([id, m]) => orbit[m].push(id));
+  // liens entre compétences principales : réduction transitive
+  const links = [];
+  mains.forEach(id => {
+    const anc = [...closure(id, 'pre')].filter(a => isMain.has(a));
+    anc.filter(a => !anc.some(b => b !== a && closure(b, 'pre').has(a))).forEach(a => links.push([a, id, byId[id].prerequisites.includes(a)]));
+  });
+  return (STRUCT[rid] = { mains, isMain, sat, orbit, links, set });
+}
+const orbitR = n => n <= 0 ? 0 : n <= 2 ? 46 : n <= 4 ? 52 : n <= 7 ? 60 : 72;          // rayon local de l'orbite
+export const sizeOf = (rid, id) => rid === 'prep' ? PREP_R : structure(rid).isMain.has(id) ? MAIN_R : SAT_R;
+export const isMainSkill = (rid, id) => rid !== 'prep' && structure(rid).isMain.has(id);
 export const radialHas = rid => rid in CURATED || rid in FAMILIES;
 export const curatedIds = rid => { buildCurated(); return (CURATED[rid] || []).map(c => c[0]); };
 const ringR = t => 104 + (t - 1) * 60;
@@ -88,7 +127,7 @@ export const isKey = (rid, id) => (KEY[rid] || []).includes(id);
 export const keyIds = rid => KEY[rid] || [];
 // Zoom relatif (zoom courant / zoom de la région) à partir duquel une compétence apparaît ; -1 : toujours visible.
 const THR = [0, .5, .56, .62, .68, .74];
-export const lodOf = (rid, id) => isKey(rid, id) ? -1 : THR[rid === 'prep' ? 3 : byId[id].tier];
+export const lodOf = (rid, id) => isKey(rid, id) ? -1 : (rid === 'prep' || structure(rid).isMain.has(id)) ? .5 : .72;
 const rad = a => a * Math.PI / 180;
 
 // Carte globale : un petit hexagone central et six hexagones autour, un par région, chacun face à un côté du central
@@ -121,24 +160,59 @@ const ROWPOS = {};
 function hubLayout(rid) {
   if (HUBPOS[rid]) return HUBPOS[rid];
   buildCurated();
-  const out = {}, rows = {}, d = dirv(rid), ls = Math.hypot(d.vx, d.vy * EY), lr = Math.hypot(d.ux, d.uy * EY), SP = 21;
-  CURATED[rid].forEach(([id, t, a]) => (rows[t] ||= []).push([id, ((a - OLD_AXIS[rid]) % 360 + 540) % 360 - 180]));
-  const span = 2 * AO * lr;                                        // profondeur de la cellule en pixels d'accueil
-  const nsubAt = (n, sv) => Math.max(1, Math.ceil(n * SP / (2 * hw(sv) * ls)));
-  // Rangs empilés du côté du centre vers l'extérieur ; un rang trop plein se dédouble en sous-rangs décalés.
-  let cur = .08; const plan = Object.keys(rows).map(Number).sort((p, q) => p - q).map(t => {
-    const n = rows[t].length, ns0 = nsubAt(n, Math.min(.5, cur + .08)), sc = cur + ((ns0 - 1) * SP / 2 + 13) / span;
-    const nsub = nsubAt(n, Math.min(.5, sc)); cur = sc + ((nsub - 1) * SP / 2 + 15) / span; return { t, sc, nsub };
+  return (HUBPOS[rid] = rid === 'prep' ? gridLayout(rid) : clusterLayout(rid));
+}
+// Préparation : pas de paliers, des rangées de trois côté centre vers l'extérieur.
+function gridLayout(rid) {
+  const out = {}, rows = {}, d = dirv(rid), ls = Math.hypot(d.vx, d.vy * EY), lr = Math.hypot(d.ux, d.uy * EY);
+  CURATED[rid].forEach(([id, t, a]) => (rows[t] ||= []).push([id, a]));
+  const ts = Object.keys(rows).map(Number).sort((p, q) => p - q);
+  ts.forEach((t, i) => {
+    const sv = .16 + (.84 - .16) * i / Math.max(1, ts.length - 1), h = hw(sv), list = rows[t], n = list.length, step = 2 * h / n;
+    list.forEach(([id], k) => { out[id] = cellPt(rid, (DD - AO) + 2 * AO * sv, -h + step * (k + .5)); });
   });
-  const k = cur > .98 ? (.9 - .08) / (plan[plan.length - 1].sc - .08) : 1;   // trop de rangs : on resserre
-  ROWPOS[rid] = {};
-  plan.forEach(({ t, sc, nsub }) => {
-    const sv = Math.min(.92, .08 + (sc - .08) * k), h = hw(sv), list = rows[t].sort((p, q) => p[1] - q[1]), n = list.length, step = 2 * h / n, r0 = (DD - AO) + 2 * AO * sv;
-    ROWPOS[rid][t] = { r: r0, h };
-    list.forEach(([id], i) => { out[id] = cellPt(rid, r0 + (i % nsub - (nsub - 1) / 2) * SP / lr, -h + step * (i + .5)); });
+  BOX[rid] = { ...cellCenter(rid), w: 2 * RO, h: SQ3 * RO * EY };
+  return out;
+}
+// Autres régions : les compétences principales se rangent par palier (le plus difficile vers l'extérieur) en évitant de se chevaucher ;
+// leurs variations s'installent en orbite autour d'elles.
+function clusterLayout(rid) {
+  const { mains, links, orbit } = structure(rid), c0 = cellCenter(rid), L3 = L();
+  const d = dirv(rid), lr = Math.hypot(d.ux, d.uy * EY), ls = Math.hypot(d.vx, d.vy * EY);
+  const ux = d.ux * 1 / lr, uy = d.uy * EY / lr;                         // sens « vers l'extérieur » à l'écran
+  const rad_ = m => (MAIN_R + 0) / L3, clR = m => { const n = orbit[m].length; return n ? (orbitR(n) + SAT_R + 6) / L3 : MAIN_R / L3 + 6; };
+  // cibles
+  const byTier = {}; mains.forEach(m => (byTier[byId[m].tier] ||= []).push(m));
+  const ang = Object.fromEntries(CURATED[rid].map(([id, , a]) => [id, ((a - OLD_AXIS[rid]) % 360 + 540) % 360 - 180]));
+  const T = {}, P = {};
+  Object.entries(byTier).forEach(([t, list]) => {
+    list.sort((p, q) => ang[p] - ang[q]);
+    list.forEach((m, i) => { const l = (i - (list.length - 1) / 2) * 50 / ls; T[m] = cellPt(rid, (DD - AO) + 2 * AO * (.12 + (t - 1) * .19), l); P[m] = { ...T[m] }; });
   });
-  BOX[rid] = { ...cellCenter(rid), w: 2 * RO, h: SQ3 * RO * EY };   // la cellule entière : la caméra s'y pose et s'ajuste à elle
-  return (HUBPOS[rid] = out);
+  const poly = hexVerts(c0.x, c0.y, RO - 5), inward = poly.map((v, i) => { const w = poly[(i + 1) % 6], ex = w[0] - v[0], ey = w[1] - v[1], n = Math.hypot(ex, ey); let nx = -ey / n, ny = ex / n; if (nx * (c0.x - v[0]) + ny * (c0.y - v[1]) < 0) { nx = -nx; ny = -ny; } return { v, nx, ny }; });
+  const clamp = m => inward.forEach(({ v, nx, ny }) => { const dd = nx * (P[m].x - v[0]) + ny * (P[m].y - v[1]), need = clR(m) * .8; if (dd < need) { P[m].x += nx * (need - dd); P[m].y += ny * (need - dd); } });
+  const sep = (gap) => { for (let i = 0; i < mains.length; i++) for (let j = i + 1; j < mains.length; j++) {
+    const a = P[mains[i]], b = P[mains[j]], dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy) || .01, need = clR(mains[i]) + clR(mains[j]) + gap;
+    if (dist < need) { const k = (need - dist) / 2 / dist; a.x -= dx * k; a.y -= dy * k; b.x += dx * k; b.y += dy * k; } } };
+  for (let it = 0; it < 500; it++) {
+    mains.forEach(m => { const dx = T[m].x - P[m].x, dy = T[m].y - P[m].y, al = dx * ux + dy * uy, px = dx - al * ux, py = dy - al * uy;
+      P[m].x += .22 * al * ux + .04 * px; P[m].y += .22 * al * uy + .04 * py; });
+    sep(2); mains.forEach(clamp);
+  }
+  for (let it = 0; it < 80; it++) { sep(2); mains.forEach(clamp); }
+  const out = {};
+  mains.forEach(m => {
+    out[m] = { x: P[m].x, y: P[m].y };
+    const sats = orbit[m], n = sats.length; if (!n) return;
+    // l'orbite évite les directions des liens et l'étiquette (en bas)
+    const bad = [90, ...links.filter(l => l[0] === m || l[1] === m).map(l => { const o = P[l[0] === m ? l[1] : l[0]]; return Math.atan2(o.y - P[m].y, o.x - P[m].x) * 180 / Math.PI; })];
+    let best = 0, bs = -1;
+    for (let ph = 0; ph < 360; ph += 6) { let sc = 1e9; for (let k = 0; k < n; k++) bad.forEach(b => { let dd = Math.abs(((ph + 360 * k / n - b) % 360 + 540) % 360 - 180); sc = Math.min(sc, dd); }); if (sc > bs) { bs = sc; best = ph; } }
+    const R = orbitR(n) / L3;
+    sats.sort((p, q) => byId[p].tier - byId[q].tier).forEach((id, k) => { const a = rad(best + 360 * k / n); out[id] = { x: P[m].x + R * Math.cos(a), y: P[m].y + R * Math.sin(a) }; });
+  });
+  BOX[rid] = { ...c0, w: 2 * RO, h: SQ3 * RO * EY };
+  return out;
 }
 // Emplacement de l'étiquette de région : l'endroit de la cellule le plus éloigné des compétences clés (visibles de loin).
 const inPoly = (pt, v) => { let c = false; for (let i = 0, j = v.length - 1; i < v.length; j = i++) if (((v[i][1] > pt[1]) !== (v[j][1] > pt[1])) && pt[0] < (v[j][0] - v[i][0]) * (pt[1] - v[i][1]) / (v[j][1] - v[i][1]) + v[i][0]) c = !c; return c; };
@@ -184,52 +258,36 @@ const CHECK = '<path class="check" d="M-3.4 .2l2.2 2.3 4.4-4.6"/>';
 
 export function radialMarkup(rid) {
   buildCurated();
-  const meta = REGION[rid], col = meta.color;
-  const ids = curatedIds(rid), set = new Set(ids);
-
-  // Liens : réduction transitive sur la sélection (pointillés quand des étapes intermédiaires sont masquées).
-  const edges = [];
-  ids.forEach(id => {
-    const anc = [...closure(id, 'pre')].filter(a => set.has(a));
-    anc.filter(a => !anc.some(b => b !== a && closure(b, 'pre').has(a))).forEach(a => {
-      const direct = byId[id].prerequisites.includes(a);
-      edges.push([a, id, direct]);
-    });
-  });
+  const meta = REGION[rid], col = meta.color, f = v => v.toFixed(1);
+  const ids = curatedIds(rid), { links, orbit } = structure(rid);
   const pos = Object.fromEntries(ids.map(id => [id, radialPos(rid, id)]));
-  const Cl = toLocal(rid, HUB_C);
-  // Courbes qui partent vers l'extérieur (sens des anneaux), du prérequis vers la suite.
-  const edgeSvg = edges.map(([a, b, direct]) => {
-    const A = pos[a], B = pos[b], ax = A.x - Cl.x, ay = A.y - Cl.y, bx = B.x - Cl.x, by = B.y - Cl.y, rA = Math.hypot(ax, ay), rB = Math.hypot(bx, by);
-    const k = Math.max(18, Math.abs(rB - rA) * .5), f = v => v.toFixed(1);
-    const c1 = [A.x + ax / rA * k, A.y + ay / rA * k], c2 = [B.x - bx / rB * k, B.y - by / rB * k];
-    const d = `M${f(A.x)} ${f(A.y)}C${f(c1[0])} ${f(c1[1])} ${f(c2[0])} ${f(c2[1])} ${f(B.x)} ${f(B.y)}`;
-    return `<g class="edge${direct ? '' : ' skip'}" data-lod="${Math.max(lodOf(rid, a), lodOf(rid, b)).toFixed(2)}" data-a="${a}" data-b="${b}"><path class="case" d="${d}"/><path class="line" d="${d}"/></g>`;
+
+  // Liens entre compétences principales : des droites, du prérequis vers la suite (pointillés quand des étapes intermédiaires sont masquées).
+  const edgeSvg = links.map(([a, b, direct]) => {
+    const A = pos[a], B = pos[b], dx = B.x - A.x, dy = B.y - A.y, n = Math.hypot(dx, dy) || 1, g = MAIN_R + 6;
+    const d = `M${f(A.x + dx / n * g)} ${f(A.y + dy / n * g)}L${f(B.x - dx / n * g)} ${f(B.y - dy / n * g)}`;
+    return `<g class="edge" data-lod="${Math.max(lodOf(rid, a), lodOf(rid, b)).toFixed(2)}" data-a="${a}" data-b="${b}"><path class="case" d="${d}"/><path class="line" d="${d}"/></g>`;
   }).join('');
 
-  // Contour de la cellule et paliers : une corde par rang, du côté du centre vers l'extérieur.
-  hubLayout(rid);
-  const rows = [...new Set(CURATED[rid].map(c => c[1]))].filter(t => rid !== 'prep');
-  const P = (r, l) => toLocal(rid, cellPt(rid, r, l)), f = v => v.toFixed(1);
-  const rings = `<path class="rhex ring" style="stroke:${col};fill:${col}" d="${roundedPath(hexVerts(cellCenter(rid).x, cellCenter(rid).y, RO).map(([x, y]) => { const q = toLocal(rid, { x, y }); return [q.x, q.y]; }), 9 * L())}"/>`
-    + rows.map(t => { const rp = ROWPOS[rid][t], h = rp.h + 7, p0 = P(rp.r, -h), p1 = P(rp.r, h);
-      return `<path class="ring" d="M${f(p0.x)} ${f(p0.y)}L${f(p1.x)} ${f(p1.y)}"/>`; }).join('');
+  // Contour de la cellule et orbites des variations.
+  const c0 = cellCenter(rid);
+  const hexLocal = hexVerts(c0.x, c0.y, RO).map(([x, y]) => { const q = toLocal(rid, { x, y }); return [q.x, q.y]; });
+  const rings = `<path class="rhex ring" style="stroke:${col};fill:${col}" d="${roundedPath(hexLocal, 9 * L())}"/>`
+    + Object.entries(orbit).filter(([, v]) => v.length).map(([m, v]) => `<circle class="orbit" data-lod="${lodOf(rid, v[0]).toFixed(2)}" cx="${f(pos[m].x)}" cy="${f(pos[m].y)}" r="${orbitR(v.length)}"/>`).join('');
 
   // Bulle « bouton » : socle décalé pour le relief, disque, pictogramme, anneau de progression, badge d'état.
   const nodes = ids.map(id => {
     const s = byId[id], p = pos[id], st = status(id), l = level(id);
-    const r = s.landmark ? 24 : 21, picSize = r * 1.7;
+    const r = sizeOf(rid, id), main = isMainSkill(rid, id), picSize = r * 1.7, gap = main ? 4.5 : 3;
     const lines = wrap(s.name, 13).slice(0, 2);
-    const locked = st === 'locked';
-    const badge = st === 'mastered' ? `<g class="badge ok" transform="translate(${(r * .72).toFixed(1)} ${(-r * .72).toFixed(1)})"><circle r="7.5"/>${CHECK}</g>`
-      : '';
-    return `<g class="node st-${st}${s.landmark ? ' landmark' : ''}" data-skill="${id}" data-lod="${lodOf(rid, id).toFixed(2)}" data-key="${isKey(rid, id) ? 1 : 0}" data-r="${r}" data-x="${p.x.toFixed(1)}" data-y="${p.y.toFixed(1)}" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})" role="button" aria-label="${esc(s.name)}" style="--c:${col};--d:${meta.deep}">
-      <circle class="base" cy="3.5" r="${r}"/>
+    const badge = st === 'mastered' && main ? `<g class="badge ok" transform="translate(${f(r * .72)} ${f(-r * .72)})"><circle r="7.5"/>${CHECK}</g>` : '';
+    return `<g class="node st-${st}${main ? ' landmark main' : rid === 'prep' ? ' main' : ' sat'}" data-skill="${id}" data-lod="${lodOf(rid, id).toFixed(2)}" data-key="${isKey(rid, id) ? 1 : 0}" data-r="${r}" data-x="${f(p.x)}" data-y="${f(p.y)}" transform="translate(${f(p.x)} ${f(p.y)})" style="--c:${col};--d:${meta.deep}" role="button" aria-label="${esc(s.name)}">
+      <circle class="base" cy="${main ? 3.5 : 2.5}" r="${r}"/>
       <circle class="body" r="${r}"/>
       <circle class="rim" r="${r - 1.5}"/>
       <g class="pic" transform="translate(${-picSize / 2} ${-picSize / 2})">${hasPictogram(id) ? pictogram(id, picSize) : icon(rid, picSize * .62, `x="${picSize * .19}" y="${picSize * .19}"`)}</g>
-      <circle class="track" r="${r + 4.5}"/>${progressArc(r + 4.5, l)}
-      <circle class="diff" cx="${(r * .72).toFixed(1)}" cy="${(r * .72).toFixed(1)}" r="5.5" fill="${DIFF_COLOR[s.tier]}"><title>${TIER_LABEL[s.tier]}</title></circle>
+      <circle class="track" r="${r + gap}"/>${progressArc(r + gap, l)}
+      <circle class="diff" cx="${f(r * .72)}" cy="${f(r * .72)}" r="${main ? 6.5 : 4}" fill="${DIFF_COLOR[s.tier]}"><title>${TIER_LABEL[s.tier]}</title></circle>
       ${badge}
       <text class="label" y="${r + 17}" text-anchor="middle">${lines.map((t, i) => `<tspan x="0" dy="${i ? 12.5 : 0}">${esc(t)}</tspan>`).join('')}</text>
     </g>`;
