@@ -205,6 +205,7 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .rad .node.st-mastered .body { fill: #2fb860; stroke: #7cf0a4; stroke-width: 2.5; }
 .rad .node.st-mastered .prog { stroke: #4fe08a; }
 .rad .node.landmark.st-locked .body { stroke: #5a5fb0; stroke-width: 2; }
+.rad .node .diff { stroke: var(--bg); stroke-width: 2; }
 .rad .node .badge circle { stroke: var(--bg); stroke-width: 2; }
 .rad .node .badge.ok circle { fill: #4fe08a; }
 .rad .node .check { fill: none; stroke: #0d3a1f; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
