@@ -2,9 +2,8 @@
 // Aller dans une région = zoomer à l'intérieur de sa bulle ; en sortir = dézoomer.
 import { closure, level } from './state.js';
 import { SPOTS, hubMarkup } from './hub.js';
-import { radialMarkup, radialPos, radialRegions, FIT_RADIUS } from './radial.js';
+import { radialMarkup, radialPos, radialRegions, regionSize, FIT_RADIUS, RAD_HUB } from './radial.js';
 
-const RAD_HUB = 88;   // rayon (en unités de l'accueil) qu'occupe le contenu d'une région vue de loin
 let ZOOM = 2.5;
 const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -19,7 +18,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
 
   const anchor = rid => [ox + SPOTS[rid].x * hs, oy + SPOTS[rid].y * hs];
   const localScale = () => RAD_HUB * hs / FIT_RADIUS;
-  const regionCam = rid => { const [ax, ay] = anchor(rid); return { k: ZOOM, x: W / 2 - ZOOM * ax, y: H * .53 - ZOOM * ay }; };
+  const regionCam = rid => { const [ax, ay] = anchor(rid); return { k: ZOOM, x: W / 2 - ZOOM * ax, y: H * .5 - ZOOM * ay }; };
 
   let lodEls = [];
   const collectLod = () => { lodEls = [...regL.querySelectorAll('[data-lod]')].map(el => ({ el, thr: +el.dataset.lod, key: el.dataset.key === '1', x: +el.dataset.x, y: +el.dataset.y, rad: +el.dataset.r })); };
@@ -49,7 +48,8 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
     const r = svg.getBoundingClientRect(); W = r.width; H = r.height;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     hs = Math.min(W / 400, H / 800); ox = (W - 400 * hs) / 2; oy = (H - 800 * hs) / 2;
-    ZOOM = Math.min(W, H) / 2 * .96 / (RAD_HUB * hs);   // à ce zoom la région remplit l'écran
+    // à ce zoom, chaque région (boîte de ses compétences, avec étiquettes) tient dans l'écran
+    ZOOM = Math.min(...radialRegions().map(rid => { const b = regionSize(rid); return Math.min(W * .9 / ((b.w + 26) * hs), H * .86 / ((b.h + 40) * hs)); }));
     hubL.setAttribute('transform', `translate(${ox} ${oy}) scale(${hs})`);
     regL.querySelectorAll('[data-rid]').forEach(g => {
       const [ax, ay] = anchor(g.dataset.rid);

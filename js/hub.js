@@ -2,17 +2,12 @@
 import { REGION, FOND, regionStats, totalStats, nextUp, status, byId, level, MASTER_LEVEL } from './state.js';
 import { icon, esc } from './ui.js';
 import { pictogram, hasPictogram } from './figures.js';
-import { radialHas, curatedIds } from './radial.js';
+import { radialHas, curatedIds, HUB_C, anchorOf, sectorLabelAt } from './radial.js';
 
-// Positions dans un repère 400 x 800.
-const C = { x: 200, y: 372 };
-export const SPOTS = {
-  push:    { x: 108,  y: 218, minis: [[-58, 78], [-2, 94], [58, 74]] },
-  pull:    { x: 292, y: 218, minis: [[-58, 74], [2, 94], [58, 78]] },
-  legs:    { x: 108,  y: 508, minis: [[-60, 70], [-4, 86], [52, 62]] },
-  core:    { x: 292, y: 508, minis: [[-52, 62], [4, 86], [60, 70]] },
-  balance: { x: 200, y: 636, minis: [[-124, 16], [-112, 74], [124, 46]] },
-};
+// Positions dans un repère 400 x 800 : centre, et point d'ancrage de chaque secteur (voir radial.js).
+const C = HUB_C;
+// Calculé à la demande : les positions dépendent des données, chargées après l'import.
+export const SPOTS = new Proxy({}, { get: (_, rid) => ({ ...anchorOf(rid), minis: [] }) });
 
 const arc = (cx, cy, r, frac) => {
   if (frac <= 0) return '';
@@ -75,10 +70,10 @@ function cloud(rid) {
 const SECTORS = ['push', 'pull', 'legs', 'core', 'balance'];
 function sectors() {
   const grads = SECTORS.map(rid => `<radialGradient id="sec-${rid}"><stop offset="0" stop-color="${REGION[rid].color}" stop-opacity=".42"/><stop offset=".55" stop-color="${REGION[rid].color}" stop-opacity=".2"/><stop offset="1" stop-color="${REGION[rid].color}" stop-opacity="0"/></radialGradient>`).join('');
-  const halos = SECTORS.map(rid => `<circle cx="${SPOTS[rid].x}" cy="${SPOTS[rid].y}" r="${rid === 'balance' ? 130 : 150}" fill="url(#sec-${rid})"/>`).join('');
+  const halos = SECTORS.map(rid => `<circle cx="${SPOTS[rid].x}" cy="${SPOTS[rid].y}" r="165" fill="url(#sec-${rid})"/>`).join('');
   // Nom du secteur sur son bord extérieur, à l'opposé du centre.
-  const names = SECTORS.map(rid => { const sp = SPOTS[rid], dx = sp.x - C.x, dy = sp.y - C.y, d = Math.hypot(dx, dy), k = rid === 'balance' ? 118 : 108;
-    return `<text class="sec-name" x="${(sp.x + dx / d * k).toFixed(1)}" y="${(sp.y + dy / d * k + 5).toFixed(1)}" text-anchor="middle" style="fill:${REGION[rid].color}">${esc(REGION[rid].name)}</text>`; }).join('');
+  const names = SECTORS.map(rid => { const p = sectorLabelAt(rid, 232), x = Math.min(352, Math.max(48, p.x));
+    return `<text class="sec-name" x="${x.toFixed(1)}" y="${(p.y + 5).toFixed(1)}" text-anchor="middle" style="fill:${REGION[rid].color}">${esc(REGION[rid].name)}</text>`; }).join('');
   return { grads, halos, names };
 }
 

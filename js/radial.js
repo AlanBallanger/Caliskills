@@ -71,7 +71,7 @@ export function buildCurated() {
 export const radialHas = rid => rid in CURATED || rid in FAMILIES;
 export const curatedIds = rid => { buildCurated(); return (CURATED[rid] || []).map(c => c[0]); };
 const ringR = t => 104 + (t - 1) * 60;
-export const FIT_RADIUS = ringR(3) + 38;
+export const FIT_RADIUS = 210;   // unités locales pour RAD_HUB : 3 unités locales par unité accueil
 export const radialRegions = () => { buildCurated(); return Object.keys(CURATED); };
 // Les compétences les plus importantes de la région : seules visibles de loin, à leur vraie place.
 const KEY = {
@@ -84,15 +84,51 @@ const KEY = {
 export const isKey = (rid, id) => (KEY[rid] || []).includes(id);
 export const keyIds = rid => KEY[rid] || [];
 // Zoom relatif (zoom courant / zoom de la région) à partir duquel une compétence apparaît ; -1 : toujours visible.
-const THR = [0, .55, .7, .88, 1.1, 1.25];
+const THR = [0, .5, .56, .62, .68, .74];
 export const lodOf = (rid, id) => isKey(rid, id) ? -1 : THR[byId[id].tier];
 const rad = a => a * Math.PI / 180;
 
-export function radialPos(rid, id) {
+// Carte globale : chaque région occupe un secteur autour du centre de l'accueil ; plus une compétence
+// est difficile (palier), plus elle est loin du centre. Unités « accueil » (repère 400 x 800).
+export const HUB_C = { x: 200, y: 372 };
+export const RAD_HUB = 70;                       // rayon (unités accueil) que remplit une région zoomée
+const WEDGE = { push: -126, pull: -54, core: 30, balance: 90, legs: 150 };   // angle central du secteur
+const HALF_OF = { push: 34, pull: 32, core: 27, balance: 27, legs: 31 }, EY = 1.4;                       // demi-ouverture (degrés) ; étirement vertical (écran portrait)
+const ringH = t => 80 + t * 28;                  // rayon du palier t
+const L = () => FIT_RADIUS / RAD_HUB;            // unités locales par unité accueil
+const ell = (R, deg) => ({ x: HUB_C.x + R * Math.cos(rad(deg)), y: HUB_C.y + EY * R * Math.sin(rad(deg)) });
+const sectorLabelAt0 = (rid, R) => ell(R, WEDGE[rid]);
+export const sectorLabelAt = sectorLabelAt0;
+const HUBPOS = {}, BOX = {};
+// Positions absolues (unités accueil), par palier : les compétences gardent l'ordre de leur famille et se répartissent dans le secteur.
+function hubLayout(rid) {
+  if (HUBPOS[rid]) return HUBPOS[rid];
   buildCurated();
-  const c = CURATED[rid].find(n => n[0] === id);
-  return c ? { x: ringR(c[1]) * Math.cos(rad(c[2])), y: ringR(c[1]) * Math.sin(rad(c[2])) } : null;
+  const out = {}, byTier = {};
+  CURATED[rid].forEach(([id, t, a]) => (byTier[t] ||= []).push([id, ((a % 360) + 540) % 360 - 180]));
+  Object.entries(byTier).forEach(([t, list]) => {
+    list.sort((p, q) => p[1] - q[1]);
+    const HALF = HALF_OF[rid], n = list.length, step = Math.min(2 * HALF / n, 22);
+    list.forEach(([id], i) => {
+      const deg = WEDGE[rid] + (i - (n - 1) / 2) * step;
+      out[id] = ell(ringH(+t) + (step < 9.5 ? (i % 2 ? 5 : -5) : 0), deg);
+    });
+  });
+  const xs = Object.values(out).map(p => p.x), ys = Object.values(out).map(p => p.y);
+  BOX[rid] = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+  return (HUBPOS[rid] = out);
 }
+// Point d'ancrage d'une région = centre de ses compétences ; c'est là que la caméra se pose en zoomant.
+export const anchorOf = rid => { hubLayout(rid); return { x: BOX[rid].x, y: BOX[rid].y }; };
+export const regionSize = rid => { hubLayout(rid); return BOX[rid]; };
+const toLocal = (rid, p) => { const a = anchorOf(rid), k = L(); return { x: (p.x - a.x) * k, y: (p.y - a.y) * k }; };
+const POS = {};
+function layout(rid) {
+  if (POS[rid]) return POS[rid];
+  const hp = hubLayout(rid);
+  return (POS[rid] = Object.fromEntries(Object.entries(hp).map(([id, p]) => [id, toLocal(rid, p)])));
+}
+export function radialPos(rid, id) { return layout(rid)[id] || null; }
 
 const TIER_LABEL = ['', 'FONDATIONS', 'DÉBUTANT', 'INTERMÉDIAIRE', 'AVANCÉ', 'ÉLITE'];
 
@@ -122,18 +158,22 @@ export function radialMarkup(rid) {
     });
   });
   const pos = Object.fromEntries(ids.map(id => [id, radialPos(rid, id)]));
+  const Cl = toLocal(rid, HUB_C);
   // Courbes qui partent vers l'extérieur (sens des anneaux), du prérequis vers la suite.
   const edgeSvg = edges.map(([a, b, direct]) => {
-    const A = pos[a], B = pos[b], rA = Math.hypot(A.x, A.y), rB = Math.hypot(B.x, B.y);
+    const A = pos[a], B = pos[b], ax = A.x - Cl.x, ay = A.y - Cl.y, bx = B.x - Cl.x, by = B.y - Cl.y, rA = Math.hypot(ax, ay), rB = Math.hypot(bx, by);
     const k = Math.max(18, Math.abs(rB - rA) * .5), f = v => v.toFixed(1);
-    const c1 = [A.x + A.x / rA * k, A.y + A.y / rA * k], c2 = [B.x - B.x / rB * k, B.y - B.y / rB * k];
+    const c1 = [A.x + ax / rA * k, A.y + ay / rA * k], c2 = [B.x - bx / rB * k, B.y - by / rB * k];
     const d = `M${f(A.x)} ${f(A.y)}C${f(c1[0])} ${f(c1[1])} ${f(c2[0])} ${f(c2[1])} ${f(B.x)} ${f(B.y)}`;
     return `<g class="edge${direct ? '' : ' skip'}" data-lod="${Math.max(lodOf(rid, a), lodOf(rid, b)).toFixed(2)}" data-a="${a}" data-b="${b}"><path class="case" d="${d}"/><path class="line" d="${d}"/></g>`;
   }).join('');
 
+  // Paliers : arcs centrés sur le centre de l'accueil, limités au secteur.
+  const k = L(), A = anchorOf(rid);
+  const HALF = HALF_OF[rid];
   const rings = [1, 2, 3, 4, 5].map(t => {
-    const lx = ringR(t) * Math.cos(rad(152)), ly = ringR(t) * Math.sin(rad(152));
-    return `<circle class="ring" r="${ringR(t)}"/><text class="ring-label" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle">${TIER_LABEL[t]}</text>`;
+    const R = ringH(t), p0 = toLocal(rid, ell(R, WEDGE[rid] - HALF - 4)), p1 = toLocal(rid, ell(R, WEDGE[rid] + HALF + 4)), lb = toLocal(rid, ell(R, WEDGE[rid] + HALF + 9));
+    return `<path class="ring" d="M${p0.x.toFixed(1)} ${p0.y.toFixed(1)} A${(R * k).toFixed(1)} ${(R * EY * k).toFixed(1)} 0 0 1 ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}"/><text class="ring-label" x="${lb.x.toFixed(1)}" y="${lb.y.toFixed(1)}" text-anchor="middle">${TIER_LABEL[t]}</text>`;
   }).join('');
 
   // Bulle « bouton » : socle décalé pour le relief, disque, pictogramme, anneau de progression, badge d'état.
