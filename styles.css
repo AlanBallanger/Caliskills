@@ -198,19 +198,19 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .rad .off { pointer-events: none; }
 .rad .node.dim { opacity: calc(var(--lod, 1) * .2); }
 .rad .node .base { fill: #0b0a24; }
-.rad .node .body { fill: #222758; stroke: #343a80; stroke-width: 2; }
+.rad .node .body { fill: #353d86; stroke: #8590f0; stroke-width: 2.5; }
 .rad .node .rim { fill: none; stroke: #ffffff14; stroke-width: 1.5; }
-.rad .node .pic { opacity: .5; }
+.rad .node .pic { opacity: .95; }
 .rad .node .track { fill: none; stroke: none; }
 .rad .node .prog { fill: none; stroke: var(--gold); stroke-width: 3.5; stroke-linecap: round; }
 .rad .node.st-open .base, .rad .node.st-progress .base { fill: var(--d); }
-.rad .node.st-open .body, .rad .node.st-progress .body { fill: color-mix(in srgb, var(--c) 26%, #161a3c); stroke: var(--c); stroke-width: 2.5; }
+.rad .node.st-open .body, .rad .node.st-progress .body { fill: color-mix(in srgb, var(--c) 34%, #323a84); stroke: var(--c); stroke-width: 3; }
 .rad .node.st-open .pic, .rad .node.st-progress .pic, .rad .node.st-mastered .pic { opacity: 1; }
 .rad .node.st-progress .track { stroke: #ffffff1c; stroke-width: 3.5; }
 .rad .node.st-mastered .base { fill: #157a3e; }
 .rad .node.st-mastered .body { fill: #2fb860; stroke: #7cf0a4; stroke-width: 2.5; }
 .rad .node.st-mastered .prog { stroke: #4fe08a; }
-.rad .node.landmark.st-locked .body { stroke: #5a5fb0; stroke-width: 2; }
+.rad .node.landmark.st-locked .body { stroke: #9aa4ff; stroke-width: 3; }
 .rad .node .diff { stroke: var(--bg); stroke-width: 2; }
 .rad .node .badge circle { stroke: var(--bg); stroke-width: 2; }
 .rad .node .badge.ok circle { fill: #4fe08a; }
