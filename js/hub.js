@@ -78,15 +78,15 @@ export function hubMarkup() {
     <defs>
       <radialGradient id="core-glow"><stop offset="0" stop-color="#ffc94d" stop-opacity=".35"/><stop offset="1" stop-color="#ffc94d" stop-opacity="0"/></radialGradient>
     </defs>
-    <circle cx="${C.x}" cy="${C.y}" r="140" fill="url(#core-glow)"/>
+    <circle cx="${C.x}" cy="${C.y}" r="90" fill="url(#core-glow)"/>
     ${['push', 'pull', 'legs', 'core', 'balance'].map(cloud).join('')}
     <g class="center" transform="translate(${C.x} ${C.y})">
-      <circle r="68" class="c-bg"/>
-      <circle r="62" class="c-track"/>
-      <g class="c-arc" transform="translate(${-C.x} ${-C.y})">${arc(C.x, C.y, 62, tot.done / tot.total)}</g>
-      <text class="c-num" y="10" text-anchor="middle">${tot.done}</text>
-      <text class="c-sub" y="30" text-anchor="middle">/ ${tot.total}</text>
-      <text class="c-sub" y="44" text-anchor="middle">maîtrisées</text>
+      <circle r="38" class="c-bg"/>
+      <circle r="32" class="c-track"/>
+      <g class="c-arc" transform="translate(${-C.x} ${-C.y})">${arc(C.x, C.y, 32, tot.done / tot.total)}</g>
+      <text class="c-num" y="3" text-anchor="middle">${tot.done}</text>
+      <text class="c-sub" y="17" text-anchor="middle">/ ${tot.total}</text>
+      <text class="c-sub lbl" y="56" text-anchor="middle">maîtrisées</text>
     </g>
     <g class="region prep" data-region="prep" transform="translate(200 752)" style="color:${REGION.prep.color}" role="button" tabindex="0" aria-label="Préparation : ${prep.done} sur ${prep.total}">
       <rect class="pillbtn" x="-84" y="-18" width="168" height="36" rx="18"/>
