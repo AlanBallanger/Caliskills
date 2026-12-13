@@ -125,8 +125,8 @@ export async function show(host, id) {
   Object.values(s.bones).forEach(b => b.quaternion.identity());
   s.bones.root.position.copy(s.restRoot);
   if (mv.pose) applyPose(s, s.meta.poses[mv.pose]);
-  s.id = id; paint(s, id, !!s.detail);
-  host.dispatchEvent(new CustomEvent('muscledetail', { detail: !!s.detail }));
+  s.id = id; s.panel = false; paint(s, id, true);
+  host.dispatchEvent(new CustomEvent('muscledetail', { detail: false }));
   s.focus = null; s.cur = { clipData }; s.host = host; s.touched = false; s.yaw = mv.yaw ?? 1;
   host.appendChild(s.renderer.domElement);
   s.renderer.domElement.className = 'v3d-canvas';
@@ -134,11 +134,12 @@ export async function show(host, id) {
   resize();
   if (!host._bound) {
     host._bound = true;
+    new ResizeObserver(() => resize()).observe(host);
     let x0 = null, xs = 0, moved = 0;
     host.addEventListener('pointerdown', e => { xs = e.clientX; moved = 0; if (!s.touched) { s.yaw += Math.sin((performance.now() - s.t0) / 1000 * .4) * .6; s.touched = true; } x0 = e.clientX; host.setPointerCapture(e.pointerId); });
     host.addEventListener('pointermove', e => { if (x0 != null) { moved += Math.abs(e.clientX - x0); s.yaw -= (e.clientX - x0) * .012; x0 = e.clientX; } });
     const end = e => {
-      if (x0 != null && e.type === 'pointerup' && moved < 8) { s.detail = !s.detail; paint(s, s.id, s.detail); host.dispatchEvent(new CustomEvent('muscledetail', { detail: s.detail })); }
+      if (x0 != null && e.type === 'pointerup' && moved < 8) { s.panel = !s.panel; host.dispatchEvent(new CustomEvent('muscledetail', { detail: s.panel })); }
       x0 = null;
     };
     host.addEventListener('pointerup', end); host.addEventListener('pointercancel', end);

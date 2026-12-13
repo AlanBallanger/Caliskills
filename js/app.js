@@ -131,7 +131,7 @@ function openSheet(id) {
   const steps = isGoal ? goalSteps(id).length : null;
   sheet.innerHTML = `
     <div class="grab"></div>
-    ${V3D_IDS.has(id) ? '<div class="v3d loading" id="v3d" aria-label="Démonstration 3D du mouvement"></div>' + muscleChips(id) : ''}
+    ${V3D_IDS.has(id) ? '<div class="v3dbox" id="v3dbox"><div class="v3d loading" id="v3d" aria-label="Démonstration 3D du mouvement"></div>' + muscleChips(id) + '</div>' : ''}
     <h2>${esc(s.name)}</h2>
     <div class="meta"><span class="pill">${r.name}</span><span class="pill alt">${TIER_NAMES[s.tier]}</span>${s.landmark ? '<span class="pill alt">★ Emblématique</span>' : ''}${s.per_side ? '<span class="pill alt">Par côté</span>' : ''}</div>
     <div class="sub">Prérequis</div>
@@ -165,12 +165,12 @@ const V3D_IDS = new Set(Object.keys(MOVE3D));
 function muscleChips(id) {
   const m = MUSCLES_OF[id]; if (!m) return '';
   const chip = (k, c) => `<span class="mus ${c}">${MUSCLE_LABEL[k]}</span>`;
-  return `<div class="muscles" hidden>${m[0].map(k => chip(k, 'p')).join('')}${m[1].map(k => chip(k, 's')).join('')}</div>`;
+  return `<div class="muscles">${m[0].length ? '<b>Principaux</b>' : ''}${m[0].map(k => chip(k, 'p')).join('')}${m[1].length ? '<b>Secondaires</b>' : ''}${m[1].map(k => chip(k, 's')).join('')}</div>`;
 }
 let v3d = null;
 async function mount3d(id) {
   const host = $('#v3d'); if (!host) { v3d?.stop(); return; }
-  host.addEventListener('muscledetail', e => { const m = $('.muscles'); if (m) m.hidden = !e.detail; });
+  host.addEventListener('muscledetail', e => { $('#v3dbox')?.classList.toggle('detail', !!e.detail); });
   try { v3d ||= await import('./viewer3d.js'); await v3d.show(host, id); } catch (e) { host.hidden = true; }
 }
 function closeSheet() { v3d?.stop(); sheet.classList.remove('open'); selected = null; applyHighlight(); }
