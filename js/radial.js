@@ -106,7 +106,7 @@ function structure(rid) {
   });
   return (STRUCT[rid] = { mains, isMain, sat, orbit, links, set });
 }
-const orbitR = n => n <= 0 ? 0 : n <= 2 ? 46 : n <= 4 ? 52 : n <= 7 ? 60 : 72;          // rayon local de l'orbite
+const orbitR = n => n <= 0 ? 0 : n <= 3 ? 49 : n <= 5 ? 51 : 54;          // rayon local de l'orbite
 export const sizeOf = (rid, id) => rid === 'prep' ? PREP_R : structure(rid).isMain.has(id) ? MAIN_R : SAT_R;
 export const isMainSkill = (rid, id) => rid !== 'prep' && structure(rid).isMain.has(id);
 export const radialHas = rid => rid in CURATED || rid in FAMILIES;
@@ -180,7 +180,7 @@ function clusterLayout(rid) {
   const { mains, links, orbit } = structure(rid), c0 = cellCenter(rid), L3 = L();
   const d = dirv(rid), lr = Math.hypot(d.ux, d.uy * EY), ls = Math.hypot(d.vx, d.vy * EY);
   const ux = d.ux * 1 / lr, uy = d.uy * EY / lr;                         // sens « vers l'extérieur » à l'écran
-  const rad_ = m => (MAIN_R + 0) / L3, clR = m => { const n = orbit[m].length; return n ? (orbitR(n) + SAT_R + 6) / L3 : MAIN_R / L3 + 6; };
+  const rad_ = m => (MAIN_R + 0) / L3, clR = m => { const n = orbit[m].length; return n ? (orbitR(n) + SAT_R + 4) / L3 : MAIN_R / L3 + 6; };
   // cibles
   const byTier = {}; mains.forEach(m => (byTier[byId[m].tier] ||= []).push(m));
   const ang = Object.fromEntries(CURATED[rid].map(([id, , a]) => [id, ((a - OLD_AXIS[rid]) % 360 + 540) % 360 - 180]));
@@ -205,7 +205,7 @@ function clusterLayout(rid) {
     out[m] = { x: P[m].x, y: P[m].y };
     const sats = orbit[m], n = sats.length; if (!n) return;
     // l'orbite évite les directions des liens et l'étiquette (en bas)
-    const bad = [90, ...links.filter(l => l[0] === m || l[1] === m).map(l => { const o = P[l[0] === m ? l[1] : l[0]]; return Math.atan2(o.y - P[m].y, o.x - P[m].x) * 180 / Math.PI; })];
+    const bad = [60, 90, 120, ...links.filter(l => l[0] === m || l[1] === m).map(l => { const o = P[l[0] === m ? l[1] : l[0]]; return Math.atan2(o.y - P[m].y, o.x - P[m].x) * 180 / Math.PI; })];
     let best = 0, bs = -1;
     for (let ph = 0; ph < 360; ph += 6) { let sc = 1e9; for (let k = 0; k < n; k++) bad.forEach(b => { let dd = Math.abs(((ph + 360 * k / n - b) % 360 + 540) % 360 - 180); sc = Math.min(sc, dd); }); if (sc > bs) { bs = sc; best = ph; } }
     const R = orbitR(n) / L3;
@@ -273,7 +273,7 @@ export function radialMarkup(rid) {
   const c0 = cellCenter(rid);
   const hexLocal = hexVerts(c0.x, c0.y, RO).map(([x, y]) => { const q = toLocal(rid, { x, y }); return [q.x, q.y]; });
   const rings = `<path class="rhex ring" style="stroke:${col};fill:${col}" d="${roundedPath(hexLocal, 9 * L())}"/>`
-    + Object.entries(orbit).filter(([, v]) => v.length).map(([m, v]) => `<circle class="orbit" data-lod="${lodOf(rid, v[0]).toFixed(2)}" cx="${f(pos[m].x)}" cy="${f(pos[m].y)}" r="${orbitR(v.length)}"/>`).join('');
+;
 
   // Bulle « bouton » : socle décalé pour le relief, disque, pictogramme, anneau de progression, badge d'état.
   const nodes = ids.map(id => {
