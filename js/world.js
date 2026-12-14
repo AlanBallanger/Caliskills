@@ -60,7 +60,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
       const oq = Math.round(o * 50) / 50;
       if (oq !== e.o) { e.o = oq; e.el.style.setProperty('--lod', oq); e.el.classList.toggle('off', oq < .12); }
       // taille minimale à l'écran : les nœuds restent lisibles de loin
-      const minR = e.key ? (far ? 12 : 15) : e.cls === 'big' ? 13 : e.cls === 'mid' ? 8.5 : 5.5;
+      const minR = e.key ? (far ? 14 : 18) : e.cls === 'big' ? 16 : e.cls === 'mid' ? 10.5 : 7;
       const g = Math.round(Math.min(e.key ? 12 : 8, Math.max(1, minR / (e.rad * sk))) * e.sc * 1000) / 1000;
       if (g !== e.g) { e.g = g; e.el.setAttribute('transform', `translate(${e.x} ${e.y}) scale(${g})`); }
     }
