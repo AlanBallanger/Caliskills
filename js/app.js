@@ -7,6 +7,7 @@ import { createWorld } from './world.js';
 import { radialHas } from './radial.js';
 import { esc, icon } from './ui.js';
 import * as G from './guides.js';
+import { pictogram, hasPictogram } from './figures.js';
 
 const $ = s => document.querySelector(s);
 const view = $('#view'), sheet = $('#sheet'), title = $('#title'), headRight = $('#head-right');
@@ -122,9 +123,10 @@ function applyHighlight() { if (world) world.highlight(selected); else map?.high
 const link = id => `<button data-go="${id}" style="--c:${REGION[regionOf[id]].color}">${esc(byId[id].name)}${(map && !map.has(id)) || (world && route.name === 'region' && regionOf[id] !== route.rid) ? ` <small>· ${regionName(id)}</small>` : ''}</button>`;
 const accOpen = new Set(['lv']);
 // Plus facile / plus dur : les prérequis à gauche, ce que la compétence débloque à droite.
+const thumb = id => hasPictogram(id) ? `<span class="th">${pictogram(id, 30)}</span>` : '';
 function ladder(id) {
-  const col = (cls, head, ids, empty) => `<div class="lcol ${cls}"><span class="lh">${head}</span>${ids.length ? ids.map((x, i) => `<button data-go="${x}" class="${i > 2 ? 'x' : ''}" style="--c:${REGION[regionOf[x]].color}">${esc(byId[x].name)}</button>`).join('') : `<em>${empty}</em>`}${ids.length > 3 ? `<button class="more" data-more>+ ${ids.length - 3}</button>` : ''}</div>`;
-  return `<div class="ladder">${col('easy', '↓ Plus facile', byId[id].prerequisites, 'Point de départ')}${col('hard', '↑ Plus dur', kids[id], 'Sommet de la branche')}</div>`;
+  const col = (cls, head, ids, empty) => `<div class="lcol ${cls}"><span class="lh">${head}</span>${ids.length ? ids.map((x, i) => `<button data-go="${x}" class="${i > 2 ? 'x' : ''}" style="--c:${REGION[regionOf[x]].color}">${thumb(x)}<span>${esc(byId[x].name)}</span></button>`).join('') : `<em>${empty}</em>`}${ids.length > 3 ? `<button class="more" data-more>+ ${ids.length - 3}</button>` : ''}</div>`;
+  return `<div class="ladder">${col('easy', 'Un peu plus simple ?', byId[id].prerequisites, 'Point de départ')}${col('hard', 'Plus difficile !', kids[id], 'Sommet de la branche')}</div>`;
 }
 // Section dépliable de la fiche (l'état ouvert/fermé est conservé d'une fiche à l'autre).
 const acc = (key, label, path, count, body) => `<details class="acc" data-acc="${key}" ${accOpen.has(key) ? 'open' : ''}><summary><span class="ai"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg></span><span class="at"><b>${label}</b><small>${esc(String(count))}</small></span><span class="cv"><svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></summary><div class="acc-body">${body}</div></details>`;
@@ -139,8 +141,8 @@ function openSheet(id) {
     ${V3D_IDS.has(id) ? '<div class="v3dbox" id="v3dbox"><div class="v3d loading" id="v3d" aria-label="Démonstration 3D du mouvement"></div>' + muscleChips(id) + '</div>' : ''}
     <div class="grab" id="grab"></div>
     <div class="sheet-in" id="sheet-in">
-    <h2>${esc(s.name)}</h2>
-    <div class="meta"><span class="pill">${r.name}</span><span class="pill alt">${TIER_NAMES[s.tier]}</span>${s.per_side ? '<span class="pill alt">Par côté</span>' : ''}</div>
+    <h2>${thumb(id)}<span>${esc(s.name)}</span></h2>
+    ${s.per_side ? '<div class="meta"><span class="pill alt">Par côté</span></div>' : ''}
     <button class="goal-cta${isGoal ? ' on' : ''}" id="goal"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>${isGoal ? '' : '<path d="M12 1v3M12 20v3M1 12h3M20 12h3"/>'}</svg>${isGoal ? 'Dans mes objectifs · Retirer' : 'Ajouter aux objectifs'}</button>
     ${ladder(id)}
     ${acc('lv', 'Ma maîtrise', 'M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.4 6.8 19.2l1-5.9L3.5 9.2l5.9-.8z', `Niveau ${l} sur 3`, `<div class="levels">${[1, 2, 3].map(i => `<button class="lv ${l >= i ? 'on' : ''}" data-lv="${i}" ${ok ? '' : 'disabled'}>Niveau ${i}<small>${s.levels[i - 1]} ${unitLabel(s)}${s.per_side ? ' / côté' : ''}</small></button>`).join('')}</div>
