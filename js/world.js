@@ -20,8 +20,23 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
   const localScale = () => RAD_HUB * hs / FIT_RADIUS;
   const regionCam = rid => { const [ax, ay] = anchor(rid); return { k: ZOOM, x: W / 2 - ZOOM * ax, y: H * .5 - ZOOM * ay }; };
 
-  let lodEls = [];
-  const collectLod = () => { lodEls = [...regL.querySelectorAll('[data-lod]')].map(el => ({ el, thr: +el.dataset.lod, key: el.dataset.key === '1', x: +el.dataset.x, y: +el.dataset.y, rad: +el.dataset.r, sc: +el.dataset.sc || 1 })); };
+  // Éléments à niveau de détail : mis en cache une fois, positions monde recalculées à chaque mise en page.
+  let lodEls = [], rings = [], rads = [];
+  const collectLod = () => {
+    const byNode = {};
+    lodEls = [...regL.querySelectorAll('[data-lod]')].map(el => {
+      const e = { el, thr: +el.dataset.lod, key: el.dataset.key === '1', x: +el.dataset.x, y: +el.dataset.y, rad: +el.dataset.r, sc: +el.dataset.sc || 1,
+        skill: el.dataset.skill, rid: el.closest('.rad')?.dataset.rid, a: el.dataset.a, b: el.dataset.b, o: -1, g: -1, vis: null, wx: 0, wy: 0 };
+      if (e.skill) byNode[e.rid + ':' + e.skill] = e;
+      return e;
+    });
+    lodEls.forEach(e => { if (!e.skill && e.a) { e.na = byNode[e.rid + ':' + e.a]; e.nb = byNode[e.rid + ':' + e.b]; } });
+    rings = [...regL.querySelectorAll('.ring, .ring-label')]; rads = [...regL.querySelectorAll('.rad')];
+    place();
+  };
+  // position monde (coordonnées de la caméra) de chaque nœud
+  const place = () => { const ls = localScale(); lodEls.forEach(e => { if (!e.skill || !e.rid) return; const [ax, ay] = anchor(e.rid); e.wx = ax + ls * e.x; e.wy = ay + ls * e.y; }); };
+  let lastRing = -1, lastFs = '', lastZoom = '', lastFar = '';
   function apply() {
     const k = st.k, r = k / ZOOM, ls = localScale(), far = r < .55;
     cam.setAttribute('transform', `translate(${st.x.toFixed(2)} ${st.y.toFixed(2)}) scale(${k.toFixed(4)})`);
@@ -29,23 +44,49 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
     const hubOp = 1 - smooth((r - .5) / .3), ringOp = smooth((r - .5) / .35);
     hubL.style.opacity = hubOp; hubL.style.display = hubOp < .01 ? 'none' : '';
     hubL.style.pointerEvents = hubOp > .5 ? '' : 'none';
-    regL.querySelectorAll('.ring, .ring-label').forEach(e => { e.style.opacity = ringOp; });
-    // Taille minimale à l'écran : les nœuds restent lisibles de loin.
-    const grow = (el, x, y, rad, sc, minR, max) => {
-      const g = Math.min(max, Math.max(1, minR / (rad * ls * k)));
-      el.setAttribute('transform', `translate(${x} ${y}) scale(${(g * sc).toFixed(3)})`);
-    };
-    for (const { el, thr, key, x, y, rad, sc } of lodEls) {
-      if (!el.dataset.skill) { el.style.setProperty('--lod', smooth((r - thr) / .28).toFixed(3)); el.classList.toggle('off', smooth((r - thr) / .28) < .12); continue; }
-      const o = smooth((r - thr) / .28);
-      el.style.setProperty('--lod', o.toFixed(3)); el.classList.toggle('off', o < .12);
-      grow(el, x, y, rad, sc, key ? (far ? 10 : 13) : el.classList.contains('main') ? 9 : 6.5, key ? 12 : 8);
+    if (Math.abs(ringOp - lastRing) > .01) { lastRing = ringOp; rings.forEach(e => { e.style.opacity = ringOp; }); }
+    // fenêtre visible en coordonnées monde (avec une marge) : ce qui est dehors n'est pas dessiné du tout
+    const m = 60, x0 = (-st.x - m) / k, x1 = (W - st.x + m) / k, y0 = (-st.y - m) / k, y1 = (H - st.y + m) / k;
+    const sk = ls * k;
+    const show = (e, v) => { if (e.vis !== v) { e.vis = v; e.el.style.display = v ? '' : 'none'; } };
+    for (const e of lodEls) {
+      if (!e.skill) continue;
+      const o = smooth((r - e.thr) / .28), inView = e.wx > x0 && e.wx < x1 && e.wy > y0 && e.wy < y1;
+      e.on = o >= .02 && inView;
+      show(e, e.on);
+      if (!e.on) continue;
+      const oq = Math.round(o * 50) / 50;
+      if (oq !== e.o) { e.o = oq; e.el.style.setProperty('--lod', oq); e.el.classList.toggle('off', oq < .12); }
+      // taille minimale à l'écran : les nœuds restent lisibles de loin
+      const minR = e.key ? (far ? 10 : 13) : e.el.classList.contains('main') ? 9 : 6.5;
+      const g = Math.round(Math.min(e.key ? 12 : 8, Math.max(1, minR / (e.rad * sk))) * e.sc * 1000) / 1000;
+      if (g !== e.g) { e.g = g; e.el.setAttribute('transform', `translate(${e.x} ${e.y}) scale(${g})`); }
     }
-    regL.querySelectorAll('.rad').forEach(g => { const o = r > .8 && st.rid && g.dataset.rid !== st.rid; g.style.opacity = o ? .07 : 1; g.classList.toggle('other', !!o); });
-    // textes de taille constante à l'écran, quel que soit le zoom
-    const sk = ls * k; svg.style.setProperty('--fs', (Math.min(12.5, Math.max(9.5, 11.5 * sk)) / sk).toFixed(3) + 'px'); svg.style.setProperty('--fm', (Math.min(14, Math.max(11, 14 * sk)) / sk).toFixed(3) + 'px');
-    svg.dataset.zoom = r >= 1.4 ? 'near' : 'mid'; svg.dataset.far = far ? 1 : 0;
+    for (const e of lodEls) {
+      if (e.skill) continue;
+      const o = smooth((r - e.thr) / .28), v = o >= .02 && (!e.na || e.na.on || (e.nb && e.nb.on));
+      show(e, v); if (!v) continue;
+      const oq = Math.round(o * 50) / 50;
+      if (oq !== e.o) { e.o = oq; e.el.style.setProperty('--lod', oq); e.el.classList.toggle('off', oq < .12); }
+    }
+    rads.forEach(g => {
+      const o = r > .8 && st.rid && g.dataset.rid !== st.rid; if (g._o !== o) { g._o = o; g.style.opacity = o ? .07 : 1; g.classList.toggle('other', !!o); }
+      // les noms de toutes les compétences n'apparaissent que lorsque deux voisines sont assez écartées à l'écran pour ne pas se chevaucher
+      const lb = r >= 1.4 && 62 * (+g.dataset.sc || 1) * sk >= 74; if (g._lb !== lb) { g._lb = lb; g.classList.toggle('lbl', lb); }
+    });
+    // textes et traits de taille constante à l'écran, quel que soit le zoom
+    const fs = (Math.min(12.5, Math.max(9.5, 11.5 * sk)) / sk).toFixed(3) + 'px';
+    if (fs !== lastFs) {
+      lastFs = fs;
+      svg.style.setProperty('--fs', fs); svg.style.setProperty('--fm', (Math.min(14, Math.max(11, 14 * sk)) / sk).toFixed(3) + 'px');
+      svg.style.setProperty('--ew', (1.6 / sk).toFixed(3)); svg.style.setProperty('--ed', (5 / sk).toFixed(3)); svg.style.setProperty('--hw', (2.2 / sk).toFixed(3));
+    }
+    const z = r >= 1.4 ? 'near' : 'mid', fa = far ? '1' : '0';
+    if (z !== lastZoom) { lastZoom = z; svg.dataset.zoom = z; }
+    if (fa !== lastFar) { lastFar = fa; svg.dataset.far = fa; }
   }
+  // une seule mise à jour par image, même si les gestes en demandent plus
+  let pend = 0; const schedule = () => { if (!pend) pend = requestAnimationFrame(() => { pend = 0; apply(); }); };
   function layout(snap = false) {
     const r = svg.getBoundingClientRect(); W = r.width; H = r.height;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -59,6 +100,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
       const [ax, ay] = anchor(g.dataset.rid);
       g.setAttribute('transform', `translate(${ax} ${ay}) scale(${localScale()})`);
     });
+    place();
     if (snap && st.mode === 'region' && st.rid && !anim) Object.assign(st, regionCam(st.rid));
     apply();
   }
@@ -138,14 +180,14 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
 
   // ----- Gestes (uniquement dans la vue région) -----
   let wt = 0; const ptrs = new Map(); let moved = 0, pinch = 0;
-  const kMin = 1, kMax = () => ZOOM * 3.2;
+  const kMin = 1, kMax = () => ZOOM * 10;   // assez pour lire les plus petites compétences des grandes régions
   const clamp = () => {   // on ne s'éloigne pas de la carte
     const mx = W * .35, my = H * .35;
     st.x = Math.max(W - st.k * W - mx, Math.min(mx, st.x)); st.y = Math.max(H - st.k * H - my, Math.min(my, st.y));
   };
   const zoomAt = (sx, sy, f) => {
     const nk = Math.max(kMin, Math.min(kMax(), st.k * f)), r = nk / st.k;
-    st.x = sx - (sx - st.x) * r; st.y = sy - (sy - st.y) * r; st.k = nk; clamp(); apply();
+    st.x = sx - (sx - st.x) * r; st.y = sy - (sy - st.y) * r; st.k = nk; clamp(); schedule();
   };
   const active = () => { if (anim) { cancelAnimationFrame(anim); anim = 0; } return true; };
   svg.addEventListener('pointerdown', e => {
@@ -157,7 +199,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
     const p = ptrs.get(e.pointerId); if (!p || !active()) return;
     if (ptrs.size === 1) {
       const dx = e.clientX - p.x, dy = e.clientY - p.y; moved += Math.abs(dx) + Math.abs(dy);
-      st.x += dx; st.y += dy; p.x = e.clientX; p.y = e.clientY; clamp(); apply();
+      st.x += dx; st.y += dy; p.x = e.clientX; p.y = e.clientY; clamp(); schedule();
     } else if (ptrs.size === 2) {
       p.x = e.clientX; p.y = e.clientY; const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
       const r = svg.getBoundingClientRect();

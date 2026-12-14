@@ -184,16 +184,16 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 /* Vue radiale */
 .rad text { font-family: var(--font); }
 .rad .ring { fill: none; stroke: #ffffff12; stroke-width: 1.5; }
-.rad .rhex { fill-opacity: .17; stroke-width: 5; stroke-opacity: .5; stroke-linejoin: round; pointer-events: none; }
+.rad .rhex { fill-opacity: .17; stroke-width: var(--hw, 5); stroke-opacity: .5; stroke-linejoin: round; pointer-events: none; }
 .rad .ring-label { font-size: 10px; font-weight: 800; letter-spacing: 1px; fill: #ffffff3a; }
 /* Liens : un liseré sombre sous un trait arrondi ; plein une fois le prérequis validé. */
 .rad .edge { opacity: var(--lod, 1); }
 .rad .edge path { fill: none; stroke-linecap: round; }
 .rad .edge .case { stroke: #0e0c28; stroke-width: 7; opacity: .7; }
 .rad .edge .case { display: none; }
-.rad .edge .line { stroke: #8f94ec; stroke-width: 2.4; stroke-dasharray: 7 7; opacity: .75; }
+.rad .edge .line { stroke: #8f94ec; stroke-width: var(--ew, 2.4); stroke-dasharray: var(--ed, 7) var(--ed, 7); opacity: .75; }
 .rad .edge.done .line { stroke: #bfe0ff; opacity: 1; }
-.rad .edge.hot .line { stroke: var(--gold); stroke-width: 3; opacity: 1; }
+.rad .edge.hot .line { stroke: var(--gold); stroke-width: calc(var(--ew, 2.4) * 1.5); opacity: 1; }
 .rad .sgrp { fill: #8f9cff; fill-opacity: .08; stroke: #9aa4ff; stroke-width: 1.3; stroke-opacity: .55; stroke-linejoin: round; pointer-events: none; opacity: var(--lod, 1); }
 .rad .edge.dim { opacity: calc(var(--lod, 1) * .1); }
 .rad .edge.skip { display: none; } .rad .edge.skip.hot { display: inline; }
@@ -220,10 +220,10 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .rad .node .badge.ok circle { fill: #4fe08a; }
 .rad .node .check { fill: none; stroke: #0d3a1f; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .rad .node.sel .body { stroke: #fff; stroke-width: 3.5; }
-.rad .node .label { display: none; font-size: var(--fs, 11.5px); font-weight: 700; fill: #e4e2fb; stroke: none; pointer-events: none; }
+.rad .node .label { display: none; font-size: calc(var(--fs, 11.5px) / var(--sc, 1)); font-weight: 700; fill: #e4e2fb; stroke: none; pointer-events: none; }
 .rad.other .label { display: none !important; }
 .rad .node.rel .label, .rad .node.sel .label { fill: #fff; }
-.world[data-zoom=near] .rad .node .label { display: block; }
+.world .rad.lbl .node .label { display: block; }
 .rad .node.sel .label, .rad .node.rel .label { display: block; }
 
 [hidden] { display: none !important; }
@@ -251,7 +251,7 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 /* De loin, les compétences clés portent leur nom. */
 .rad .orbit { fill: none; stroke: #ffffff1c; stroke-width: 1.5; opacity: var(--lod, 1); pointer-events: none; }
 .world[data-far="1"] .rad .node .label { display: none !important; }
-.world[data-zoom=mid] .rad .node.main .label { display: block; font-size: var(--fm, 15px); }
+.world[data-zoom=mid] .rad .node.main .label { display: block; font-size: calc(var(--fm, 15px) / var(--sc, 1)); }
 
 .rad { transition: opacity .35s; }
 

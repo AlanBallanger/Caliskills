@@ -308,7 +308,7 @@ export function radialMarkup(rid) {
     const sc = rid === 'prep' ? 1 : SC[rid] || 1, r = sizeOf(rid, id) / sc, main = isMainSkill(rid, id), picSize = r * 1.7, gap = main ? 4.5 : 3;
     const lines = wrap(s.name, 13).slice(0, 2);
     const badge = st === 'mastered' && main ? `<g class="badge ok" transform="translate(${f(r * .72)} ${f(-r * .72)})"><circle r="7.5"/>${CHECK}</g>` : '';
-    return `<g class="node st-${st}${main ? ' landmark main' : rid === 'prep' ? ' main' : ' sat'}${(HEAD[rid] || new Set()).has(id) ? ' head' : ''}" data-skill="${id}" data-lod="${lodOf(rid, id).toFixed(2)}" data-key="${isKey(rid, id) ? 1 : 0}" data-r="${f(r * sc)}" data-sc="${sc.toFixed(3)}" data-x="${f(p.x)}" data-y="${f(p.y)}" transform="translate(${f(p.x)} ${f(p.y)}) scale(${sc.toFixed(3)})" style="--c:${col};--d:${meta.deep}" role="button" aria-label="${esc(s.name)}">
+    return `<g class="node st-${st}${main ? ' landmark main' : rid === 'prep' ? ' main' : ' sat'}${(HEAD[rid] || new Set()).has(id) ? ' head' : ''}" data-skill="${id}" data-lod="${lodOf(rid, id).toFixed(2)}" data-key="${isKey(rid, id) ? 1 : 0}" data-r="${f(r * sc)}" data-sc="${sc.toFixed(3)}" data-x="${f(p.x)}" data-y="${f(p.y)}" transform="translate(${f(p.x)} ${f(p.y)}) scale(${sc.toFixed(3)})" style="--c:${col};--d:${meta.deep};--sc:${sc.toFixed(3)}" role="button" aria-label="${esc(s.name)}">
       <circle class="base" cy="${main ? 3.5 : 2.5}" r="${r}"/>
       <circle class="body" r="${r}"/>
       <circle class="rim" r="${r - 1.5}"/>
@@ -320,5 +320,5 @@ export function radialMarkup(rid) {
     </g>`;
   }).join('');
 
-  return `<g class="rad" data-rid="${rid}">${rings}<g class="groups">${groups}</g><g class="edges">${edgeSvg}</g><g class="nodes">${nodes}</g></g>`;
+  return `<g class="rad" data-rid="${rid}" data-sc="${rid === 'prep' ? 1 : (SC[rid] || 1).toFixed(3)}">${rings}<g class="groups">${groups}</g><g class="edges">${edgeSvg}</g><g class="nodes">${nodes}</g></g>`;
 }
