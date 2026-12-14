@@ -582,7 +582,7 @@ Object.assign(MOVE3D, {
   'dragon-press-one-leg': { pose: 'dragon', yaw: 1.15, hold: true },
   'dragon-press': { pose: 'dragon', yaw: 1.15, hold: true },
   'one-arm-dragon-press': { pose: 'dragon', yaw: 1.15, hold: true },
-  'dead-bug': { pose: 'deadbug', yaw: 1.15, hold: true },
+  'dead-bug': { clip: 'c_deadbug', yaw: 1.15 },
   'plank': { pose: 'plank', yaw: 1.15, hold: true },
   'side-plank': { pose: 'plank', yaw: 1.15, hold: true },
   'extended-plank': { pose: 'plank', yaw: 1.15, hold: true },
