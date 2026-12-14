@@ -81,6 +81,7 @@ export const EY = 1.6;                          // étirement vertical
 const SQ3 = Math.sqrt(3);
 export const RC = 50, RO = 75, GAP = 6;          // rayon de l'hexagone central et des hexagones de région, écart entre hexagones de région
 const AO = RO * SQ3 / 2, DD = 2 * AO + GAP;   // les six hexagones se côtoient autour du central, qui reste à distance
+const FAN_W = Math.PI, ORIG = .5;     // ouverture de l'éventail ; décalage de l'origine vers le centre
 export const CELL_DIR = { prep: 270, pull: 330, core: 30, balance: 90, legs: 150, push: 210 };   // direction (degrés, 0 = droite, sens horaire)
 const L = () => FIT_RADIUS / RAD_HUB;            // unités locales par unité accueil
 const dirv = rid => { const a = rad(CELL_DIR[rid]); return { ux: Math.cos(a), uy: Math.sin(a), vx: -Math.sin(a), vy: Math.cos(a) }; };
@@ -195,6 +196,8 @@ const TREE = {}, SC = {}, GEO = {};   // prérequis principal ; échelle de la r
 const TAU = 2 * Math.PI, norm = a => ((a % TAU) + TAU) % TAU;
 function treeLayout(rid) {
   const ids = CURATED[rid].map(c => c[0]), set = new Set(ids), c0 = cellCenter(rid), arcOf = id => ARCW[sizeClass(rid, id)];
+  // Éventail tourné à l'opposé du centre global : les débutants près du centre du monde, les avancés vers l'extérieur.
+  const FAN = FAN_W, DIR = rad(CELL_DIR[rid]);
   const fam = {}; ids.forEach(id => { fam[id] = familyIndex(rid, id); });
   const prs = id => byId[id].prerequisites.filter(p => set.has(p));
   const sameFam = id => prs(id).filter(p => fam[p] === fam[id]);
@@ -228,9 +231,9 @@ function treeLayout(rid) {
   const Rof = L => RL[Math.round(L * 10) / 10] ?? Rnear(L);
   radii();
   const widths = () => F.map((m, f) => m.length ? Math.max(.1, slots[f] * 58 / Rnear(3.2)) : 0);
-  for (; SS < 700; SS += 4) { radii(); if (widths().reduce((t, w) => t + w + .05, 0) <= TAU) break; }
-  const W = widths(), slack = (TAU - W.reduce((t, w) => t + w, 0)) / (W.filter(w => w).length || 1);
-  const th = {}, mid = {}; let a = -Math.PI / 2;
+  for (; SS < 700; SS += 4) { radii(); if (widths().reduce((t, w) => t + w + .05, 0) <= FAN) break; }
+  const W = widths(), slack = (FAN - W.reduce((t, w) => t + w, 0)) / (W.filter(w => w).length || 1);
+  const th = {}, mid = {}; let a = DIR - FAN / 2;
   F.forEach((m, f) => {
     if (!m.length) return;
     const start = a, w = W[f] + slack; a += w; mid[f] = start + w / 2;
@@ -249,8 +252,8 @@ function treeLayout(rid) {
     O.forEach((id, i) => { th[id] = base + y[i] + off[i]; });
   });
   const Rmax = Math.max(...Object.values(RL)), k = L(), f = SC[rid] = Math.min(1, TARGET / Rmax);
-  const out = {};
-  ids.forEach(id => { const r = Rof(lev[id]) * f; out[id] = { x: c0.x + r * Math.cos(th[id]) / k, y: c0.y + EY * r * Math.sin(th[id]) / k }; });
+  const out = {}, sh = ORIG * Rmax * f, o0 = { x: c0.x - sh * Math.cos(DIR) / k, y: c0.y - EY * sh * Math.sin(DIR) / k };
+  ids.forEach(id => { const r = Rof(lev[id]) * f; out[id] = { x: o0.x + r * Math.cos(th[id]) / k, y: o0.y + EY * r * Math.sin(th[id]) / k }; });
   // secteurs de famille : borne en rayon et en angle (marge d'un rond)
   const groups = [];
   F.forEach((m, fi) => {
@@ -258,7 +261,7 @@ function treeLayout(rid) {
     const rs = m.map(id => Rof(lev[id]) * f), as_ = m.map(id => mid[fi] + ((th[id] - mid[fi] + 3 * Math.PI) % TAU - Math.PI));
     groups.push({ name: FAMILIES[rid][fi][0], ids: m, r0: Math.min(...rs), r1: Math.max(...rs), a0: Math.min(...as_), a1: Math.max(...as_) });
   });
-  GEO[rid] = { cx: c0.x, cy: c0.y, groups };
+  GEO[rid] = { cx: o0.x, cy: o0.y, groups };
   BOX[rid] = { ...c0, w: 2 * RO, h: SQ3 * RO * EY };
   return out;
 }
