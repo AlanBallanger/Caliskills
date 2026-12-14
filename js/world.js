@@ -225,7 +225,9 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
     if (e.type === 'pointerup' && moved < 8) {
       const hit = document.elementFromPoint(e.clientX, e.clientY);
       const el = hit?.closest('[data-skill]'), rg = hit?.closest('[data-region]');
-      if (el && el.closest('.rad')) onSelect(el.dataset.skill);
+      // de loin, toucher une compétence zoome sur sa région ; de près, on l'ouvre
+      if (el && el.closest('.rad') && st.k < ZOOM * .75) onRegion(el.closest('.rad').dataset.rid);
+      else if (el && el.closest('.rad')) onSelect(el.dataset.skill);
       else if (el) onSkill(el.dataset.skill);
       else if (rg && st.k < ZOOM * .75) onRegion(rg.dataset.region);
       else if (st.k < ZOOM * .75 && nearestRegion(e.clientX, e.clientY)) onRegion(nearestRegion(e.clientX, e.clientY));
