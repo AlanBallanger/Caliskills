@@ -58,7 +58,9 @@ export const MOVE3D = {
 // Agrès (mêmes cotes que les clips) : mur devant les mains, banc, barres parallèles.
 export const PROPS = {
   pbar: [['hbar', 2.3, 0]],
-  ringsH: [['ringsH']],   // anneaux qui suivent les mains
+  ringsH: [['ringsH']],
+  rope: [['pole', 0, 0.02]],   // corde verticale (rope climb)
+  wallFeet: [['box', [1.2, 1.9, .05], [0, .95, -.13]]],   // mur derrière les pieds   // anneaux qui suivent les mains
   lowbar: [['hbar', 1.1, 0]],   // barre basse des rows
   rings: [['ring', -.25, 2.396, 0, 3.0], ['ring', .25, 2.396, 0, 3.0]],   // anneaux du pipeline (setup rings : sangles de 50 cm sous 3 m)   // barre fixe du pipeline (setup pullup_bar)
   wall: [['box', [.9, 1.9, .05], [0, .95, .765]]],
@@ -90,11 +92,11 @@ Object.assign(MOVE3D, {
   'ring-archer-push-up': { clip: 'archer_push_up', yaw: 0.45, prop: 'ringsH' },
   'rto-archer-push-up': { clip: 'archer_push_up', yaw: 0.45, prop: 'ringsH' },
   'rto-pseudo-planche-push-up': { clip: 'pseudo_planche_push_up', yaw: 1.15, prop: 'ringsH' },
-  'wall-pseudo-planche-push-up': { clip: 'pseudo_planche_push_up', yaw: 1.15 },
-  'ring-wall-pseudo-planche-push-up': { clip: 'pseudo_planche_push_up', yaw: 1.15, prop: 'ringsH' },
+  'wall-pseudo-planche-push-up': { clip: 'pseudo_planche_push_up', yaw: 1.15, prop: 'wallFeet' },
+  'ring-wall-pseudo-planche-push-up': { clip: 'pseudo_planche_push_up', yaw: 1.15, prop: 'ringsH+wallFeet' },
   'rto-maltese-push-up': { clip: 'pseudo_planche_push_up', yaw: 1.15, prop: 'ringsH' },
-  'wall-maltese-push-up': { clip: 'pseudo_planche_push_up', yaw: 1.15, prop: 'ringsH' },
-  'ring-wall-maltese-push-up': { clip: 'pseudo_planche_push_up', yaw: 1.15, prop: 'ringsH' },
+  'wall-maltese-push-up': { clip: 'pseudo_planche_push_up', yaw: 1.15, prop: 'wallFeet' },
+  'ring-wall-maltese-push-up': { clip: 'pseudo_planche_push_up', yaw: 1.15, prop: 'ringsH+wallFeet' },
   'incline-one-arm-push-up': { clip: 'one_arm_push_up', yaw: 0.8 },
   'straddle-one-arm-push-up': { clip: 'one_arm_push_up', yaw: 0.8 },
   'ring-straddle-one-arm-push-up': { clip: 'one_arm_push_up', yaw: 0.8, prop: 'ringsH' },
@@ -438,7 +440,7 @@ Object.assign(MOVE3D, {
   'jump-pull-up': { clip: 'c_pull_up', yaw: .55, prop: 'pbar' },
   'assisted-pull-up': { clip: 'c_pull_up', yaw: .55, prop: 'pbar' },
   'partial-chin-up': { clip: 'c_chin_up', yaw: .55, prop: 'pbar' },
-  'rope-climb': { clip: 'c_pull_up', yaw: .55, prop: 'pbar' },
+  'rope-climb': { clip: 'c_pull_up', yaw: .55, prop: 'rope' },
   'l-sit-pull-up': { clip: 'c_l_pull_up', yaw: 0.55, prop: 'pbar' },
   'ring-wide-l-pull-up': { clip: 'c_l_pull_up', yaw: 0.55, prop: 'ringsH' },
   'l-clap-pull-up': { clip: 'c_l_pull_up', yaw: 0.55, prop: 'pbar' },

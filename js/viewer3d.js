@@ -81,7 +81,7 @@ function buildProps() {
   }
   return root;
 }
-const showProp = (S, name) => S.props.children.forEach(g => { g.visible = g.name === name; });
+const showProp = (S, name) => { const on = new Set(String(name || '').split('+')); S.props.children.forEach(g => { g.visible = on.has(g.name); }); };   // « a+b » : plusieurs accessoires
 // anneaux « aux mains » : chaque anneau se pose autour de la main, sa sangle monte jusqu'au plafond
 const _hp = new THREE.Vector3(), _hq = new THREE.Vector3();
 function followHands(S) {
