@@ -21,7 +21,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
   const regionCam = rid => { const [ax, ay] = anchor(rid); return { k: ZOOM, x: W / 2 - ZOOM * ax, y: H * .5 - ZOOM * ay }; };
 
   let lodEls = [];
-  const collectLod = () => { lodEls = [...regL.querySelectorAll('[data-lod]')].map(el => ({ el, thr: +el.dataset.lod, key: el.dataset.key === '1', x: +el.dataset.x, y: +el.dataset.y, rad: +el.dataset.r })); };
+  const collectLod = () => { lodEls = [...regL.querySelectorAll('[data-lod]')].map(el => ({ el, thr: +el.dataset.lod, key: el.dataset.key === '1', x: +el.dataset.x, y: +el.dataset.y, rad: +el.dataset.r, sc: +el.dataset.sc || 1 })); };
   function apply() {
     const k = st.k, r = k / ZOOM, ls = localScale(), far = r < .55;
     cam.setAttribute('transform', `translate(${st.x.toFixed(2)} ${st.y.toFixed(2)}) scale(${k.toFixed(4)})`);
@@ -31,15 +31,15 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
     hubL.style.pointerEvents = hubOp > .5 ? '' : 'none';
     regL.querySelectorAll('.ring, .ring-label').forEach(e => { e.style.opacity = ringOp; });
     // Taille minimale à l'écran : les nœuds restent lisibles de loin.
-    const grow = (el, x, y, rad, minR, max) => {
+    const grow = (el, x, y, rad, sc, minR, max) => {
       const g = Math.min(max, Math.max(1, minR / (rad * ls * k)));
-      el.setAttribute('transform', `translate(${x} ${y}) scale(${g.toFixed(3)})`);
+      el.setAttribute('transform', `translate(${x} ${y}) scale(${(g * sc).toFixed(3)})`);
     };
-    for (const { el, thr, key, x, y, rad } of lodEls) {
+    for (const { el, thr, key, x, y, rad, sc } of lodEls) {
       if (!el.dataset.skill) { el.style.setProperty('--lod', smooth((r - thr) / .28).toFixed(3)); el.classList.toggle('off', smooth((r - thr) / .28) < .12); continue; }
       const o = smooth((r - thr) / .28);
       el.style.setProperty('--lod', o.toFixed(3)); el.classList.toggle('off', o < .12);
-      grow(el, x, y, rad, key ? (far ? 10 : 13) : 9, key ? 5 : 3);
+      grow(el, x, y, rad, sc, key ? (far ? 10 : 13) : el.classList.contains('main') ? 9 : 6.5, key ? 12 : 8);
     }
     regL.querySelectorAll('.rad').forEach(g => { const o = r > .8 && st.rid && g.dataset.rid !== st.rid; g.style.opacity = o ? .07 : 1; g.classList.toggle('other', !!o); });
     // textes de taille constante à l'écran, quel que soit le zoom
