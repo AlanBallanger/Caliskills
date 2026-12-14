@@ -654,7 +654,7 @@ Object.assign(MOVE3D, {
   'weighted-pistol-squat': { clip: 'c_pistol', yaw: 1.15 },
   'elevated-friction-pistol-squat': { clip: 'c_pistol', yaw: 1.15 },
   'airborne-squat': { clip: 'c_pistol', yaw: 1.15 },
-  'dragon-squat': { clip: 'c_dragon', yaw: 1.15 },
+  'dragon-squat': { clip: 'c_pistol', yaw: 1.15 },
   'shrimp-squat-beginner': { clip: 'c_shrimp', yaw: 1.15 },
   'shrimp-squat-intermediate': { clip: 'c_shrimp', yaw: 1.15 },
   'shrimp-squat': { clip: 'c_shrimp', yaw: 1.15 },
