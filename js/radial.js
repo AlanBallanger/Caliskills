@@ -141,17 +141,8 @@ function baseLayout(rid) {
   buildCurated();
   const out = HUBPOS[rid] = rid === 'prep' ? gridLayout(rid) : treeLayout(rid);
   let h;
-  if (rid === 'prep') {
-    // contour arrondi qui épouse les compétences
-    const pts = [];
-    Object.entries(out).forEach(([id, p]) => {
-      const r = sizeOf(rid, id) / L() + 13;
-      for (let k = 0; k < 14; k++) { const a = k * Math.PI / 7; pts.push([p.x + r * Math.cos(a), p.y + r * Math.sin(a)]); }
-      const yb = p.y + (sizeOf(rid, id) + 30) / L(); pts.push([p.x - 16, yb], [p.x + 16, yb]);
-    });
-    h = convexHull(pts);
-    for (let it = 0; it < 3; it++) h = h.flatMap((p, i) => { const q = h[(i + 1) % h.length]; return [[.75 * p[0] + .25 * q[0], .75 * p[1] + .25 * q[1]], [.25 * p[0] + .75 * q[0], .25 * p[1] + .75 * q[1]]]; });
-  } else h = globalTree().polys[rid];
+  if (rid === 'prep') h = sectorPoly(rad(CELL_DIR.prep), SECT / 2 - rad(1.4), RW0 - 15, PREPR + 34);
+  else h = globalTree().polys[rid];
   BLOB[rid] = h;
   const xs = h.map(q => q[0]), ys = h.map(q => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   BOX[rid] = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 };
@@ -179,16 +170,17 @@ export function smoothPath(v) {
 export const blobPath = rid => { hubLayout(rid); return smoothPath(BLOB[rid]); };
 // Préparation : pas de paliers, des rangées de trois côté centre vers l'extérieur.
 function gridLayout(rid) {
-  const out = {}, rows = {}, d = dirv(rid), ls = Math.hypot(d.vx, d.vy * EY), lr = Math.hypot(d.ux, d.uy * EY);
+  const out = {}, rows = {}, DIR = rad(CELL_DIR[rid]);
   CURATED[rid].forEach(([id, t, a]) => (rows[t] ||= []).push([id, a]));
   const ts = Object.keys(rows).map(Number).sort((p, q) => p - q);
   ts.forEach((t, i) => {
-    const sv = .16 + (.84 - .16) * i / Math.max(1, ts.length - 1), h = hw(sv), list = rows[t], n = list.length, step = 2 * h / n;
-    list.forEach(([id], k) => { out[id] = cellPt(rid, (DD - AO) + 2 * AO * sv, -h + step * (k + .5)); });
+    const R = 92 + i * 30, list = rows[t], m = list.length;
+    list.forEach(([id], j) => { const a = DIR + (j - (m - 1) / 2) * .4; out[id] = { x: HUB_C.x + R * Math.cos(a), y: HUB_C.y + EY * R * Math.sin(a) }; });
   });
-  BOX[rid] = { ...cellCenter(rid), w: 2 * RO, h: SQ3 * RO * EY };
+  PREPR = 92 + (ts.length - 1) * 30;
   return out;
 }
+let PREPR = 0;
 // Autres régions : un secteur par famille de mouvements (pompes, dips, planche…), la difficulté donne la distance au centre :
 // plus on s'éloigne, plus c'est dur. Dans une famille, une progression part du centre en ligne droite et ses variantes sont à côté.
 const STEP = 66, TARGET = 280, ARCW = { big: 100, mid: 66, small: 50 }, RISE = .95;
@@ -220,6 +212,16 @@ function treeCtx(rid) {
   });
   const isPar = new Set(Object.values(par)), leaves = F.map(m => m.filter(id => !isPar.has(id)));
   return { rid, ids, fam, lev, par, F, th0, slots, arcOf, leaves, key: id => Math.round(lev[id] * 10) / 10 };
+}
+function sectorPoly(DIR, half, r0, r1) {
+  const n = 14, m = 10, pt = (r, t) => [HUB_C.x + r * Math.cos(t), HUB_C.y + EY * r * Math.sin(t)];
+  let P = [];
+  for (let i = 0; i < n; i++) P.push(pt(r1, DIR - half + 2 * half * i / n));
+  for (let i = 0; i < m; i++) P.push(pt(r1 + (r0 - r1) * i / m, DIR + half));
+  for (let i = 0; i < n; i++) P.push(pt(r0, DIR + half - 2 * half * i / n));
+  for (let i = 0; i < m; i++) P.push(pt(r0 + (r1 - r0) * i / m, DIR - half));
+  for (let it = 0; it < 2; it++) P = P.flatMap((p, i) => { const q = P[(i + 1) % P.length]; return [[.75 * p[0] + .25 * q[0], .75 * p[1] + .25 * q[1]], [.25 * p[0] + .75 * q[0], .25 * p[1] + .75 * q[1]]]; });
+  return P;
 }
 function globalTree() {
   if (GLOBAL) return GLOBAL;
@@ -276,12 +278,7 @@ function globalTree() {
     // zone du secteur : couronne de 60° (angles légèrement arrondis par la courbe)
     const half = FANR / 2 + GAPA / 2 - rad(1.4), r0 = RW0 - 15, r1 = Math.max(...ids.map(id => Rof(lev[id]))) + 24, n = 14, m = 10;
     const pt = (r, t) => [HUB_C.x + r * Math.cos(t), HUB_C.y + EY * r * Math.sin(t)];
-    let P = [];
-    for (let i = 0; i < n; i++) P.push(pt(r1, DIR - half + 2 * half * i / n));
-    for (let i = 0; i < m; i++) P.push(pt(r1 + (r0 - r1) * i / m, DIR + half));
-    for (let i = 0; i < n; i++) P.push(pt(r0, DIR + half - 2 * half * i / n));
-    for (let i = 0; i < m; i++) P.push(pt(r0 + (r1 - r0) * i / m, DIR - half));
-    for (let it = 0; it < 2; it++) P = P.flatMap((p, i) => { const q = P[(i + 1) % P.length]; return [[.75 * p[0] + .25 * q[0], .75 * p[1] + .25 * q[1]], [.25 * p[0] + .75 * q[0], .25 * p[1] + .75 * q[1]]]; });
+    const P = sectorPoly(DIR, half, r0, r1);
     polys[rid] = P;
     const nb = ids.map(id => { const q = out[rid][id], rr = (sizeOf0(rid, id, f) + 4) ; return [q.x - rr, q.y - rr * EY, q.x + rr, q.y + rr * EY]; });
     boxes[rid] = { x0: Math.min(...nb.map(b => b[0])) - 8, y0: Math.min(...nb.map(b => b[1])) - 8, x1: Math.max(...nb.map(b => b[2])) + 8, y1: Math.max(...nb.map(b => b[3])) + 22 };
