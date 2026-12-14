@@ -49,7 +49,9 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
   function layout(snap = false) {
     const r = svg.getBoundingClientRect(); W = r.width; H = r.height;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    hs = Math.min(W / 400, H / 800); ox = (W - 400 * hs) / 2; oy = (H - 800 * hs) / 2;
+    // la vue d'ensemble s'adapte à l'étendue réelle des catégories
+    const bs = radialRegions().map(regionSize), x0 = Math.min(...bs.map(b => b.x - b.w / 2)), x1 = Math.max(...bs.map(b => b.x + b.w / 2)), y0 = Math.min(...bs.map(b => b.y - b.h / 2)), y1 = Math.max(...bs.map(b => b.y + b.h / 2));
+    hs = Math.min(W * .95 / (x1 - x0), (H - 150) / (y1 - y0), W / 400, H / 800 * 1.15); ox = W / 2 - (x0 + x1) / 2 * hs; oy = (H - 30) / 2 - (y0 + y1) / 2 * hs;
     // à ce zoom, chaque région (boîte de ses compétences, avec étiquettes) tient dans l'écran
     ZOOM = Math.min(...radialRegions().map(rid => { const b = regionSize(rid); return Math.min(W * .97 / ((b.w + 10) * hs), H * .95 / ((b.h + 30) * hs)); }));
     hubL.setAttribute('transform', `translate(${ox} ${oy}) scale(${hs})`);

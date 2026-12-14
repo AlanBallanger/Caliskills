@@ -163,8 +163,44 @@ const HUBPOS = {}, BOX = {};
 // Positions absolues (unités accueil), par palier : les compétences gardent l'ordre de leur famille et se répartissent dans le secteur.
 const ROWPOS = {};
 const BLOB = {}, PULL = .76, PX = .98, PYS = .92, PY = .6;      // PULL : part de la distance au centre conservée
+let SEPARATED = false;
 function hubLayout(rid) {
-  if (HUBPOS[rid]) return HUBPOS[rid];
+  if (!SEPARATED) {
+    SEPARATED = true;
+    const all = Object.keys(CELL_DIR); all.forEach(baseLayout); separate(all);
+  }
+  return HUBPOS[rid];
+}
+// Les catégories ne se chevauchent jamais : on les écarte (formes convexes, translation minimale) et on les repousse hors du rond central.
+function separate(all) {
+  const ax = (poly, nx, ny) => { let lo = 1e9, hi = -1e9; poly.forEach(q => { const d = q[0] * nx + q[1] * ny; lo = Math.min(lo, d); hi = Math.max(hi, d); }); return [lo, hi]; };
+  // vecteur de translation minimal (SAT) pour sortir A de B ; null si pas de contact
+  const mtv = (A, B, pad) => {
+    let best = null;
+    for (const P of [A, B]) for (let i = 0; i < P.length; i++) {
+      const q = P[(i + 1) % P.length], ex = q[0] - P[i][0], ey = q[1] - P[i][1], n = Math.hypot(ex, ey); if (n < 1e-6) continue;
+      const nx = -ey / n, ny = ex / n, [a0, a1] = ax(A, nx, ny), [b0, b1] = ax(B, nx, ny), o = Math.min(a1 - b0, b1 - a0) + pad;
+      if (o <= 0) return null;
+      if (!best || o < best.o) { const s = (a0 + a1) / 2 < (b0 + b1) / 2 ? -1 : 1; best = { o, x: nx * s, y: ny * s }; }
+    }
+    return best;   // pousse A dans (x, y) de o
+  };
+  const circle = Array.from({ length: 20 }, (_, i) => [HUB_C.x + 46 * Math.cos(i * Math.PI / 10), HUB_C.y + 46 * Math.sin(i * Math.PI / 10)]);
+  const move = (rid, dx, dy) => { HUBPOS[rid] && Object.values(HUBPOS[rid]).forEach(p => { p.x += dx; p.y += dy; }); BLOB[rid].forEach(q => { q[0] += dx; q[1] += dy; }); BOX[rid].x += dx; BOX[rid].y += dy; };
+  for (let it = 0; it < 300; it++) {
+    let moved = false;
+    for (let i = 0; i < all.length; i++) {
+      const c = mtv(BLOB[all[i]], circle, 2);
+      if (c) { move(all[i], c.x * c.o, c.y * c.o); moved = true; }
+      for (let j = i + 1; j < all.length; j++) {
+        const m = mtv(BLOB[all[i]], BLOB[all[j]], 3);
+        if (m) { move(all[i], m.x * m.o / 2, m.y * m.o / 2); move(all[j], -m.x * m.o / 2, -m.y * m.o / 2); moved = true; }
+      }
+    }
+    if (!moved) break;
+  }
+}
+function baseLayout(rid) {
   buildCurated();
   const out = HUBPOS[rid] = rid === 'prep' ? gridLayout(rid) : clusterLayout(rid);
   // les régions se rapprochent du centre (translation rigide : leur disposition interne ne change pas)
