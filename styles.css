@@ -342,3 +342,9 @@ body.has-stage .scrim { opacity: 1; }
 
 /* Description courte du mouvement : premier texte de la fiche. */
 .sheet-in .desc { margin: 8px 0 2px; font-size: 14px; line-height: 1.45; font-weight: 600; color: #d9d6f5; }
+
+/* Symboles « plus simple » (vert, à gauche) et « plus difficile » (rouge, à droite) de part et d'autre du modèle 3D. */
+.step-btn { position: absolute; top: 46%; z-index: 3; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--sc); background: #14123acc; color: var(--sc); padding: 0; backdrop-filter: blur(4px); }
+.step-btn.easy { --sc: #4fd67f; left: 10px; } .step-btn.hard { --sc: #ff5a5a; right: 10px; }
+.step-btn:active { transform: scale(.9); }
+.step-btn { pointer-events: auto; }

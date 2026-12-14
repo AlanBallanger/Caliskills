@@ -127,6 +127,10 @@ const link = id => `<button data-go="${id}" style="--c:${REGION[regionOf[id]].co
 const accOpen = new Set(['lv']);
 // Plus facile / plus dur : les prérequis à gauche, ce que la compétence débloque à droite.
 const thumb = id => hasPictogram(id) ? `<span class="th">${pictogram(id, 30)}</span>` : '';
+// Symboles vert (plus simple) et rouge (plus difficile) de part et d'autre du modèle 3D : un toucher ou un glissement mène à un mouvement au hasard.
+const stepBtn = (cls, label, n, d) => n ? `<button class="step-btn ${cls}" data-step="${cls}" aria-label="${label}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg></button>` : '';
+const stepBtns = id => stepBtn('easy', 'Un peu plus simple', byId[id].prerequisites.length, 'M15 5l-7 7 7 7') + stepBtn('hard', 'Plus difficile', kids[id].length, 'M9 5l7 7-7 7');
+const pickStep = (id, dir) => { const list = dir === 'easy' ? byId[id].prerequisites : kids[id]; return list.length ? list[Math.floor(Math.random() * list.length)] : null; };
 function ladder(id) {
   // une seule ligne : « plus simple » (prérequis) et « plus difficile » (ce que ça débloque) ; le toucher déplie la liste dessous
   const chev = '<svg class="cv" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
@@ -146,13 +150,12 @@ function openSheet(id) {
   sheet.style.setProperty('--c', r.color);
   const steps = isGoal ? goalSteps(id).length : null;
   sheet.innerHTML = `
-    ${V3D_IDS.has(id) ? '<div class="v3dbox" id="v3dbox"><div class="v3d loading" id="v3d" aria-label="Démonstration 3D du mouvement"></div>' + muscleChips(id) + '</div>' : ''}
+    ${V3D_IDS.has(id) ? '<div class="v3dbox" id="v3dbox"><div class="v3d loading" id="v3d" aria-label="Démonstration 3D du mouvement"></div>' + muscleChips(id) + stepBtns(id) + '</div>' : ''}
     <div class="grab" id="grab"></div>
     <div class="sheet-in" id="sheet-in">
     <div class="title-row"><h2>${thumb(id)}<span>${esc(s.name)}</span></h2><button class="goal-mini${isGoal ? ' on' : ''}" id="goal" aria-label="${isGoal ? 'Retirer des objectifs' : 'Ajouter aux objectifs'}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${isGoal ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<path d="M12 5v14M5 12h14"/>'}</svg>Objectifs</button></div>
     ${describe(id) ? `<p class="desc">${esc(describe(id))}</p>` : ''}
     ${s.per_side ? '<div class="meta"><span class="pill alt">Par côté</span></div>' : ''}
-    ${ladder(id)}
     ${acc('lv', 'Ma maîtrise', 'M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.4 6.8 19.2l1-5.9L3.5 9.2l5.9-.8z', `Niveau ${l} sur 3`, `<div class="levels">${[1, 2, 3].map(i => `<button class="lv ${l >= i ? 'on' : ''}" data-lv="${i}" ${ok ? '' : 'disabled'}>Niveau ${i}<small>${s.levels[i - 1]} ${unitLabel(s)}${s.per_side ? ' / côté' : ''}</small></button>`).join('')}</div>
     <p class="note"><b>Ce qui compte :</b> ${esc(G.guideOf(s).count)}</p>
     <p class="note">${ok ? `Le niveau ${UNLOCK_LEVEL} débloque les compétences suivantes.` : `Atteignez le niveau ${UNLOCK_LEVEL} de tous les prérequis pour la débloquer.`}</p>`)}
@@ -170,6 +173,14 @@ function openSheet(id) {
   $('#sheet-in').scrollTop = prevId === id ? prevScroll : 0;
   sheet.querySelectorAll('[data-go]').forEach(b => b.onclick = () => goSkill(b.dataset.go));
   sheet.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { const i = +b.dataset.lv; setLevel(id, l === i ? i - 1 : i); refresh(id); });
+  sheet.querySelectorAll('[data-step]').forEach(b => b.onclick = e => { e.stopPropagation(); const n = pickStep(id, b.dataset.step); if (n) openSheet(n); });
+  const box = $('#v3dbox');
+  if (box) {
+    let sx = 0, sy = 0, tracking = false;
+    box.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; tracking = true; });
+    const end = e => { if (!tracking) return; tracking = false; const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.abs(dx) > 90 && Math.abs(dx) > 2 * Math.abs(dy)) { const n = pickStep(id, dx > 0 ? 'easy' : 'hard'); if (n) openSheet(n); } };
+    box.addEventListener('pointerup', end); box.addEventListener('pointercancel', () => { tracking = false; });
+  }
   $('#goal').onclick = () => { if (!toggleGoal(id)) toast(`Vous avez déjà ${MAX_GOALS} objectifs`); openSheet(id); };
   $('#isolate')?.addEventListener('click', () => { focusGoal = id; selected = null; closeSheet(); if (route.name === 'region') { renderRegion(); } else go('#/r/' + regionOf[id] + '/' + id); });
   $('#close').onclick = closeSheet;

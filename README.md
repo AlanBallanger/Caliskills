@@ -1,7 +1,7 @@
 # Caliskills
 
 Arbre de compétences de callisthénie, en PWA (installable, hors ligne, sans compte).
-472 compétences, 580 liens de dépendance, progression en 3 niveaux par compétence, stockée sur l'appareil.
+470 compétences, 580 liens de dépendance, progression en 3 niveaux par compétence, stockée sur l'appareil.
 
 ## Lancer en local
 

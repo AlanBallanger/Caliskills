@@ -1836,24 +1836,6 @@
   "to_index": 235
  },
  {
-  "from": "wall-headstand-push-up",
-  "to": "headstand-push-up",
-  "from_index": 234,
-  "to_index": 236
- },
- {
-  "from": "handstand",
-  "to": "headstand-push-up",
-  "from_index": 219,
-  "to_index": 236
- },
- {
-  "from": "headstand-push-up",
-  "to": "handstand-push-up",
-  "from_index": 236,
-  "to_index": 237
- },
- {
   "from": "wall-handstand-push-up",
   "to": "handstand-push-up",
   "from_index": 235,
@@ -1962,12 +1944,6 @@
   "to_index": 247
  },
  {
-  "from": "headstand-push-up",
-  "to": "bent-arm-press",
-  "from_index": 236,
-  "to_index": 247
- },
- {
   "from": "bent-arm-press",
   "to": "tuck-press",
   "from_index": 247,
@@ -2038,18 +2014,6 @@
   "to": "l-sit-straddle-press",
   "from_index": 318,
   "to_index": 255
- },
- {
-  "from": "elbow-lever",
-  "to": "handstand-elbow-lever-handstand",
-  "from_index": 304,
-  "to_index": 256
- },
- {
-  "from": "handstand-push-up",
-  "to": "handstand-elbow-lever-handstand",
-  "from_index": 237,
-  "to_index": 256
  },
  {
   "from": "l-sit-straddle-press",
@@ -3478,5 +3442,23 @@
   "to": "oversplit",
   "from_index": 467,
   "to_index": 471
+ },
+ {
+  "from": "wall-headstand-push-up",
+  "to": "handstand-push-up",
+  "from_index": 234,
+  "to_index": 236
+ },
+ {
+  "from": "handstand",
+  "to": "handstand-push-up",
+  "from_index": 219,
+  "to_index": 236
+ },
+ {
+  "from": "wall-headstand-push-up",
+  "to": "bent-arm-press",
+  "from_index": 234,
+  "to_index": 246
  }
 ]
