@@ -3,7 +3,7 @@
   --bg: #161433; --bg2: #221d55; --panel: #25225a; --panel2: #1b1848; --line: #3a3580;
   --text: #f4f2ff; --muted: #a9a5d6; --gold: #ffc94d;
   --font: ui-rounded, "SF Pro Rounded", "Nunito", "Segoe UI", system-ui, sans-serif;
-  --nav-h: 68px; --top-h: 56px;
+  --nav-h: 52px; --top-h: 56px;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; margin: 0; }
@@ -29,9 +29,16 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 [data-route=goals] main, [data-route=settings] main { overflow-y: auto; padding-top: calc(var(--top-h) + env(safe-area-inset-top)); }
 
 /* Navigation */
-.bar-nav { flex: none; height: calc(var(--nav-h) + env(safe-area-inset-bottom)); padding: 8px 12px env(safe-area-inset-bottom); display: flex; gap: 6px; justify-content: space-around; background: #1a1750ee; border-top: 2px solid var(--line); z-index: 20; }
-.bar-nav a { flex: 1; max-width: 140px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 18px; color: var(--muted); text-decoration: none; font-size: 12px; font-weight: 800; }
-.bar-nav a.on { background: #3a2f94; color: #fff; }
+.bar-nav { flex: none; height: calc(var(--nav-h) + env(safe-area-inset-bottom)); padding: 0 8px env(safe-area-inset-bottom); display: flex; justify-content: space-around; align-items: stretch; background: var(--bg); border-top: 1px solid #ffffff1f; z-index: 20; }
+.bar-nav a { flex: 1; display: flex; align-items: center; justify-content: center; color: #8e8ab8; text-decoration: none; -webkit-tap-highlight-color: transparent; transition: color .15s, transform .12s; }
+.bar-nav a:active { transform: scale(.88); }
+.bar-nav a svg { stroke-width: 1.9; }
+.bar-nav a.on { color: #fff; }
+.bar-nav a.on svg { stroke-width: 2.4; }
+.bar-nav a.on[data-nav=hub] svg circle { fill: currentColor; }
+.bar-nav a.on[data-nav=goals] svg circle:first-child { fill: currentColor; } .bar-nav a.on[data-nav=goals] svg circle:last-child { fill: var(--bg); }
+.bar-nav a.on[data-nav=settings] svg circle { fill: currentColor; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Accueil */
 .hub { width: 100%; height: 100%; display: block; }
