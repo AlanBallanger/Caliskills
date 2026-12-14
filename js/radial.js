@@ -313,8 +313,17 @@ export function radialMarkup(rid) {
   // Contour de la cellule et orbites des variations.
   hubLayout(rid);
   const blobLocal = BLOB[rid].map(([x, y]) => { const q = toLocal(rid, { x, y }); return [q.x, q.y]; });
-  const rings = `<path class="rhex ring" style="stroke:${col};fill:${col}" d="${smoothPath(blobLocal)}"/>`
-;
+  const rings = `<path class="rhex ring" style="stroke:${col};fill:${col}" d="${smoothPath(blobLocal)}"/>`;
+
+  // Sous-groupes : une fine bordure arrondie autour de chaque compétence principale et de ses variations.
+  const circ = (c, r) => Array.from({ length: 14 }, (_, i) => [c.x + r * Math.cos(i * Math.PI / 7), c.y + r * Math.sin(i * Math.PI / 7)]);
+  const groups = rid === 'prep' ? '' : structure(rid).mains.filter(m => pos[m]).map(m => {
+    const P = pos[m], rm = sizeOf(rid, m);
+    let pts = circ(P, rm + 12);
+    (orbit[m] || []).forEach(id => { if (pos[id]) pts = pts.concat(circ(pos[id], sizeOf(rid, id) + 9)); });
+    pts.push([P.x - 30, P.y + rm + 40], [P.x + 30, P.y + rm + 40], [P.x, P.y + rm + 44]);
+    return `<path class="sgrp" data-lod=".5" d="${smoothPath(convexHull(pts))}"/>`;
+  }).join('');
 
   // Bulle « bouton » : socle décalé pour le relief, disque, pictogramme, anneau de progression, badge d'état.
   const nodes = ids.map(id => {
@@ -334,5 +343,5 @@ export function radialMarkup(rid) {
     </g>`;
   }).join('');
 
-  return `<g class="rad" data-rid="${rid}">${rings}<g class="edges">${edgeSvg}</g><g class="nodes">${nodes}</g></g>`;
+  return `<g class="rad" data-rid="${rid}">${rings}<g class="groups">${groups}</g><g class="edges">${edgeSvg}</g><g class="nodes">${nodes}</g></g>`;
 }
