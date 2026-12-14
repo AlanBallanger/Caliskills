@@ -174,13 +174,7 @@ function openSheet(id) {
   sheet.querySelectorAll('[data-go]').forEach(b => b.onclick = () => goSkill(b.dataset.go));
   sheet.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { const i = +b.dataset.lv; setLevel(id, l === i ? i - 1 : i); refresh(id); });
   sheet.querySelectorAll('[data-step]').forEach(b => b.onclick = e => { e.stopPropagation(); const n = pickStep(id, b.dataset.step); if (n) openSheet(n); });
-  const box = $('#v3dbox');
-  if (box) {
-    let sx = 0, sy = 0, tracking = false;
-    box.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; tracking = true; });
-    const end = e => { if (!tracking) return; tracking = false; const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.abs(dx) > 90 && Math.abs(dx) > 2 * Math.abs(dy)) { const n = pickStep(id, dx > 0 ? 'easy' : 'hard'); if (n) openSheet(n); } };
-    box.addEventListener('pointerup', end); box.addEventListener('pointercancel', () => { tracking = false; });
-  }
+  sheetId = id;
   $('#goal').onclick = () => { if (!toggleGoal(id)) toast(`Vous avez déjà ${MAX_GOALS} objectifs`); openSheet(id); };
   $('#isolate')?.addEventListener('click', () => { focusGoal = id; selected = null; closeSheet(); if (route.name === 'region') { renderRegion(); } else go('#/r/' + regionOf[id] + '/' + id); });
   $('#close').onclick = closeSheet;
@@ -198,6 +192,18 @@ function openSheet(id) {
     if (room > 120) world.focusNode(id, room);
   });
 }
+let sheetId = null;
+// Swipe horizontal n'importe où sur la fiche : droite → plus simple, gauche → plus dur.
+(() => {
+  let sx = 0, sy = 0, on = false;
+  sheet.addEventListener('touchstart', e => { on = e.touches.length === 1; if (on) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
+  sheet.addEventListener('touchend', e => {
+    if (!on || !sheetId) return; on = false;
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > 1.5 * Math.abs(dy)) { const n = pickStep(sheetId, dx > 0 ? 'easy' : 'hard'); if (n) openSheet(n); }
+  }, { passive: true });
+  sheet.addEventListener('touchcancel', () => { on = false; });
+})();
 const V3D_IDS = new Set(Object.keys(MOVE3D));
 function muscleChips(id) {
   const m = MUSCLES_OF[id]; if (!m) return '';
