@@ -357,7 +357,7 @@ export function radialMarkup(rid) {
   const polar = (r, a) => [ctr.x + r * Math.cos(a), ctr.y + EY * r * Math.sin(a)];
   const groups = (rid === 'prep' || !geo) ? '' : geo.groups.map(g => {
     const pts0 = [];
-    g.ids.forEach(id => { const p = pos[id]; if (!p) return; const r = sizeOf(rid, id) + 11 * L(); for (let k = 0; k < 12; k++) { const t = k * Math.PI / 6; pts0.push([p.x + r * Math.cos(t), p.y + r * Math.sin(t)]); } });
+    g.ids.forEach(id => { const p = pos[id]; if (!p) return; const r = sizeOf(rid, id) + 12; for (let k = 0; k < 12; k++) { const t = k * Math.PI / 6; pts0.push([p.x + r * Math.cos(t), p.y + r * Math.sin(t)]); } });
     let h = convexHull(pts0);
     for (let it = 0; it < 2; it++) h = h.flatMap((p, i) => { const q = h[(i + 1) % h.length]; return [[.75 * p[0] + .25 * q[0], .75 * p[1] + .25 * q[1]], [.25 * p[0] + .75 * q[0], .25 * p[1] + .75 * q[1]]]; });
     const am = (g.a0 + g.a1) / 2, ux = Math.cos(am), uy = EY * Math.sin(am);
