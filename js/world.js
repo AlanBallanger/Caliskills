@@ -26,7 +26,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
     const byNode = {};
     lodEls = [...regL.querySelectorAll('[data-lod]')].map(el => {
       const e = { el, thr: +el.dataset.lod, key: el.dataset.key === '1', x: +el.dataset.x, y: +el.dataset.y, rad: +el.dataset.r, sc: +el.dataset.sc || 1,
-        skill: el.dataset.skill, rid: el.closest('.rad')?.dataset.rid, a: el.dataset.a, b: el.dataset.b, o: -1, g: -1, vis: null, wx: 0, wy: 0 };
+        cls: el.classList.contains('big') ? 'big' : el.classList.contains('small') ? 'small' : 'mid', skill: el.dataset.skill, rid: el.closest('.rad')?.dataset.rid, a: el.dataset.a, b: el.dataset.b, o: -1, g: -1, vis: null, wx: 0, wy: 0 };
       if (e.skill) byNode[e.rid + ':' + e.skill] = e;
       return e;
     });
@@ -60,7 +60,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
       const oq = Math.round(o * 50) / 50;
       if (oq !== e.o) { e.o = oq; e.el.style.setProperty('--lod', oq); e.el.classList.toggle('off', oq < .12); }
       // taille minimale à l'écran : les nœuds restent lisibles de loin
-      const minR = e.key ? (far ? 10 : 13) : e.el.classList.contains('main') ? 9 : 6.5;
+      const minR = e.key ? (far ? 12 : 15) : e.cls === 'big' ? 13 : e.cls === 'mid' ? 8.5 : 5.5;
       const g = Math.round(Math.min(e.key ? 12 : 8, Math.max(1, minR / (e.rad * sk))) * e.sc * 1000) / 1000;
       if (g !== e.g) { e.g = g; e.el.setAttribute('transform', `translate(${e.x} ${e.y}) scale(${g})`); }
     }
@@ -75,8 +75,9 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
       const o = r > .8 && st.rid && g.dataset.rid !== st.rid; if (g._o !== o) { g._o = o; g.style.opacity = o ? .07 : 1; g.classList.toggle('other', !!o); }
       // les noms de toutes les compétences n'apparaissent que lorsque deux voisines sont assez écartées à l'écran pour ne pas se chevaucher
       // les noms ont une taille fixe par rapport à leur rond : on ne les montre que lorsqu'ils sont lisibles à l'écran
-      const gs = (+g.dataset.sc || 1) * sk, lb = 8 * gs >= 6.5, lm = 14 * gs >= 6.5;
+      const gs = (+g.dataset.sc || 1) * sk, lb = 8 * gs >= 6.5, lc = 11.5 * gs >= 6.5, lm = 17 * gs >= 6.5;
       if (g._lb !== lb) { g._lb = lb; g.classList.toggle('lbl', lb); }
+      if (g._lc !== lc) { g._lc = lc; g.classList.toggle('lblc', lc); }
       if (g._lm !== lm) { g._lm = lm; g.classList.toggle('lblm', lm); }
     });
     // textes et traits de taille constante à l'écran, quel que soit le zoom

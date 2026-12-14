@@ -20,13 +20,23 @@ export function buildCurated() {
 }
 
 // Structure d'une région : les compétences principales (points de repère, grosses) et leurs variations (petites, en orbite autour d'elles).
-export const MAIN_R = 30, SAT_R = 14, PREP_R = 22;     // rayons locaux
+export const BIG_R = 46, MID_R = 24, SMALL_R = 13, PREP_R = 22;     // rayons locaux des trois tailles
+// Trois tailles : les mouvements de base (très gros), les variantes et progressions classiques (moyens), les variantes très avancées ou atypiques (petits).
+const ATYPICAL = /weighted|clap|slap|behind-back|impossible|victorian|azaryan|maltese|van-gelder|cartwheel|roundoff|tiger|giant|gienger|typewriter|kipping|explosive|elevator|tkatchev|tornado|alley|airborne|matrix|banded|friction|felge|entrada|caruso|iron-cross|l-cross|v-cross|inverted-cross|circle|swing-|one-arm|one-leg|one-handed|straddle-one/;
+const BIGSET = () => new Set(Object.values(KEY).flat());
+let BIGS = null;
+export const sizeClass = (rid, id) => {
+  if (rid === 'prep') return 'mid';
+  if ((BIGS ||= BIGSET()).has(id)) return 'big';
+  const s = byId[id]; return ATYPICAL.test(id) || s.tier >= 4 ? 'small' : 'mid';
+};
+const CLASS_R = { big: BIG_R, mid: MID_R, small: SMALL_R };
 const STRUCT = {};
 function structure(rid) {
   if (STRUCT[rid]) return STRUCT[rid];
   buildCurated();
   const ids = CURATED[rid].map(c => c[0]), set = new Set(ids);
-  const mains = rid === 'prep' ? ids.slice() : ids.filter(id => byId[id].landmark);
+  const mains = rid === 'prep' ? ids.slice() : ids.filter(id => sizeClass(rid, id) === 'big');
   const isMain = new Set(mains), orbit = {}, sat = {};
   mains.forEach(m => { orbit[m] = []; });
   // un lien par prérequis direct (dans la région)
@@ -34,7 +44,7 @@ function structure(rid) {
   if (rid !== 'prep') { hubLayout(rid); Object.entries(TREE[rid] || {}).forEach(([c, a]) => links.push([a, c, true])); }
   return (STRUCT[rid] = { mains, isMain, sat, orbit, links, set });
 }
-export const sizeOf = (rid, id) => rid === 'prep' ? PREP_R : (structure(rid).isMain.has(id) ? MAIN_R : SAT_R) * (hubLayout(rid), SC[rid] || 1);
+export const sizeOf = (rid, id) => rid === 'prep' ? PREP_R : CLASS_R[sizeClass(rid, id)] * (hubLayout(rid), SC[rid] || 1);
 export const isMainSkill = (rid, id) => rid !== 'prep' && structure(rid).isMain.has(id);
 export const radialHas = rid => rid in CURATED || rid in FAMILIES;
 export const curatedIds = rid => { buildCurated(); return (CURATED[rid] || []).map(c => c[0]); };
@@ -59,7 +69,7 @@ export const keyIds = rid => KEYSET[rid] || (KEYSET[rid] = (KEY[rid] || []).filt
 export const isKey = (rid, id) => keyIds(rid).includes(id);
 // Zoom relatif (zoom courant / zoom de la région) à partir duquel une compétence apparaît ; -1 : toujours visible.
 const THR = [0, .5, .56, .62, .68, .74];
-export const lodOf = (rid, id) => isKey(rid, id) ? -1 : (rid === 'prep' || structure(rid).isMain.has(id)) ? .5 : .5;
+export const lodOf = (rid, id) => isKey(rid, id) ? -1 : (rid === 'prep' || sizeClass(rid, id) !== 'small') ? .5 : .62;
 const rad = a => a * Math.PI / 180;
 
 // Carte globale : un petit hexagone central et six hexagones autour, un par région, chacun face à un côté du central
@@ -180,12 +190,12 @@ function gridLayout(rid) {
 // Autres régions : un arbre de progressions, dessiné en rayons. Chaque compétence est reliée à son prérequis principal (même famille de
 // mouvements, puis le plus proche) ; la difficulté (longueur de la chaîne de prérequis) donne la distance au centre, les variantes d'une
 // même compétence se rangent de part et d'autre d'elle, et deux branches ne se croisent jamais.
-const STEP = 62, ARC = 62, ARC_MAIN = 84, TARGET = 280;
+const STEP = 70, TARGET = 280, ARCW = { big: 104, mid: 66, small: 50 };
 const TREE = {}, SC = {}, HEAD = {};   // prérequis principal ; échelle de la région (l'ensemble est réduit pour tenir dans sa cellule, les ronds avec) ; têtes de famille
 const TAU = 2 * Math.PI, norm = a => ((a % TAU) + TAU) % TAU;
 const familyOf = id => { const i = BASES.findIndex(b => b[0].test(id)); return i < 0 ? 'x:' + id.split('-')[0] : i; };
 function treeLayout(rid) {
-  const ids = CURATED[rid].map(c => c[0]), set = new Set(ids), c0 = cellCenter(rid), isMain = id => byId[id].landmark;
+  const ids = CURATED[rid].map(c => c[0]), set = new Set(ids), c0 = cellCenter(rid), arcOf = id => ARCW[sizeClass(rid, id)];
   const pre = id => byId[id].prerequisites.filter(p => set.has(p));
   const depth = {}, dep = id => depth[id] || (depth[id] = 1 + Math.max(0, ...pre(id).map(dep)));
   ids.forEach(dep);
@@ -212,11 +222,11 @@ function treeLayout(rid) {
   const D = Math.max(...ids.map(id => depth[id])), layers = Array.from({ length: D + 1 }, () => []);
   ids.forEach(id => layers[depth[id]].push(id));
   const Rl = [0]; let prev = 20;
-  for (let d = 1; d <= D; d++) { Rl[d] = Math.max(prev + (d === 1 ? 50 : STEP), layers[d].reduce((t, id) => t + (isMain(id) ? ARC_MAIN : ARC), 0) / TAU); prev = Rl[d]; }
+  for (let d = 1; d <= D; d++) { Rl[d] = Math.max(prev + (d === 1 ? 50 : STEP), layers[d].reduce((t, id) => t + arcOf(id), 0) / TAU); prev = Rl[d]; }
   // chaque couche : on garde l'ordre, on écarte juste ce qui se touche (moyennes par blocs)
   for (let d = 1; d <= D; d++) {
     const L = layers[d].slice().sort((p, q) => th[p] - th[q]); if (L.length < 2) continue;
-    const gaps = L.map(id => (isMain(id) ? ARC_MAIN : ARC) / Rl[d]);
+    const gaps = L.map(id => arcOf(id) / Rl[d]);
     // coupure au plus grand vide pour dérouler le cercle
     let cut = 0, big = -1; L.forEach((id, i) => { const g = norm(th[L[(i + 1) % L.length]] - th[id]); if (g > big) { big = g; cut = (i + 1) % L.length; } });
     const O = L.slice(cut).concat(L.slice(0, cut)), g = O.map(id => gaps[L.indexOf(id)]), base = th[O[0]];
@@ -305,16 +315,16 @@ export function radialMarkup(rid) {
   // Bulle « bouton » : socle décalé pour le relief, disque, pictogramme, anneau de progression, badge d'état.
   const nodes = ids.slice().sort((a, b) => isMainSkill(rid, a) - isMainSkill(rid, b)).map(id => {
     const s = byId[id], p = pos[id], st = status(id), l = level(id);
-    const sc = rid === 'prep' ? 1 : SC[rid] || 1, r = sizeOf(rid, id) / sc, main = isMainSkill(rid, id), picSize = r * 1.7, gap = main ? 4.5 : 3;
+    const sc = rid === 'prep' ? 1 : SC[rid] || 1, r = sizeOf(rid, id) / sc, cls = sizeClass(rid, id), main = cls === 'big', picSize = r * 1.7, gap = main ? 5 : cls === 'mid' ? 4 : 3;
     const lines = wrap(s.name, 13).slice(0, 2);
-    const badge = st === 'mastered' && main ? `<g class="badge ok" transform="translate(${f(r * .72)} ${f(-r * .72)})"><circle r="7.5"/>${CHECK}</g>` : '';
-    return `<g class="node st-${st}${main ? ' landmark main' : rid === 'prep' ? ' main' : ' sat'}${(HEAD[rid] || new Set()).has(id) ? ' head' : ''}" data-skill="${id}" data-lod="${lodOf(rid, id).toFixed(2)}" data-key="${isKey(rid, id) ? 1 : 0}" data-r="${f(r * sc)}" data-sc="${sc.toFixed(3)}" data-x="${f(p.x)}" data-y="${f(p.y)}" transform="translate(${f(p.x)} ${f(p.y)}) scale(${sc.toFixed(3)})" style="--c:${col};--d:${meta.deep};--sc:${sc.toFixed(3)};--lf:${main ? 14 : rid === 'prep' ? 10 : 8}px" role="button" aria-label="${esc(s.name)}">
-      <circle class="base" cy="${main ? 3.5 : 2.5}" r="${r}"/>
+    const badge = st === 'mastered' && main ? `<g class="badge ok" transform="translate(${f(r * .72)} ${f(-r * .72)})"><circle r="${f(Math.max(5, r * .25))}"/>${CHECK}</g>` : '';
+    return `<g class="node st-${st}${main ? ' landmark main' : rid === 'prep' ? ' main' : ' sat'} ${cls}${(HEAD[rid] || new Set()).has(id) ? ' head' : ''}" data-skill="${id}" data-lod="${lodOf(rid, id).toFixed(2)}" data-key="${isKey(rid, id) ? 1 : 0}" data-r="${f(r * sc)}" data-sc="${sc.toFixed(3)}" data-x="${f(p.x)}" data-y="${f(p.y)}" transform="translate(${f(p.x)} ${f(p.y)}) scale(${sc.toFixed(3)})" style="--c:${col};--d:${meta.deep};--sc:${sc.toFixed(3)};--lf:${main ? 17 : cls === 'mid' ? 11.5 : 8}px" role="button" aria-label="${esc(s.name)}">
+      <circle class="base" cy="${f(r * .08)}" r="${r}"/>
       <circle class="body" r="${r}"/>
       <circle class="rim" r="${r - 1.5}"/>
       <g class="pic" transform="translate(${-picSize / 2} ${-picSize / 2})">${hasPictogram(id) ? pictogram(id, picSize) : icon(rid, picSize * .62, `x="${picSize * .19}" y="${picSize * .19}"`)}</g>
       <circle class="track" r="${r + gap}"/>${progressArc(r + gap, l)}
-      <circle class="diff" cx="${f(r * .72)}" cy="${f(r * .72)}" r="${main ? 6.5 : 4}" fill="${DIFF_COLOR[s.tier]}"><title>${TIER_LABEL[s.tier]}</title></circle>
+      <circle class="diff" cx="${f(r * .72)}" cy="${f(r * .72)}" r="${f(Math.max(3.2, r * .2))}" fill="${DIFF_COLOR[s.tier]}"><title>${TIER_LABEL[s.tier]}</title></circle>
       ${badge}
       <text class="label" y="${r + gap + 1}" dy=".78em" text-anchor="middle">${lines.map((t, i) => `<tspan x="0"${i ? ' dy="1.1em"' : ''}>${esc(t)}</tspan>`).join('')}</text>
     </g>`;

@@ -222,7 +222,8 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .rad .node .label { display: none; font-size: var(--lf, 9px); font-weight: 700; fill: #e4e2fb; stroke: none; pointer-events: none; }
 .rad.other .label { display: none !important; }
 .rad .node.rel .label, .rad .node.sel .label { fill: #fff; }
-.world .rad.lbl .node .label { display: block; }
+.world .rad.lbl .node.small .label { display: block; }
+.world .rad.lblc .node.mid .label { display: block; }
 .rad .node.sel .label, .rad .node.rel .label { display: block; }
 
 [hidden] { display: none !important; }
