@@ -378,10 +378,6 @@ export function radialMarkup(rid) {
     g.ids.forEach(id => { const p = pos[id]; if (!p) return; const r = sizeOf(rid, id) + 12; for (let k = 0; k < 12; k++) { const t = k * Math.PI / 6; pts0.push([p.x + r * Math.cos(t), p.y + r * Math.sin(t)]); } });
     let h = convexHull(pts0);
     for (let it = 0; it < 2; it++) h = h.flatMap((p, i) => { const q = h[(i + 1) % h.length]; return [[.75 * p[0] + .25 * q[0], .75 * p[1] + .25 * q[1]], [.25 * p[0] + .75 * q[0], .25 * p[1] + .75 * q[1]]]; });
-    // tracé à la main : léger tremblé, propre à chaque famille
-    h = h.flatMap((q, i) => { const o = h[(i + 1) % h.length], n = Math.max(1, Math.round(Math.hypot(o[0] - q[0], o[1] - q[1]) / 9)); return Array.from({ length: n }, (_, t) => [q[0] + (o[0] - q[0]) * t / n, q[1] + (o[1] - q[1]) * t / n]); });
-    const sd = [...g.name].reduce((t, ch) => t + ch.charCodeAt(0), 0), hc = h.reduce((t, q) => [t[0] + q[0] / h.length, t[1] + q[1] / h.length], [0, 0]);
-    h = h.map((q, i) => { const dx = q[0] - hc[0], dy = q[1] - hc[1], dl = Math.hypot(dx, dy) || 1, w = 4.2 * (Math.sin(i * .33 + sd) * .6 + Math.sin(i * .9 + sd * 2.1) * .4); return [q[0] + dx / dl * w, q[1] + dy / dl * w]; });
     const am = (g.a0 + g.a1) / 2, ux = Math.cos(am), uy = EY * Math.sin(am);
     const tip = h.reduce((best, q) => ((q[0] - ctr.x) * ux + (q[1] - ctr.y) * uy > (best[0] - ctr.x) * ux + (best[1] - ctr.y) * uy ? q : best), h[0]);
     const mid = [tip[0] + ux * 16, tip[1] + uy * 16 + 4];
