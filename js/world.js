@@ -72,7 +72,10 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
     rads.forEach(g => {
       const o = r > .8 && st.rid && g.dataset.rid !== st.rid; if (g._o !== o) { g._o = o; g.style.opacity = o ? .07 : 1; g.classList.toggle('other', !!o); }
       // les noms de toutes les compétences n'apparaissent que lorsque deux voisines sont assez écartées à l'écran pour ne pas se chevaucher
-      const lb = r >= 1.4 && 62 * (+g.dataset.sc || 1) * sk >= 74; if (g._lb !== lb) { g._lb = lb; g.classList.toggle('lbl', lb); }
+      // les noms ont une taille fixe par rapport à leur rond : on ne les montre que lorsqu'ils sont lisibles à l'écran
+      const gs = (+g.dataset.sc || 1) * sk, lb = 8 * gs >= 6.5, lm = 14 * gs >= 6.5;
+      if (g._lb !== lb) { g._lb = lb; g.classList.toggle('lbl', lb); }
+      if (g._lm !== lm) { g._lm = lm; g.classList.toggle('lblm', lm); }
     });
     // textes et traits de taille constante à l'écran, quel que soit le zoom
     const fs = (Math.min(12.5, Math.max(9.5, 11.5 * sk)) / sk).toFixed(3) + 'px';
