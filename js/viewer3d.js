@@ -72,6 +72,12 @@ function buildProps() {
         }
         m.userData.hands = true;
       }
+      else if (p[0] === 'wheelH') { // roue à abdos : suit le milieu des mains, posée au sol
+        m = new THREE.Group();
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, .07, 28), metal); w.rotation.z = Math.PI / 2;
+        const ax = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .3, 10), metal); ax.rotation.z = Math.PI / 2;
+        m.add(w, ax); m.userData.wheel = true;
+      }
       else if (p[0] === 'box') { m = new THREE.Mesh(new THREE.BoxGeometry(...p[1]), wood); m.position.set(...p[2]); }
       else if (p[0] === 'bar') { m = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, p[3], 20), metal); m.rotation.x = Math.PI / 2; m.position.set(p[1], p[2], 0); }
       else { m = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, p[2], 12), metal); m.position.set(p[1], p[2] / 2, p[3]); }
@@ -85,6 +91,8 @@ const showProp = (S, name) => { const on = new Set(String(name || '').split('+')
 // anneaux « aux mains » : chaque anneau se pose autour de la main, sa sangle monte jusqu'au plafond
 const _hp = new THREE.Vector3(), _hq = new THREE.Vector3();
 function followHands(S) {
+  const wg = S.props.children.find(o => o.visible && o.name === 'wheelH');
+  if (wg) { S.bones.hand_r.getWorldPosition(_hp); S.bones.hand_l.getWorldPosition(_hq); wg.position.set((_hp.x + _hq.x) / 2, .09, (_hp.z + _hq.z) / 2); }
   const g = S.props.children.find(o => o.visible && o.name === 'ringsH'); if (!g) return;
   g.traverse(h => {
     if (!h.userData.side) return;
