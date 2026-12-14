@@ -159,7 +159,7 @@ export function guideOf(s) {
   };
   const mods = MODS.filter(([re]) => re.test(s.id) && !(hit && re.source === 'one-arm' && hit[0].source.includes('one-arm'))).slice(0, 2).map(m => m[1]);
   return {
-    steps: [...mods.map(m => m.s), ...base.s],
+    steps: [base.s[0], ...mods.map(m => m.s), ...base.s.slice(1)],
     mistakes: [...base.e, ...mods.map(m => m.e)],
     count: mods.length && mods[0].c ? `${base.c.replace(/\.$/, '')} — ${mods[0].c.charAt(0).toLowerCase()}${mods[0].c.slice(1)}` : base.c,
     train: [base.t, ...(fam && !hit ? fam.train.slice(1) : [])],
