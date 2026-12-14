@@ -7,6 +7,7 @@ import { createWorld } from './world.js';
 import { radialHas, curatedIds } from './radial.js';
 import { esc, icon } from './ui.js';
 import * as G from './guides.js';
+import { describe } from './descriptions.js';
 import { pictogram, hasPictogram } from './figures.js';
 
 const $ = s => document.querySelector(s);
@@ -149,6 +150,7 @@ function openSheet(id) {
     <div class="grab" id="grab"></div>
     <div class="sheet-in" id="sheet-in">
     <div class="title-row"><h2>${thumb(id)}<span>${esc(s.name)}</span></h2><button class="goal-mini${isGoal ? ' on' : ''}" id="goal" aria-label="${isGoal ? 'Retirer des objectifs' : 'Ajouter aux objectifs'}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${isGoal ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<path d="M12 5v14M5 12h14"/>'}</svg>Objectifs</button></div>
+    ${describe(id) ? `<p class="desc">${esc(describe(id))}</p>` : ''}
     ${s.per_side ? '<div class="meta"><span class="pill alt">Par côté</span></div>' : ''}
     ${ladder(id)}
     ${acc('lv', 'Ma maîtrise', 'M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.4 6.8 19.2l1-5.9L3.5 9.2l5.9-.8z', `Niveau ${l} sur 3`, `<div class="levels">${[1, 2, 3].map(i => `<button class="lv ${l >= i ? 'on' : ''}" data-lv="${i}" ${ok ? '' : 'disabled'}>Niveau ${i}<small>${s.levels[i - 1]} ${unitLabel(s)}${s.per_side ? ' / côté' : ''}</small></button>`).join('')}</div>

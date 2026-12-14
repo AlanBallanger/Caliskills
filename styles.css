@@ -321,10 +321,11 @@ body.has-stage .scrim { opacity: 1; }
 /* Plus simple / plus difficile : une ligne, deux pastilles ; le toucher déplie la liste. */
 .ladder { margin: 10px 0 6px; }
 .lad-row { display: flex; gap: 8px; }
-.lad { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 8px 10px; min-height: 38px; border: 2px solid var(--lc); border-radius: 14px; background: color-mix(in srgb, var(--lc) 9%, transparent); color: var(--lt); font: inherit; text-align: left; cursor: pointer; }
+.lad { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; padding: 8px 8px 8px 10px; min-height: 38px; border: 2px solid var(--lc); border-radius: 14px; background: color-mix(in srgb, var(--lc) 9%, transparent); color: var(--lt); font: inherit; text-align: left; cursor: pointer; }
 .lad.easy { --lc: #4fd67f88; --lt: #4fd67f; } .lad.hard { --lc: #ff5a5a88; --lt: #ff5a5a; }
-.lad b { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lad small { color: var(--muted); font-size: 12px; font-weight: 800; }
+.lad b { flex: 1; min-width: 0; font-size: 11.5px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lad small { color: var(--muted); font-size: 11px; font-weight: 800; }
+.lad .cv { width: 13px; height: 13px; }
 .lad:disabled { opacity: .55; cursor: default; }
 .lad .cv { flex: none; transition: transform .2s; } .lad.open .cv { transform: rotate(180deg); } .lad.open { background: color-mix(in srgb, var(--lc) 18%, transparent); }
 .ll { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
@@ -338,3 +339,6 @@ body.has-stage .scrim { opacity: 1; }
 
 .rad .famlab { font-size: var(--fm, 14px); font-weight: 900; fill: #ffffff; opacity: .6; pointer-events: none; letter-spacing: .3px; }
 .world[data-far="1"] .rad .famlab { opacity: .0; }
+
+/* Description courte du mouvement : premier texte de la fiche. */
+.sheet-in .desc { margin: 8px 0 2px; font-size: 14px; line-height: 1.45; font-weight: 600; color: #d9d6f5; }
