@@ -75,7 +75,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit 
       const o = r > .8 && st.rid && g.dataset.rid !== st.rid; if (g._o !== o) { g._o = o; g.style.opacity = o ? .07 : 1; g.classList.toggle('other', !!o); }
       // les noms de toutes les compétences n'apparaissent que lorsque deux voisines sont assez écartées à l'écran pour ne pas se chevaucher
       // les noms ont une taille fixe par rapport à leur rond : on ne les montre que lorsqu'ils sont lisibles à l'écran
-      const gs = (+g.dataset.sc || 1) * sk, lb = 8 * gs >= 6.5, lc = 11.5 * gs >= 6.5, lm = 17 * gs >= 6.5;
+      const gs = (+g.dataset.sc || 1) * sk, lb = r >= 2.6, lc = r >= 1.6, lm = r >= .8;
       if (g._lb !== lb) { g._lb = lb; g.classList.toggle('lbl', lb); }
       if (g._lc !== lc) { g._lc = lc; g.classList.toggle('lblc', lc); }
       if (g._lm !== lm) { g._lm = lm; g.classList.toggle('lblm', lm); }
