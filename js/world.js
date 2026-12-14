@@ -36,13 +36,15 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
   };
   // position monde (coordonnées de la caméra) de chaque nœud
   const place = () => { const ls = localScale(); lodEls.forEach(e => { if (!e.skill || !e.rid) return; const [ax, ay] = anchor(e.rid); e.wx = ax + ls * e.x; e.wy = ay + ls * e.y; }); };
-  let lastRing = -1, lastFs = '', lastZoom = '', lastFar = '';
+  let hubCache = null; const hubParts = () => hubCache || (hubCache = [...hubL.children].filter(e => !e.matches('.center, defs')));
+  let lastHub = -1, lastRing = -1, lastFs = '', lastZoom = '', lastFar = '';
   function apply() {
     const k = st.k, r = k / ZOOM, ls = localScale(), far = r < .55;
     cam.setAttribute('transform', `translate(${st.x.toFixed(2)} ${st.y.toFixed(2)}) scale(${k.toFixed(4)})`);
     // La plaque de catégorie s'efface en zoomant ; les compétences clés restent à leur place, les autres apparaissent autour.
     const hubOp = 1 - smooth((r - .5) / .3), ringOp = smooth((r - .5) / .35);
-    hubL.style.opacity = hubOp; hubL.style.display = hubOp < .01 ? 'none' : '';
+    // le grand cercle central reste toujours là ; le reste de l'accueil s'efface
+    if (Math.abs(hubOp - lastHub) > .005) { lastHub = hubOp; hubParts().forEach(e => { e.style.opacity = hubOp; e.style.display = hubOp < .01 ? 'none' : ''; }); }
     hubL.style.pointerEvents = hubOp > .5 ? '' : 'none';
     if (Math.abs(ringOp - lastRing) > .01) { lastRing = ringOp; rings.forEach(e => { e.style.opacity = ringOp; }); }
     // fenêtre visible en coordonnées monde (avec une marge) : ce qui est dehors n'est pas dessiné du tout
@@ -178,7 +180,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
   }
 
   function update() {
-    hubL.innerHTML = hubMarkup(); buildAll(); layout(); highlight(st.sel);
+    hubL.innerHTML = hubMarkup(); hubCache = null; lastHub = -1; buildAll(); layout(); highlight(st.sel);
   }
 
   // ----- Gestes (uniquement dans la vue région) -----
