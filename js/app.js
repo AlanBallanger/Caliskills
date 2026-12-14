@@ -6,6 +6,7 @@ import { mountRegion } from './region.js';
 import { createWorld } from './world.js';
 import { radialHas } from './radial.js';
 import { esc, icon } from './ui.js';
+import * as G from './guides.js';
 
 const $ = s => document.querySelector(s);
 const view = $('#view'), sheet = $('#sheet'), title = $('#title'), headRight = $('#head-right');
@@ -120,6 +121,11 @@ function applyHighlight() { if (world) world.highlight(selected); else map?.high
 // ---------- Fiche de compétence ----------
 const link = id => `<button data-go="${id}" style="--c:${REGION[regionOf[id]].color}">${esc(byId[id].name)}${(map && !map.has(id)) || (world && route.name === 'region' && regionOf[id] !== route.rid) ? ` <small>· ${regionName(id)}</small>` : ''}</button>`;
 const accOpen = new Set(['lv']);
+// Plus facile / plus dur : les prérequis à gauche, ce que la compétence débloque à droite.
+function ladder(id) {
+  const col = (cls, head, ids, empty) => `<div class="lcol ${cls}"><span class="lh">${head}</span>${ids.length ? ids.map((x, i) => `<button data-go="${x}" class="${i > 2 ? 'x' : ''}" style="--c:${REGION[regionOf[x]].color}">${esc(byId[x].name)}</button>`).join('') : `<em>${empty}</em>`}${ids.length > 3 ? `<button class="more" data-more>+ ${ids.length - 3}</button>` : ''}</div>`;
+  return `<div class="ladder">${col('easy', '↓ Plus facile', byId[id].prerequisites, 'Point de départ')}${col('hard', '↑ Plus dur', kids[id], 'Sommet de la branche')}</div>`;
+}
 // Section dépliable de la fiche (l'état ouvert/fermé est conservé d'une fiche à l'autre).
 const acc = (key, label, path, count, body) => `<details class="acc" data-acc="${key}" ${accOpen.has(key) ? 'open' : ''}><summary><span class="ai"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg></span><span class="at"><b>${label}</b><small>${esc(String(count))}</small></span><span class="cv"><svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></summary><div class="acc-body">${body}</div></details>`;
 function openSheet(id) {
@@ -136,10 +142,14 @@ function openSheet(id) {
     <h2>${esc(s.name)}</h2>
     <div class="meta"><span class="pill">${r.name}</span><span class="pill alt">${TIER_NAMES[s.tier]}</span>${s.per_side ? '<span class="pill alt">Par côté</span>' : ''}</div>
     <button class="goal-cta${isGoal ? ' on' : ''}" id="goal"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>${isGoal ? '' : '<path d="M12 1v3M12 20v3M1 12h3M20 12h3"/>'}</svg>${isGoal ? 'Dans mes objectifs · Retirer' : 'Ajouter aux objectifs'}</button>
-    ${s.prerequisites.length ? acc('pre', 'À maîtriser avant', 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3', s.prerequisites.map(p => byId[p].name).join(', '), `<div class="links">${s.prerequisites.map(link).join('')}</div>`) : ''}
-    ${kids[id].length ? acc('next', 'Mène à', 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 6.8-1.3', kids[id].map(k => byId[k].name).join(', '), `<div class="links">${kids[id].map(link).join('')}</div>`) : ''}
+    ${ladder(id)}
     ${acc('lv', 'Ma maîtrise', 'M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.4 6.8 19.2l1-5.9L3.5 9.2l5.9-.8z', `Niveau ${l} sur 3`, `<div class="levels">${[1, 2, 3].map(i => `<button class="lv ${l >= i ? 'on' : ''}" data-lv="${i}" ${ok ? '' : 'disabled'}>Niveau ${i}<small>${s.levels[i - 1]} ${unitLabel(s)}${s.per_side ? ' / côté' : ''}</small></button>`).join('')}</div>
+    <p class="note"><b>Ce qui compte :</b> ${esc(G.guideOf(s).count)}</p>
     <p class="note">${ok ? `Le niveau ${UNLOCK_LEVEL} débloque les compétences suivantes.` : `Atteignez le niveau ${UNLOCK_LEVEL} de tous les prérequis pour la débloquer.`}</p>`)}
+    ${acc('tech', 'Technique', 'M4 6h16M4 12h16M4 18h10', 'Étapes et erreurs', `<ol class="steps2">${G.guideOf(s).steps.map(t => `<li>${esc(t)}</li>`).join('')}</ol><div class="sub">Erreurs fréquentes</div><ul class="errs">${G.guideOf(s).mistakes.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`)}
+    ${acc('train', 'S\'entraîner', 'M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12', 'Séries, repos, rythme', `<ul class="plan">${G.trainingOf(s).map(t => `<li>${esc(t)}</li>`).join('')}</ul>${s.prerequisites.length ? `<p class="note">Bloqué ? Reviens à <button class="inl" data-go="${s.prerequisites[0]}">${esc(byId[s.prerequisites[0]].name)}</button> et consolide-le.</p>` : ''}`)}
+    ${acc('gear', 'Matériel', 'M3 9h3v6H3zM18 9h3v6h-3zM6 12h12', 'Ce qu\'il te faut', `<div class="gear">${G.equipmentOf(s).map(t => `<span>${esc(t)}</span>`).join('')}</div>`)}
+    ${acc('vid', 'Vidéos', 'M5 4l14 8-14 8z', 'Bientôt', `<div class="vids">${G.videosOf(s).map(v => `<button class="vid" data-vid><span class="play">▶</span><span class="vt">${esc(v.t)}</span><em>${v.d}</em></button>`).join('')}</div>`)}
     <div class="actions">
       ${isGoal && !world ? '<button class="btn ghost" id="isolate">Voir le chemin</button>' : ''}
       <button class="btn ghost" id="close">Fermer</button>
@@ -153,6 +163,8 @@ function openSheet(id) {
   $('#goal').onclick = () => { if (!toggleGoal(id)) toast(`Vous avez déjà ${MAX_GOALS} objectifs`); openSheet(id); };
   $('#isolate')?.addEventListener('click', () => { focusGoal = id; selected = null; closeSheet(); if (route.name === 'region') { renderRegion(); } else go('#/r/' + regionOf[id] + '/' + id); });
   $('#close').onclick = closeSheet;
+  sheet.querySelectorAll('[data-more]').forEach(b => b.onclick = () => b.parentElement.classList.toggle('open'));
+  sheet.querySelectorAll('[data-vid]').forEach(b => b.onclick = () => toast('Vidéo bientôt disponible'));
   sheet.querySelectorAll('details.acc').forEach(d => d.addEventListener('toggle', () => { d.open ? accOpen.add(d.dataset.acc) : accOpen.delete(d.dataset.acc); }));
   applyHighlight();
   // En vue radiale, on ramène le nœud dans la partie visible au-dessus de la fiche.
