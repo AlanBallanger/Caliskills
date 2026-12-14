@@ -137,9 +137,30 @@ function separate(all) {
     if (!moved) break;
   }
 }
+// Positions placées à la main (glisser-déposer) : brouillon local par-dessus le fichier data/layout.json livré avec l'appli.
+const LS_LAYOUT = 'caliskills.layout', SHIPPED = {};
+let LOCAL = {};
+try { LOCAL = JSON.parse(localStorage.getItem(LS_LAYOUT) || '{}') || {}; } catch (e) { LOCAL = {}; }
+const ovr = id => LOCAL[id] || SHIPPED[id];
+export const loadShippedLayout = o => { Object.entries(o?.nodes || o || {}).forEach(([id, v]) => { if (Array.isArray(v)) SHIPPED[id] = v; }); };
+export function setNodePos(rid, id, x, y) {
+  LOCAL[id] = [+x.toFixed(2), +y.toFixed(2)];
+  try { localStorage.setItem(LS_LAYOUT, JSON.stringify(LOCAL)); } catch (e) { /* stockage plein */ }
+  if (HUBPOS[rid]) HUBPOS[rid][id] = { x, y };
+  delete POS[rid];
+}
+export const importLayout = o => { LOCAL = {}; Object.entries(o?.nodes || o || {}).forEach(([id, v]) => { if (Array.isArray(v)) LOCAL[id] = v; }); localStorage.setItem(LS_LAYOUT, JSON.stringify(LOCAL)); };
+export const clearLayout = () => { LOCAL = {}; localStorage.removeItem(LS_LAYOUT); };
+export const movedCount = () => Object.keys(LOCAL).length;
+export function exportLayout() {
+  const nodes = {};
+  Object.keys(CELL_DIR).forEach(rid => { const hp = hubLayout(rid); Object.entries(hp).forEach(([id, q]) => { nodes[id] = [+q.x.toFixed(2), +q.y.toFixed(2)]; }); });
+  return { version: 1, note: 'positions en unités accueil (repère 400 x 800) ; le centre du monde est en (200, 392)', center: [HUB_C.x, HUB_C.y], nodes };
+}
 function baseLayout(rid) {
   buildCurated();
-  const out = HUBPOS[rid] = rid === 'prep' ? gridLayout(rid) : treeLayout(rid);
+  const raw = rid === 'prep' ? gridLayout(rid) : treeLayout(rid);
+  const out = HUBPOS[rid] = Object.fromEntries(Object.entries(raw).map(([id, q]) => { const o = ovr(id); return [id, o ? { x: o[0], y: o[1] } : { ...q }]; }));
   let h;
   if (rid === 'prep') h = sectorPoly(rad(CELL_DIR.prep), SECT / 2 - rad(1.4), RW0 - 15, PREPR + 34);
   else h = globalTree().polys[rid];

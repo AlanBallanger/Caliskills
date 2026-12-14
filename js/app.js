@@ -4,6 +4,7 @@ import * as S from './state.js';
 import { REGION, FOND, TIER_NAMES, byId, kids, regionOf, store, level, status, setLevel, toggleGoal, goalSteps, closure, MASTER_LEVEL, UNLOCK_LEVEL, MAX_GOALS } from './state.js';
 import { mountRegion } from './region.js';
 import { createWorld } from './world.js';
+import { exportLayout, importLayout, clearLayout, movedCount, loadShippedLayout } from './radial.js';
 import { radialHas, curatedIds } from './radial.js';
 import { esc, icon } from './ui.js';
 import * as G from './guides.js';
@@ -61,19 +62,36 @@ function renderWorldRoute(hadWorld) {
   const inRegion = route.name === 'region';
   if (!world) {
     view.innerHTML = `<div class="world-wrap" id="world-host"></div>
-      <div class="count-pill" id="count-pill"><b id="pill-n"></b><span>skills</span></div>`;
+      <div class="count-pill" id="count-pill"><b id="pill-n"></b><span>skills</span></div>
+      <div class="edit-bar" id="edit-bar" hidden><b id="edit-n"></b><button class="btn" id="ed-export">Exporter</button><label class="btn ghost file">Importer<input type="file" id="ed-import" accept="application/json" hidden></label><button class="btn ghost" id="ed-undo">Annuler tout</button><button class="btn ghost" id="ed-done">Terminer</button></div>`;
     world = createWorld($('#world-host'), {
       onRegion: rid => go('#/r/' + rid),
       onSkill: id => openSheet(id),
       onSelect: id => (id ? openSheet(id) : closeSheet()),
       onMode: rid => syncMode(rid),
+      onEdit: () => editChrome(),
     });
+    world.setEdit(editOn());
+    editChrome();
+    $('#ed-export').onclick = async () => {
+      const txt = JSON.stringify(exportLayout());
+      try { await navigator.clipboard.writeText(txt); toast('Disposition copiée'); } catch (e) { toast('Fichier téléchargé'); }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = 'caliskills-layout.json'; a.click(); URL.revokeObjectURL(a.href);
+    };
+    $('#ed-import').onchange = async e => { try { importLayout(JSON.parse(await e.target.files[0].text())); location.reload(); } catch (err) { toast('Fichier invalide'); } };
+    $('#ed-undo').onclick = () => { if (confirm('Annuler tous mes déplacements ?')) { clearLayout(); location.reload(); } };
+    $('#ed-done').onclick = () => { localStorage.removeItem('caliskills.edit'); world.setEdit(false); editChrome(); };
   }
   worldChrome(inRegion ? route.rid : null);
   if (inRegion) world.goRegion(route.rid, hadWorld); else world.goHub(hadWorld);
   if (inRegion && route.focus && byId[route.focus]) openSheet(route.focus);
 }
 
+const editOn = () => localStorage.getItem('caliskills.edit') === '1';
+function editChrome() {
+  const bar = $('#edit-bar'); if (!bar) return;
+  bar.hidden = !editOn(); const n = movedCount(); $('#edit-n').textContent = `Édition · ${n} déplacée${n > 1 ? 's' : ''}`;
+}
 // En-tête et pastilles selon la région au centre de l'écran (ou l'accueil).
 function worldChrome(rid) {
   const inRegion = !!rid;
@@ -290,6 +308,10 @@ function renderSettings() {
       <p>${t.done} compétences maîtrisées sur ${t.total}. Les données restent sur cet appareil, sans compte.</p>
       <label class="switch"><input type="checkbox" id="auto" ${store.auto ? 'checked' : ''}><span>Valider automatiquement les prérequis quand j'atteins le niveau ${UNLOCK_LEVEL}</span></label>
     </section>
+    <section class="card"><h2>Disposition de la carte</h2>
+      <p>Glisse les compétences où tu veux ; les contours des sous-sections suivent. Exporte ensuite la disposition pour la fixer dans l'appli.</p>
+      <button class="btn" id="edit-on">Éditer la carte</button>
+    </section>
     <section class="card"><h2>Sauvegarde</h2>
       <div class="actions"><button class="btn" id="export">Exporter</button><label class="btn ghost file">Importer<input type="file" id="import" accept="application/json" hidden></label></div>
     </section>
@@ -297,6 +319,7 @@ function renderSettings() {
     <section class="card danger"><h2>Réinitialiser</h2><p>Efface tous les niveaux et objectifs de cet appareil.</p><button class="btn ghost" id="reset">Tout effacer</button></section>
   </div>`;
   $('#auto').onchange = e => S.setAuto(e.target.checked);
+  $('#edit-on').onclick = () => { localStorage.setItem('caliskills.edit', '1'); location.hash = '#/'; world?.setEdit(true); };
   $('#export').onclick = () => {
     const blob = new Blob([JSON.stringify({ levels: store.levels, goals: store.goals }, null, 1)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'caliskills-progression.json'; a.click(); URL.revokeObjectURL(a.href);
@@ -327,7 +350,7 @@ function toast(msg) {
 }
 
 // ---------- Démarrage ----------
-S.loadData().then(() => { render(); document.body.classList.add('ready'); }).catch(() => {
+S.loadData().then(async () => { try { const r = await fetch('./data/layout.json'); if (r.ok) loadShippedLayout(await r.json()); } catch (e) { /* pas de disposition livrée */ } render(); document.body.classList.add('ready'); }).catch(() => {
   view.innerHTML = '<div class="page"><div class="empty"><h2>Chargement impossible</h2><p>Les données n\'ont pas pu être lues. Vérifiez la connexion puis rechargez.</p></div></div>';
 });
 if ('serviceWorker' in navigator) {

@@ -348,3 +348,12 @@ body.has-stage .scrim { opacity: 1; }
 .step-btn.easy { --sc: #4fd67f; left: 10px; } .step-btn.hard { --sc: #ff5a5a; right: 10px; }
 .step-btn:active { transform: scale(.9); }
 .step-btn { pointer-events: auto; }
+
+/* mode édition de la carte */
+.edit-bar { position: absolute; left: 8px; right: 8px; top: 56px; z-index: 6; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 8px 10px; border-radius: 14px; background: rgba(20, 17, 46, .92); border: 1px solid rgba(255, 216, 74, .5); font-size: 12.5px; }
+.edit-bar[hidden] { display: none; }
+.edit-bar b { color: #ffd84a; margin-right: auto; }
+.edit-bar .btn { padding: 6px 10px; font-size: 12px; }
+.world.editing .node { cursor: grab; }
+.world.editing .node .rim { stroke: #ffd84a; stroke-width: 2.2; }
+.world .node.dragging { cursor: grabbing; filter: drop-shadow(0 4px 8px rgba(0,0,0,.6)); }

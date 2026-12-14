@@ -2,13 +2,13 @@
 // Aller dans une région = zoomer à l'intérieur de sa bulle ; en sortir = dézoomer.
 import { closure, level } from './state.js';
 import { SPOTS, hubMarkup } from './hub.js';
-import { radialMarkup, radialPos, radialRegions, regionSize, FIT_RADIUS, RAD_HUB } from './radial.js';
+import { radialMarkup, radialPos, radialRegions, regionSize, FIT_RADIUS, RAD_HUB, setNodePos } from './radial.js';
 
 let ZOOM = 2.5;
 const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
-export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
+export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit }) {
   host.innerHTML = `<svg class="world" id="world" role="group" aria-label="Carte des compétences"><g id="cam"><g id="hub-layer" class="hub"></g><g id="reg-layer"></g></g></svg>`;
   const svg = host.querySelector('#world'), cam = svg.querySelector('#cam');
   const hubL = svg.querySelector('#hub-layer'), regL = svg.querySelector('#reg-layer');
@@ -196,12 +196,24 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
     st.x = sx - (sx - st.x) * r; st.y = sy - (sy - st.y) * r; st.k = nk; clamp(); schedule();
   };
   const active = () => { if (anim) { cancelAnimationFrame(anim); anim = 0; } return true; };
+  // Mode édition : un nœud se glisse où l'on veut ; à la dépose, la position est enregistrée et les contours des sous-sections se recalculent.
+  let edit = false, drag = null;
   svg.addEventListener('pointerdown', e => {
     if (!active()) return;
+    if (edit && !ptrs.size) {
+      const n = e.target.closest?.('.node[data-skill]'), rg = n?.closest('.rad'), ent = n && lodEls.find(x => x.el === n);
+      if (ent && rg) { drag = { ent, rid: rg.dataset.rid, pid: e.pointerId, lx: null, ly: null }; svg.setPointerCapture(e.pointerId); n.classList.add('dragging'); return; }
+    }
     svg.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = 0;
     if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); }
   });
   svg.addEventListener('pointermove', e => {
+    if (drag && e.pointerId === drag.pid) {
+      const r = svg.getBoundingClientRect(), [ax, ay] = anchor(drag.rid), ls = localScale();
+      drag.lx = ((e.clientX - r.left - st.x) / st.k - ax) / ls; drag.ly = ((e.clientY - r.top - st.y) / st.k - ay) / ls;
+      drag.ent.x = drag.lx; drag.ent.y = drag.ly; drag.ent.el.setAttribute('transform', `translate(${drag.lx.toFixed(2)} ${drag.ly.toFixed(2)}) scale(${drag.ent.g > 0 ? drag.ent.g : drag.ent.sc})`);
+      return;
+    }
     const p = ptrs.get(e.pointerId); if (!p || !active()) return;
     if (ptrs.size === 1) {
       const dx = e.clientX - p.x, dy = e.clientY - p.y; moved += Math.abs(dx) + Math.abs(dy);
@@ -221,6 +233,12 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
     return best < RAD_HUB * hs * 1.05 ? rid : null;
   };
   const end = e => {
+    if (drag && e.pointerId === drag.pid) {
+      const d = drag; drag = null; d.ent.el.classList.remove('dragging');
+      if (d.lx != null && e.type === 'pointerup') { const sp = SPOTS[d.rid]; setNodePos(d.rid, d.ent.skill, sp.x + d.lx * RAD_HUB / FIT_RADIUS, sp.y + d.ly * RAD_HUB / FIT_RADIUS); update(); onEdit && onEdit(); }
+      else update();
+      return;
+    }
     const had = ptrs.has(e.pointerId); ptrs.delete(e.pointerId); pinch = 0;
     if (!had || ptrs.size) return;
     if (e.type === 'pointerup' && moved < 8) {
@@ -253,6 +271,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
 
   return {
     goRegion, goHub, update, highlight, focusNode,
+    setEdit: on => { edit = !!on; svg.classList.toggle('editing', edit); },
     zoomBy: f => { active(); const a = { k: st.k }; tween((() => { const nk = Math.max(kMin, Math.min(kMax(), st.k * f)), r = nk / st.k; return { k: nk, x: W / 2 - (W / 2 - st.x) * r, y: H / 2 - (H / 2 - st.y) * r }; })(), 280, settle); },
     get mode() { return st.mode; }, get rid() { return st.rid; },
     destroy: () => { cancelAnimationFrame(anim); ro.disconnect(); },
