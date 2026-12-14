@@ -331,12 +331,14 @@ export function radialMarkup(rid) {
   const geo = GEO[rid], ctr = geo ? toLocal(rid, { x: geo.cx, y: geo.cy }) : null;
   const polar = (r, a) => [ctr.x + r * Math.cos(a), ctr.y + EY * r * Math.sin(a)];
   const groups = (rid === 'prep' || !geo) ? '' : geo.groups.map(g => {
-    const pad = 34 * (SC[rid] || 1) + 10, pa = Math.min(.35, pad / Math.max(g.r1, 60));
-    const r0 = Math.max(0, g.r0 - pad), r1 = g.r1 + pad, a0 = g.a0 - pa, a1 = g.a1 + pa, n = Math.max(6, Math.ceil((a1 - a0) / .08)), pts = [];
-    for (let i = 0; i <= n; i++) pts.push(polar(r1, a0 + (a1 - a0) * i / n));
-    for (let i = n; i >= 0; i--) pts.push(polar(r0, a0 + (a1 - a0) * i / n));
-    const mid = polar(r1 + 22, (g.a0 + g.a1) / 2);
-    return `<path class="sgrp" data-lod=".5" d="M${pts.map(q => f(q[0]) + ' ' + f(q[1])).join('L')}Z"/><text class="famlab" x="${f(mid[0])}" y="${f(mid[1])}" text-anchor="middle" data-lod=".5">${esc(g.name)}</text>`;
+    const pts0 = [];
+    g.ids.forEach(id => { const p = pos[id]; if (!p) return; const r = sizeOf(rid, id) + 11 * L(); for (let k = 0; k < 12; k++) { const t = k * Math.PI / 6; pts0.push([p.x + r * Math.cos(t), p.y + r * Math.sin(t)]); } });
+    let h = convexHull(pts0);
+    for (let it = 0; it < 2; it++) h = h.flatMap((p, i) => { const q = h[(i + 1) % h.length]; return [[.75 * p[0] + .25 * q[0], .75 * p[1] + .25 * q[1]], [.25 * p[0] + .75 * q[0], .25 * p[1] + .75 * q[1]]]; });
+    const am = (g.a0 + g.a1) / 2, ux = Math.cos(am), uy = EY * Math.sin(am);
+    const tip = h.reduce((best, q) => ((q[0] - ctr.x) * ux + (q[1] - ctr.y) * uy > (best[0] - ctr.x) * ux + (best[1] - ctr.y) * uy ? q : best), h[0]);
+    const mid = [tip[0] + ux * 16, tip[1] + uy * 16 + 4];
+    return `<path class="sgrp" data-lod=".5" d="${smoothPath(h)}"/><text class="famlab" x="${f(mid[0])}" y="${f(mid[1])}" text-anchor="middle" data-lod=".5">${esc(g.name)}</text>`;
   }).join('');
 
   // Bulle « bouton » : socle décalé pour le relief, disque, pictogramme, anneau de progression, badge d'état.
