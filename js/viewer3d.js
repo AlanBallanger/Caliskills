@@ -63,6 +63,15 @@ function buildProps() {
         m = new THREE.Mesh(new THREE.TorusGeometry(.104, .014, 12, 40), wood); m.rotation.y = Math.PI / 2; m.position.set(p[1], p[2], p[3]);
         const strap = new THREE.Mesh(new THREE.BoxGeometry(.012, p[4] - p[2] - .104, .035), wood); strap.position.set(p[1], (p[4] + p[2] + .104) / 2, p[3]); g.add(strap);
       }
+      else if (p[0] === 'ringsH') { // anneaux qui suivent les mains : un anneau et sa sangle par main
+        m = new THREE.Group();
+        for (const side of ['r', 'l']) {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(.104, .014, 12, 40), wood); ring.rotation.y = Math.PI / 2;
+          const strap = new THREE.Mesh(new THREE.BoxGeometry(.012, 1, .035), wood);
+          const h = new THREE.Group(); h.userData.side = side; h.add(ring, strap); h.userData.ring = ring; h.userData.strap = strap; m.add(h);
+        }
+        m.userData.hands = true;
+      }
       else if (p[0] === 'box') { m = new THREE.Mesh(new THREE.BoxGeometry(...p[1]), wood); m.position.set(...p[2]); }
       else if (p[0] === 'bar') { m = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, p[3], 20), metal); m.rotation.x = Math.PI / 2; m.position.set(p[1], p[2], 0); }
       else { m = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, p[2], 12), metal); m.position.set(p[1], p[2] / 2, p[3]); }
@@ -73,6 +82,19 @@ function buildProps() {
   return root;
 }
 const showProp = (S, name) => S.props.children.forEach(g => { g.visible = g.name === name; });
+// anneaux « aux mains » : chaque anneau se pose autour de la main, sa sangle monte jusqu'au plafond
+const _hp = new THREE.Vector3(), _hq = new THREE.Vector3();
+function followHands(S) {
+  const g = S.props.children.find(o => o.visible && o.name === 'ringsH'); if (!g) return;
+  g.traverse(h => {
+    if (!h.userData.side) return;
+    // point de prise : entre le poignet et les articulations des doigts
+    S.bones['hand_' + h.userData.side].getWorldPosition(_hp); S.bones['middle_01_' + h.userData.side].getWorldPosition(_hq); _hp.lerp(_hq, .75);
+    const top = Math.max(_hp.y + .45, 3.0), cy = _hp.y + .07;
+    h.position.set(_hp.x, cy, _hp.z);
+    h.userData.strap.scale.y = top - cy - .104; h.userData.strap.position.y = (top - cy - .104) / 2 + .104;
+  });
+}
 
 // Réécrit la palette : gris neutre par couche, puis les muscles du mouvement en rouge (principaux) et orange (secondaires).
 const DEFAULT = { 0: [232, 226, 205], 1: [168, 164, 208], 2: [214, 219, 228], 3: [168, 164, 208] };
@@ -127,6 +149,7 @@ function frame(now) {
   if (!st.host || !st.cur) return;
   const m = st.cur, t = (now - st.t0) / 1000;
   if (m.clipData) applyClip(st, m.clipData, t % m.clipData.duration);
+  st.model.updateMatrixWorld(true); followHands(st);
   // La caméra vise le centre du corps (tête, bassin, mains, pieds) ; légèrement amortie pour ne pas trembler.
   st.model.updateMatrixWorld(true);
   const box = new THREE.Box3();
@@ -189,7 +212,7 @@ export async function renderStill(id, t, yaw = 1.15, size = 256) {
   if (clip) applyClip(S, clip, t); else applyPose(S, S.meta.poses[mv.pose]);
   showProp(S, mv.prop);
   paint(S, 'none', false);
-  S.model.updateMatrixWorld(true);
+  S.model.updateMatrixWorld(true); followHands(S);
   const box = new THREE.Box3(); S.bones.root.traverse(o => { if (o.isBone) box.expandByPoint(o.getWorldPosition(new THREE.Vector3())); });
   box.expandByScalar(.18); const c = box.getCenter(new THREE.Vector3()), d = box.getSize(new THREE.Vector3()).length();
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });

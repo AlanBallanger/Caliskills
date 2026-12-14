@@ -209,7 +209,9 @@ function treeLayout(rid) {
   const first = {}; ids.forEach(id => { if (!(fam[id] in first) || depth[id] < depth[first[fam[id]]]) first[fam[id]] = id; });
   HEAD[rid] = new Set(Object.values(first));
   // feuilles dans l'ordre du parcours : la plus grosse branche d'un nœud au milieu de ses enfants, la progression continue en ligne droite
-  const arrange = list => { const s = list.slice().sort((p, q) => size[q] - size[p] || (p < q ? -1 : 1)), out = []; s.forEach((c, i) => { if (i % 2) out.push(c); else out.unshift(c); }); return out; };
+  const isRing = id => /(^|-)(ring|rto|rings)(-|$)|iron-cross|maltese|victorian|azaryan/.test(id);
+  const arrange0 = list => { const s = list.slice().sort((p, q) => size[q] - size[p] || (p < q ? -1 : 1)), out = []; s.forEach((c, i) => { if (i % 2) out.push(c); else out.unshift(c); }); return out; };
+  const arrange = list => { const a = arrange0(list.filter(c => !isRing(c))), r = list.filter(isRing).sort((p, q) => (p < q ? -1 : 1)); return a.concat(r); };
   let slot = 0; const th0 = {}, roots = arrange(ids.filter(id => !par[id]));
   const walk = id => {
     const k = arrange(ch[id]);
@@ -304,12 +306,20 @@ export function radialMarkup(rid) {
 
   // Sous-groupes : une fine bordure arrondie autour de chaque compétence principale et de ses variations.
   const circ = (c, r) => Array.from({ length: 14 }, (_, i) => [c.x + r * Math.cos(i * Math.PI / 7), c.y + r * Math.sin(i * Math.PI / 7)]);
-  const groups = true ? '' : structure(rid).mains.filter(m => pos[m]).map(m => {
-    const P = pos[m], rm = sizeOf(rid, m);
-    let pts = circ(P, rm + 12);
-    (orbit[m] || []).forEach(id => { if (pos[id]) pts = pts.concat(circ(pos[id], sizeOf(rid, id) + 9)); });
-    pts.push([P.x - 30, P.y + rm + 40], [P.x + 30, P.y + rm + 40], [P.x, P.y + rm + 44]);
-    return `<path class="sgrp" data-lod=".5" d="${smoothPath(convexHull(pts))}"/>`;
+  const kidsOf = {}; Object.entries(TREE[rid] || {}).forEach(([c, par]) => { (kidsOf[par] ||= []).push(c); });
+  const ringy = id => /(^|-)(ring|rto|rings)(-|$)|iron-cross|maltese|victorian|azaryan/.test(id);
+  const groupSets = [];
+  Object.entries(kidsOf).forEach(([par, kids_]) => {
+    const rr = kids_.filter(ringy), oo = kids_.filter(c => !ringy(c));
+    if (rr.length >= 2) groupSets.push({ ids: rr, ring: true });
+    if (oo.length >= 3) groupSets.push({ ids: [par, ...oo], ring: false });
+  });
+  const groups = rid === 'prep' ? '' : groupSets.map(({ ids: gi, ring }) => {
+    const pp = gi.filter(i => pos[i]); if (pp.length < 2) return '';
+    let pts = []; pp.forEach(i => { pts = pts.concat(circ(pos[i], sizeOf(rid, i) + 11)); });
+    const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]), ext = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    if (ext > 330) return '';
+    return `<path class="sgrp${ring ? ' ringgrp' : ''}" data-lod=".5" d="${smoothPath(convexHull(pts))}"/>`;
   }).join('');
 
   // Bulle « bouton » : socle décalé pour le relief, disque, pictogramme, anneau de progression, badge d'état.
