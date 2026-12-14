@@ -127,9 +127,15 @@ const accOpen = new Set(['lv']);
 // Plus facile / plus dur : les prérequis à gauche, ce que la compétence débloque à droite.
 const thumb = id => hasPictogram(id) ? `<span class="th">${pictogram(id, 30)}</span>` : '';
 function ladder(id) {
-  const col = (cls, head, ids, empty) => `<div class="lcol ${cls}"><span class="lh">${head}</span>${ids.length ? ids.map((x, i) => `<button data-go="${x}" class="${i > 2 ? 'x' : ''}" style="--c:${REGION[regionOf[x]].color}">${thumb(x)}<span>${esc(byId[x].name)}</span></button>`).join('') : `<em>${empty}</em>`}${ids.length > 3 ? `<button class="more" data-more>+ ${ids.length - 3}</button>` : ''}</div>`;
-  return `<div class="ladder">${col('easy', 'Un peu plus simple ?', byId[id].prerequisites, 'Point de départ')}${col('hard', 'Plus difficile !', kids[id], 'Sommet de la branche')}</div>`;
+  // deux lignes fines, dépliées au toucher : plus simple (prérequis) puis plus difficile (ce que ça débloque)
+  const row = (cls, head, ids, empty) => {
+    const chev = '<svg class="cv" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+    if (!ids.length) return `<div class="lad ${cls} empty"><div class="ls"><b>${head}</b><small>${empty}</small></div></div>`;
+    return `<details class="lad ${cls}" data-lad="${cls}" ${ladOpen.has(cls) ? 'open' : ''}><summary class="ls"><b>${head}</b><small>${ids.length}</small>${chev}</summary><div class="ll">${ids.map(x => `<button data-go="${x}" style="--c:${REGION[regionOf[x]].color}">${thumb(x)}<span>${esc(byId[x].name)}</span></button>`).join('')}</div></details>`;
+  };
+  return `<div class="ladder">${row('easy', 'Un peu plus simple ?', byId[id].prerequisites, 'Point de départ')}${row('hard', 'Plus difficile !', kids[id], 'Sommet de la branche')}</div>`;
 }
+const ladOpen = new Set();
 // Section dépliable de la fiche (l'état ouvert/fermé est conservé d'une fiche à l'autre).
 const acc = (key, label, path, count, body) => `<details class="acc" data-acc="${key}" ${accOpen.has(key) ? 'open' : ''}><summary><span class="ai"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg></span><span class="at"><b>${label}</b><small>${esc(String(count))}</small></span><span class="cv"><svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></summary><div class="acc-body">${body}</div></details>`;
 function openSheet(id) {
@@ -143,9 +149,8 @@ function openSheet(id) {
     ${V3D_IDS.has(id) ? '<div class="v3dbox" id="v3dbox"><div class="v3d loading" id="v3d" aria-label="Démonstration 3D du mouvement"></div>' + muscleChips(id) + '</div>' : ''}
     <div class="grab" id="grab"></div>
     <div class="sheet-in" id="sheet-in">
-    <h2>${thumb(id)}<span>${esc(s.name)}</span></h2>
+    <div class="title-row"><h2>${thumb(id)}<span>${esc(s.name)}</span></h2><button class="goal-mini${isGoal ? ' on' : ''}" id="goal" aria-label="${isGoal ? 'Retirer des objectifs' : 'Ajouter aux objectifs'}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${isGoal ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<path d="M12 5v14M5 12h14"/>'}</svg>Objectifs</button></div>
     ${s.per_side ? '<div class="meta"><span class="pill alt">Par côté</span></div>' : ''}
-    <button class="goal-cta${isGoal ? ' on' : ''}" id="goal"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>${isGoal ? '' : '<path d="M12 1v3M12 20v3M1 12h3M20 12h3"/>'}</svg>${isGoal ? 'Dans mes objectifs · Retirer' : 'Ajouter aux objectifs'}</button>
     ${ladder(id)}
     ${acc('lv', 'Ma maîtrise', 'M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.4 6.8 19.2l1-5.9L3.5 9.2l5.9-.8z', `Niveau ${l} sur 3`, `<div class="levels">${[1, 2, 3].map(i => `<button class="lv ${l >= i ? 'on' : ''}" data-lv="${i}" ${ok ? '' : 'disabled'}>Niveau ${i}<small>${s.levels[i - 1]} ${unitLabel(s)}${s.per_side ? ' / côté' : ''}</small></button>`).join('')}</div>
     <p class="note"><b>Ce qui compte :</b> ${esc(G.guideOf(s).count)}</p>
@@ -167,7 +172,7 @@ function openSheet(id) {
   $('#goal').onclick = () => { if (!toggleGoal(id)) toast(`Vous avez déjà ${MAX_GOALS} objectifs`); openSheet(id); };
   $('#isolate')?.addEventListener('click', () => { focusGoal = id; selected = null; closeSheet(); if (route.name === 'region') { renderRegion(); } else go('#/r/' + regionOf[id] + '/' + id); });
   $('#close').onclick = closeSheet;
-  sheet.querySelectorAll('[data-more]').forEach(b => b.onclick = () => b.parentElement.classList.toggle('open'));
+  sheet.querySelectorAll('details.lad').forEach(d => d.addEventListener('toggle', () => { d.open ? ladOpen.add(d.dataset.lad) : ladOpen.delete(d.dataset.lad); }));
   sheet.querySelectorAll('[data-vid]').forEach(b => b.onclick = () => toast('Vidéo bientôt disponible'));
   sheet.querySelectorAll('details.acc').forEach(d => d.addEventListener('toggle', () => { d.open ? accOpen.add(d.dataset.acc) : accOpen.delete(d.dataset.acc); }));
   applyHighlight();
