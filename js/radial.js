@@ -106,7 +106,7 @@ function structure(rid) {
   });
   return (STRUCT[rid] = { mains, isMain, sat, orbit, links, set });
 }
-const orbitR = n => n <= 0 ? 0 : n <= 3 ? 49 : n <= 5 ? 51 : 54;          // rayon local de l'orbite
+const orbitR = n => n <= 0 ? 0 : n <= 3 ? 56 : n <= 5 ? 58 : 62;          // rayon local de l'orbite
 export const sizeOf = (rid, id) => rid === 'prep' ? PREP_R : structure(rid).isMain.has(id) ? MAIN_R : SAT_R;
 export const isMainSkill = (rid, id) => rid !== 'prep' && structure(rid).isMain.has(id);
 export const radialHas = rid => rid in CURATED || rid in FAMILIES;
@@ -217,6 +217,7 @@ function gridLayout(rid) {
 }
 // Autres régions : les compétences principales se rangent par palier (le plus difficile vers l'extérieur) en évitant de se chevaucher ;
 // leurs variations s'installent en orbite autour d'elles.
+const SPACE = 28;                                   // marge supplémentaire entre deux groupes
 function clusterLayout(rid) {
   const { mains, links, orbit } = structure(rid), c0 = cellCenter(rid), L3 = L();
   const d = dirv(rid), lr = Math.hypot(d.ux, d.uy * EY), ls = Math.hypot(d.vx, d.vy * EY);
@@ -228,19 +229,19 @@ function clusterLayout(rid) {
   const T = {}, P = {};
   Object.entries(byTier).forEach(([t, list]) => {
     list.sort((p, q) => ang[p] - ang[q]);
-    list.forEach((m, i) => { const l = (i - (list.length - 1) / 2) * 50 / ls; T[m] = cellPt(rid, (DD - AO) + 2 * AO * (.12 + (t - 1) * .19), l); P[m] = { ...T[m] }; });
+    list.forEach((m, i) => { const l = (i - (list.length - 1) / 2) * 64 / ls; T[m] = cellPt(rid, (DD - AO) + 2 * AO * (.12 + (t - 1) * .19), l); P[m] = { ...T[m] }; });
   });
   const poly = hexVerts(c0.x, c0.y, RO - 5), inward = poly.map((v, i) => { const w = poly[(i + 1) % 6], ex = w[0] - v[0], ey = w[1] - v[1], n = Math.hypot(ex, ey); let nx = -ey / n, ny = ex / n; if (nx * (c0.x - v[0]) + ny * (c0.y - v[1]) < 0) { nx = -nx; ny = -ny; } return { v, nx, ny }; });
-  const clamp = m => inward.forEach(({ v, nx, ny }) => { const dd = nx * (P[m].x - v[0]) + ny * (P[m].y - v[1]), need = clR(m) * .8; if (dd < need) { P[m].x += nx * (need - dd); P[m].y += ny * (need - dd); } });
+  const clamp = m => inward.forEach(({ v, nx, ny }) => { const dd = nx * (P[m].x - v[0]) + ny * (P[m].y - v[1]), need = clR(m) * .45; if (dd < need) { P[m].x += nx * (need - dd); P[m].y += ny * (need - dd); } });
   const sep = (gap) => { for (let i = 0; i < mains.length; i++) for (let j = i + 1; j < mains.length; j++) {
     const a = P[mains[i]], b = P[mains[j]], dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy) || .01, need = clR(mains[i]) + clR(mains[j]) + gap;
     if (dist < need) { const k = (need - dist) / 2 / dist; a.x -= dx * k; a.y -= dy * k; b.x += dx * k; b.y += dy * k; } } };
   for (let it = 0; it < 500; it++) {
     mains.forEach(m => { const dx = T[m].x - P[m].x, dy = T[m].y - P[m].y, al = dx * ux + dy * uy, px = dx - al * ux, py = dy - al * uy;
       P[m].x += .22 * al * ux + .04 * px; P[m].y += .22 * al * uy + .04 * py; });
-    sep(2); mains.forEach(clamp);
+    sep(SPACE); mains.forEach(clamp);
   }
-  for (let it = 0; it < 80; it++) { sep(2); mains.forEach(clamp); }
+  for (let it = 0; it < 80; it++) { sep(SPACE); mains.forEach(clamp); }
   const out = {};
   mains.forEach(m => {
     out[m] = { x: P[m].x, y: P[m].y };
@@ -326,7 +327,7 @@ export function radialMarkup(rid) {
   }).join('');
 
   // Bulle « bouton » : socle décalé pour le relief, disque, pictogramme, anneau de progression, badge d'état.
-  const nodes = ids.map(id => {
+  const nodes = ids.slice().sort((a, b) => isMainSkill(rid, a) - isMainSkill(rid, b)).map(id => {
     const s = byId[id], p = pos[id], st = status(id), l = level(id);
     const r = sizeOf(rid, id), main = isMainSkill(rid, id), picSize = r * 1.7, gap = main ? 4.5 : 3;
     const lines = wrap(s.name, 13).slice(0, 2);
