@@ -22,6 +22,13 @@ const CURATED = {
   ],
 };
 
+// Progressions : suites de compétences qui se suivent, rangées en ligne le long de l'axe vers l'extérieur (la plus facile au centre).
+const CHAINS = {
+  push: [['planche-lean', 'planche-tuck', 'planche-advanced-tuck', 'planche-straddle', 'planche', 'planche-push-up'], ['push-up', 'archer-push-up', 'one-arm-push-up']],
+};
+const chainOf = {};
+Object.entries(CHAINS).forEach(([rid, cs]) => cs.forEach((c, k) => c.forEach((id, i) => { (chainOf[rid] ||= {})[id] = { k, i, c }; })));
+
 // Autres régions : familles de mouvements [angle central, [compétences]] ; les angles sont répartis automatiquement sur chaque anneau.
 const FAMILIES = {
   pull: [
@@ -78,7 +85,7 @@ function structure(rid) {
   if (STRUCT[rid]) return STRUCT[rid];
   buildCurated();
   const ids = CURATED[rid].map(c => c[0]), set = new Set(ids);
-  const mains = rid === 'prep' ? ids.slice() : ids.filter(id => byId[id].landmark);
+  const mains = rid === 'prep' ? ids.slice() : ids.filter(id => byId[id].landmark || chainOf[rid]?.[id]);
   const isMain = new Set(mains), sat = {}, orbit = {};
   if (rid !== 'prep') {
     // une variation s'attache à la compétence principale la plus proche dans les prérequis (six variations au plus par orbite)
@@ -253,31 +260,39 @@ function gridLayout(rid) {
 }
 // Autres régions : les compétences principales se rangent par palier (le plus difficile vers l'extérieur) en évitant de se chevaucher ;
 // leurs variations s'installent en orbite autour d'elles.
-const SPACE = 28;                                   // marge supplémentaire entre deux groupes
+const SPACE = 28, CH_STEP = 1.3;                                   // marge supplémentaire entre deux groupes
 function clusterLayout(rid) {
   const { mains, links, orbit } = structure(rid), c0 = cellCenter(rid), L3 = L();
   const d = dirv(rid), lr = Math.hypot(d.ux, d.uy * EY), ls = Math.hypot(d.vx, d.vy * EY);
   const ux = d.ux * 1 / lr, uy = d.uy * EY / lr;                         // sens « vers l'extérieur » à l'écran
   const rad_ = m => (MAIN_R + 0) / L3, clR = m => { const n = orbit[m].length; return n ? (orbitR(n) + SAT_R + 4) / L3 : MAIN_R / L3 + 6; };
   // cibles
-  const byTier = {}; mains.forEach(m => (byTier[byId[m].tier] ||= []).push(m));
+  const ch = chainOf[rid] || {};
+  const byTier = {}; mains.forEach(m => { if (!(ch[m]?.i > 0)) (byTier[byId[m].tier] ||= []).push(m); });
   const ang = Object.fromEntries(CURATED[rid].map(([id, , a]) => [id, ((a - OLD_AXIS[rid]) % 360 + 540) % 360 - 180]));
   const T = {}, P = {};
   Object.entries(byTier).forEach(([t, list]) => {
     list.sort((p, q) => ang[p] - ang[q]);
-    list.forEach((m, i) => { const l = (i - (list.length - 1) / 2) * 64 / ls; T[m] = cellPt(rid, (DD - AO) + 2 * AO * (.12 + (t - 1) * .19), l); P[m] = { ...T[m] }; });
+    list.forEach((m, i) => { const l = (i - (list.length - 1) / 2) * 64 / ls; T[m] = cellPt(rid, (DD - AO) + 2 * AO * (.12 + (t - 1) * .19), l); T[m].lat = l; P[m] = { ...T[m] }; });
+  });
+  // les suites : même position latérale que leur premier maillon, régulièrement espacées vers l'extérieur
+  Object.values(ch).filter(e => e.i > 0).forEach(({ c, i }) => {
+    const m = c[i], f = c[0], n = c.length, t0 = byId[f].tier, t1 = Math.max(byId[c[n - 1]].tier, t0 + CH_STEP * (n - 1));
+    const tt = t0 + (t1 - t0) * i / (n - 1), lat = T[f].lat;
+    T[m] = cellPt(rid, (DD - AO) + 2 * AO * (.12 + (tt - 1) * .19), lat); P[m] = { ...T[m] };
   });
   const poly = hexVerts(c0.x, c0.y, RO - 5), inward = poly.map((v, i) => { const w = poly[(i + 1) % 6], ex = w[0] - v[0], ey = w[1] - v[1], n = Math.hypot(ex, ey); let nx = -ey / n, ny = ex / n; if (nx * (c0.x - v[0]) + ny * (c0.y - v[1]) < 0) { nx = -nx; ny = -ny; } return { v, nx, ny }; });
   const clamp = m => inward.forEach(({ v, nx, ny }) => { const dd = nx * (P[m].x - v[0]) + ny * (P[m].y - v[1]), need = clR(m) * .45; if (dd < need) { P[m].x += nx * (need - dd); P[m].y += ny * (need - dd); } });
   const sep = (gap) => { for (let i = 0; i < mains.length; i++) for (let j = i + 1; j < mains.length; j++) {
     const a = P[mains[i]], b = P[mains[j]], dx = b.x - a.x, dy = b.y - a.y, dist = Math.hypot(dx, dy) || .01, need = clR(mains[i]) + clR(mains[j]) + gap;
     if (dist < need) { const k = (need - dist) / 2 / dist; a.x -= dx * k; a.y -= dy * k; b.x += dx * k; b.y += dy * k; } } };
+  const fix = () => mains.forEach(m => { if (ch[m]) P[m] = { ...T[m] }; });
   for (let it = 0; it < 500; it++) {
     mains.forEach(m => { const dx = T[m].x - P[m].x, dy = T[m].y - P[m].y, al = dx * ux + dy * uy, px = dx - al * ux, py = dy - al * uy;
       P[m].x += .22 * al * ux + .04 * px; P[m].y += .22 * al * uy + .04 * py; });
-    sep(SPACE); mains.forEach(clamp);
+    sep(SPACE); mains.forEach(clamp); fix();
   }
-  for (let it = 0; it < 80; it++) { sep(SPACE); mains.forEach(clamp); }
+  for (let it = 0; it < 80; it++) { sep(SPACE); mains.forEach(clamp); fix(); }
   const out = {};
   mains.forEach(m => {
     out[m] = { x: P[m].x, y: P[m].y };

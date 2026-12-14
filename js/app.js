@@ -4,7 +4,7 @@ import * as S from './state.js';
 import { REGION, FOND, TIER_NAMES, byId, kids, regionOf, store, level, status, setLevel, toggleGoal, goalSteps, closure, MASTER_LEVEL, UNLOCK_LEVEL, MAX_GOALS } from './state.js';
 import { mountRegion } from './region.js';
 import { createWorld } from './world.js';
-import { radialHas } from './radial.js';
+import { radialHas, curatedIds } from './radial.js';
 import { esc, icon } from './ui.js';
 import * as G from './guides.js';
 import { pictogram, hasPictogram } from './figures.js';
@@ -85,7 +85,9 @@ function worldChrome(rid) {
 // Pastille en bas à gauche : compteur de la catégorie zoomée, dans sa couleur.
 // Sans région : total des compétences maîtrisées, en or.
 function pill(rid) {
-  const st = rid ? S.regionStats(rid) : S.totalStats();
+  // seules les compétences affichées sur la carte comptent (les autres arrivent par lots)
+  const shown = rid && radialHas(rid) ? curatedIds(rid) : null;
+  const st = shown ? { done: shown.filter(i => S.level(i) >= S.MASTER_LEVEL).length, total: shown.length } : rid ? S.regionStats(rid) : S.totalStats();
   $('#pill-n').textContent = `${st.done} / ${st.total}`;
   $('#count-pill').style.setProperty('--c', rid ? meta(rid).color : 'var(--gold)');
 }
