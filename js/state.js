@@ -29,7 +29,7 @@ export async function loadData() {
   skills.forEach(s => {
     const isolated = !s.prerequisites.length && !kids[s.id].length;
     regionOf[s.id] = isolated ? 'prep'
-      : /handstand/i.test(s.id) ? 'balance'
+      : /handstand/i.test(s.id) || (s.category === 'push' && /headstand|forearm-stand|shoulder-stand|frog-?stand|elbow-lever|press/.test(s.id)) ? 'balance'   // l'équilibre : appuis renversés, presses, frog stand, elbow lever
       : s.category;
   });
   // Profondeur : longueur de la plus longue chaîne de prérequis jusqu'à la compétence (1 = point de départ).
