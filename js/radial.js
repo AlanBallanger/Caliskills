@@ -162,13 +162,13 @@ const hw = s => RO * (.5 + .5 * (1 - Math.abs(2 * s - 1))) - 13;   // demi-large
 const HUBPOS = {}, BOX = {};
 // Positions absolues (unités accueil), par palier : les compétences gardent l'ordre de leur famille et se répartissent dans le secteur.
 const ROWPOS = {};
-const BLOB = {}, PULL = .76;      // PULL : part de la distance au centre conservée
+const BLOB = {}, PULL = .76, PX = .98, PYS = .92, PY = .6;      // PULL : part de la distance au centre conservée
 function hubLayout(rid) {
   if (HUBPOS[rid]) return HUBPOS[rid];
   buildCurated();
   const out = HUBPOS[rid] = rid === 'prep' ? gridLayout(rid) : clusterLayout(rid);
   // les régions se rapprochent du centre (translation rigide : leur disposition interne ne change pas)
-  const c0 = cellCenter(rid), dx = -(1 - PULL) * (c0.x - HUB_C.x), dy = -(1 - PULL) * (c0.y - HUB_C.y);
+  const c0 = cellCenter(rid), dx = -(1 - PX) * (c0.x - HUB_C.x), dy = -(1 - (rid === "prep" || rid === "balance" ? PY : PYS)) * (c0.y - HUB_C.y);
   Object.values(out).forEach(p => { p.x += dx; p.y += dy; });
   // contour arrondi qui épouse les compétences (et le nom des principales)
   const pts = [];
