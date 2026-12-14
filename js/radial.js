@@ -104,7 +104,7 @@ let SEPARATED = false;
 function hubLayout(rid) {
   if (!SEPARATED) {
     SEPARATED = true;
-    const all = Object.keys(CELL_DIR); all.forEach(baseLayout); separate(all);
+    const all = Object.keys(CELL_DIR); all.forEach(baseLayout);
   }
   return HUBPOS[rid];
 }
@@ -140,22 +140,22 @@ function separate(all) {
 function baseLayout(rid) {
   buildCurated();
   const out = HUBPOS[rid] = rid === 'prep' ? gridLayout(rid) : treeLayout(rid);
-  // les régions se rapprochent du centre (translation rigide : leur disposition interne ne change pas)
-  const c0 = cellCenter(rid), dx = -(1 - PX) * (c0.x - HUB_C.x), dy = -(1 - (rid === "prep" || rid === "balance" ? PY : PYS)) * (c0.y - HUB_C.y);
-  Object.values(out).forEach(p => { p.x += dx; p.y += dy; });
-  if (GEO[rid]) { GEO[rid].cx += dx; GEO[rid].cy += dy; }
-  // contour arrondi qui épouse les compétences (et le nom des principales)
-  const pts = [];
-  Object.entries(out).forEach(([id, p]) => {
-    const r = sizeOf(rid, id) / L() + 13;
-    for (let k = 0; k < 14; k++) { const a = k * Math.PI / 7; pts.push([p.x + r * Math.cos(a), p.y + r * Math.sin(a)]); }
-    if (rid === 'prep' || isMainSkill(rid, id)) { const yb = p.y + (sizeOf(rid, id) + 30) / L(); pts.push([p.x - 16, yb], [p.x + 16, yb]); }
-  });
-  let h = convexHull(pts);
-  for (let it = 0; it < 3; it++) h = h.flatMap((p, i) => { const q = h[(i + 1) % h.length]; return [[.75 * p[0] + .25 * q[0], .75 * p[1] + .25 * q[1]], [.25 * p[0] + .75 * q[0], .25 * p[1] + .75 * q[1]]]; });   // coins arrondis
+  let h;
+  if (rid === 'prep') {
+    // contour arrondi qui épouse les compétences
+    const pts = [];
+    Object.entries(out).forEach(([id, p]) => {
+      const r = sizeOf(rid, id) / L() + 13;
+      for (let k = 0; k < 14; k++) { const a = k * Math.PI / 7; pts.push([p.x + r * Math.cos(a), p.y + r * Math.sin(a)]); }
+      const yb = p.y + (sizeOf(rid, id) + 30) / L(); pts.push([p.x - 16, yb], [p.x + 16, yb]);
+    });
+    h = convexHull(pts);
+    for (let it = 0; it < 3; it++) h = h.flatMap((p, i) => { const q = h[(i + 1) % h.length]; return [[.75 * p[0] + .25 * q[0], .75 * p[1] + .25 * q[1]], [.25 * p[0] + .75 * q[0], .25 * p[1] + .75 * q[1]]]; });
+  } else h = globalTree().polys[rid];
   BLOB[rid] = h;
   const xs = h.map(q => q[0]), ys = h.map(q => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   BOX[rid] = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 };
+  if (rid !== 'prep') { const b = globalTree().boxes[rid]; BOX[rid] = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, w: b.x1 - b.x0, h: (b.y1 - b.y0) / 1 }; }
   return out;
 }
 function convexHull(P) {
@@ -194,17 +194,17 @@ function gridLayout(rid) {
 const STEP = 66, TARGET = 280, ARCW = { big: 100, mid: 66, small: 50 }, RISE = .95;
 const TREE = {}, SC = {}, GEO = {};   // prérequis principal ; échelle de la région ; géométrie des secteurs de famille
 const TAU = 2 * Math.PI, norm = a => ((a % TAU) + TAU) % TAU;
-function treeLayout(rid) {
-  const ids = CURATED[rid].map(c => c[0]), set = new Set(ids), c0 = cellCenter(rid), arcOf = id => ARCW[sizeClass(rid, id)];
-  // Éventail tourné à l'opposé du centre global : les débutants près du centre du monde, les avancés vers l'extérieur.
-  const FAN = FAN_W, DIR = rad(CELL_DIR[rid]);
+// Carte globale d'un seul tenant : cinq secteurs de 60° autour du centre (Préparation occupe le sixième, en haut),
+// le rayon est la difficulté — le même anneau pour toutes les régions —, et chaque famille de mouvements a sa sous-zone dans son secteur.
+const RW0 = 72, RMAXW = 215, SECT = rad(60), GAPA = rad(3);
+let GLOBAL = null;
+function treeCtx(rid) {
+  const ids = CURATED[rid].map(c => c[0]), set = new Set(ids), arcOf = id => ARCW[sizeClass(rid, id)];
   const fam = {}; ids.forEach(id => { fam[id] = familyIndex(rid, id); });
   const prs = id => byId[id].prerequisites.filter(p => set.has(p));
   const sameFam = id => prs(id).filter(p => fam[p] === fam[id]);
-  // niveau de difficulté : le palier, relevé derrière les prérequis de la même famille pour que la progression avance vers l'extérieur
   const lev = {}, lv = id => lev[id] ?? (lev[id] = Math.min(byId[id].tier + 2.2, Math.max(byId[id].tier, ...sameFam(id).map(p => lv(p) + RISE))));
   ids.forEach(lv);
-  // prérequis principal (même famille, le plus difficile) et enfants
   const par = TREE[rid] = {}, ch = {}; ids.forEach(id => { ch[id] = []; });
   ids.forEach(id => { const ps = sameFam(id); if (!ps.length) return; const p = ps.slice().sort((a, b) => lev[b] - lev[a] || (a < b ? -1 : 1))[0]; par[id] = p; ch[p].push(id); });
   const size = {}, sz = id => size[id] || (size[id] = 1 + ch[id].reduce((t, c) => t + sz(c), 0));
@@ -212,59 +212,84 @@ function treeLayout(rid) {
   const isRing = id => /(^|-)(ring|rto|rings)(-|$)|iron-cross|maltese|victorian|azaryan/.test(id);
   const arrange0 = list => { const s = list.slice().sort((p, q) => size[q] - size[p] || (p < q ? -1 : 1)), out = []; s.forEach((c, i) => { if (i % 2) out.push(c); else out.unshift(c); }); return out; };
   const arrange = list => arrange0(list.filter(c => !isRing(c))).concat(list.filter(isRing).sort());
-  // feuilles de chaque famille, dans l'ordre du parcours
   const F = (FAMILIES[rid] || []).map(() => []); ids.forEach(id => F[fam[id]].push(id));
   const th0 = {}, slots = F.map(() => 0);
   F.forEach((members, f) => {
     let slot = 0; const walk = id => { const k = arrange(ch[id]); if (!k.length) { th0[id] = slot++; return; } k.forEach(walk); th0[id] = k.length % 2 ? th0[k[(k.length - 1) / 2]] : (th0[k[0]] + th0[k[k.length - 1]]) / 2; };
     arrange(members.filter(id => !par[id])).forEach(walk); slots[f] = Math.max(1, slot);
   });
-  // rayon de chaque niveau ; largeur angulaire de chaque famille d'après son nombre de feuilles
-  const levels = [...new Set(ids.map(id => Math.round(lev[id] * 10) / 10))].sort((p, q) => p - q);
-  const key = id => Math.round(lev[id] * 10) / 10;
-  let SS = STEP; const RL = {};
-  const radii = () => {   // rayon de chaque niveau : au moins l'écart de base, et assez de circonférence pour ses ronds
-    let prev = 0;
-    levels.forEach(L => { const need = ids.filter(id => key(id) === L).reduce((t, id) => t + arcOf(id), 0) / TAU; RL[L] = Math.max(70 + (L - 1) * SS, need * 1.02, prev + 44); prev = RL[L]; });
-  };
-  const Rnear = L => { let best = levels[0]; levels.forEach(x => { if (Math.abs(x - L) < Math.abs(best - L)) best = x; }); return RL[best]; };
-  const Rof = L => RL[Math.round(L * 10) / 10] ?? Rnear(L);
-  radii();
-  const widths = () => F.map((m, f) => m.length ? Math.max(.1, slots[f] * 58 / Rnear(3.2)) : 0);
-  for (; SS < 700; SS += 4) { radii(); if (widths().reduce((t, w) => t + w + .05, 0) <= FAN) break; }
-  const W = widths(), slack = (FAN - W.reduce((t, w) => t + w, 0)) / (W.filter(w => w).length || 1);
-  const th = {}, mid = {}; let a = DIR - FAN / 2;
-  F.forEach((m, f) => {
-    if (!m.length) return;
-    const start = a, w = W[f] + slack; a += w; mid[f] = start + w / 2;
-    m.forEach(id => { th[id] = start + w * ((th0[id] + .5) / slots[f]); });
-  });
-  // chaque anneau : on garde l'ordre, on écarte juste ce qui se touche (moyennes par blocs)
-  const rings = {}; ids.forEach(id => { (rings[Math.round(lev[id] * 10) / 10] ||= []).push(id); });
-  Object.entries(rings).forEach(([L, list]) => {
-    const R = Rof(+L), L2 = list.slice().sort((p, q) => th[p] - th[q]); if (L2.length < 2) return;
-    let cut = 0, big = -1; L2.forEach((id, i) => { const g = norm(th[L2[(i + 1) % L2.length]] - th[id]); if (g > big) { big = g; cut = (i + 1) % L2.length; } });
-    const O = L2.slice(cut).concat(L2.slice(0, cut)), g = O.map(id => arcOf(id) / R), base = th[O[0]];
-    const t = O.map(id => norm(th[id] - base)); let acc = 0; const off = O.map((id, i) => { if (i) acc += (g[i - 1] + g[i]) / 2; return acc; });
-    const z = t.map((v, i) => v - off[i]), blocks = [];
-    z.forEach(v => { blocks.push({ s: v, n: 1 }); while (blocks.length > 1 && blocks[blocks.length - 2].s / blocks[blocks.length - 2].n > blocks[blocks.length - 1].s / blocks[blocks.length - 1].n) { const b = blocks.pop(), p = blocks.pop(); blocks.push({ s: p.s + b.s, n: p.n + b.n }); } });
-    const y = []; blocks.forEach(b => { for (let k = 0; k < b.n; k++) y.push(b.s / b.n); });
-    O.forEach((id, i) => { th[id] = base + y[i] + off[i]; });
-  });
-  const Rmax = Math.max(...Object.values(RL)), k = L(), f = SC[rid] = Math.min(1, TARGET / Rmax);
-  const out = {}, sh = ORIG * Rmax * f, o0 = { x: c0.x - sh * Math.cos(DIR) / k, y: c0.y - EY * sh * Math.sin(DIR) / k };
-  ids.forEach(id => { const r = Rof(lev[id]) * f; out[id] = { x: o0.x + r * Math.cos(th[id]) / k, y: o0.y + EY * r * Math.sin(th[id]) / k }; });
-  // secteurs de famille : borne en rayon et en angle (marge d'un rond)
-  const groups = [];
-  F.forEach((m, fi) => {
-    if (m.length < 2) return;
-    const rs = m.map(id => Rof(lev[id]) * f), as_ = m.map(id => mid[fi] + ((th[id] - mid[fi] + 3 * Math.PI) % TAU - Math.PI));
-    groups.push({ name: FAMILIES[rid][fi][0], ids: m, r0: Math.min(...rs), r1: Math.max(...rs), a0: Math.min(...as_), a1: Math.max(...as_) });
-  });
-  GEO[rid] = { cx: o0.x, cy: o0.y, groups };
-  BOX[rid] = { ...c0, w: 2 * RO, h: SQ3 * RO * EY };
-  return out;
+  const isPar = new Set(Object.values(par)), leaves = F.map(m => m.filter(id => !isPar.has(id)));
+  return { rid, ids, fam, lev, par, F, th0, slots, arcOf, leaves, key: id => Math.round(lev[id] * 10) / 10 };
 }
+function globalTree() {
+  if (GLOBAL) return GLOBAL;
+  buildCurated();
+  const regs = ['pull', 'core', 'balance', 'legs', 'push'], C = regs.map(treeCtx), k = L();
+  // secteurs proportionnels au nombre de compétences, à partir du bord droit de Préparation (300°) en tournant dans le sens horaire
+  const wt = C.map(c => Math.pow(c.ids.length, .85)), wsum = wt.reduce((t, w) => t + w, 0), DIRS = {}, FANS = {};
+  let a0 = rad(300);
+  C.forEach((c, i) => { const w = rad(300) * wt[i] / wsum; DIRS[c.rid] = a0 + w / 2; FANS[c.rid] = w - GAPA; a0 += w; });
+  const levels = [...new Set(C.flatMap(c => c.ids.map(c.key)))].sort((p, q) => p - q), Lmax = levels[levels.length - 1];
+  const SSw = (RMAXW - RW0) / Math.max(1, Lmax - 1);
+  let f = .9, RL = {}, ok = false;
+  const radii = f => {
+    let prev = RW0 - 44 * f / k; const R = {};
+    levels.forEach(Lv => {
+      const need = Math.max(...C.map(c => c.ids.filter(id => c.key(id) === Lv).reduce((t, id) => t + c.arcOf(id) * f / k, 0) / FANS[c.rid])) * 1.15;
+      R[Lv] = Math.max(RW0 + (Lv - 1) * SSw, need, prev + 44 * f / k); prev = R[Lv];
+    });
+    return R;
+  };
+  const near = (R, Lv) => { let b = levels[0]; levels.forEach(x => { if (Math.abs(x - Lv) < Math.abs(b - Lv)) b = x; }); return R[b]; };
+  const famW = (c, i, f, R) => { const ls = c.leaves[i].length ? c.leaves[i] : c.F[i], mr = ls.reduce((t, id) => t + (R[c.key(id)] ?? near(R, c.lev[id])), 0) / ls.length; return Math.max(.05, c.slots[i] * 58 * f / k / mr); };
+  for (; f > .04; f *= .97) {
+    RL = radii(f);
+    if (RL[Lmax] > RMAXW * 1.12) continue;
+    if (C.every(c => c.F.reduce((t, m, i) => t + (m.length ? famW(c, i, f, RL) : 0), 0) <= FANS[c.rid])) { ok = true; break; }
+  }
+  const out = {}, polys = {}, boxes = {};
+  C.forEach(c => {
+    const { rid, ids, fam, lev, par, F, th0, slots, arcOf, key } = c, DIR = DIRS[rid], FANR = FANS[rid];
+    SC[rid] = f;
+    const Rof = Lv => RL[Math.round(Lv * 10) / 10] ?? near(RL, Lv);
+    const W = F.map((m, i) => m.length ? famW(c, i, f, RL) : 0), nf = W.filter(w => w).length || 1;
+    const slack = (FANR - W.reduce((t, w) => t + w, 0)) / nf;
+    const th = {}, mid = {}; let a = DIR - FANR / 2;
+    F.forEach((m, i) => { if (!m.length) return; const start = a, w = W[i] + slack; a += w; mid[i] = start + w / 2; m.forEach(id => { th[id] = start + w * ((th0[id] + .5) / slots[i]); }); });
+    const rings = {}; ids.forEach(id => { (rings[key(id)] ||= []).push(id); });
+    Object.entries(rings).forEach(([Lv, list]) => {
+      const R = Rof(+Lv), L2 = list.slice().sort((p, q) => th[p] - th[q]); if (L2.length < 2) return;
+      const g = L2.map(id => arcOf(id) * f / k / R), t = L2.map(id => th[id] - th[L2[0]]); let acc = 0;
+      const off = L2.map((id, i) => { if (i) acc += (g[i - 1] + g[i]) / 2; return acc; });
+      const z = t.map((v, i) => v - off[i]), blocks = [];
+      z.forEach(v => { blocks.push({ s: v, n: 1 }); while (blocks.length > 1 && blocks[blocks.length - 2].s / blocks[blocks.length - 2].n > blocks[blocks.length - 1].s / blocks[blocks.length - 1].n) { const b = blocks.pop(), p = blocks.pop(); blocks.push({ s: p.s + b.s, n: p.n + b.n }); } });
+      const y = []; blocks.forEach(b => { for (let q = 0; q < b.n; q++) y.push(b.s / b.n); });
+      let ths = L2.map((id, i) => th[L2[0]] + y[i] + off[i]);
+      // reste dans le secteur : on recentre si l'étalement déborde
+      const lo = DIR - FANR / 2 + g[0] / 2, hi = DIR + FANR / 2 - g[g.length - 1] / 2, sh = ths[0] < lo ? lo - ths[0] : ths[ths.length - 1] > hi ? hi - ths[ths.length - 1] : 0;
+      L2.forEach((id, i) => { th[id] = ths[i] + sh; });
+    });
+    out[rid] = {}; ids.forEach(id => { const r = Rof(lev[id]); out[rid][id] = { x: HUB_C.x + r * Math.cos(th[id]), y: HUB_C.y + EY * r * Math.sin(th[id]) }; });
+    const groups = [];
+    F.forEach((m, fi) => { if (m.length < 2) return; const as_ = m.map(id => th[id]); groups.push({ name: FAMILIES[rid][fi][0], ids: m, r0: 0, r1: 0, a0: Math.min(...as_), a1: Math.max(...as_) }); });
+    GEO[rid] = { cx: HUB_C.x, cy: HUB_C.y, groups };
+    // zone du secteur : couronne de 60° (angles légèrement arrondis par la courbe)
+    const half = FANR / 2 + GAPA / 2 - rad(1.4), r0 = RW0 - 15, r1 = Math.max(...ids.map(id => Rof(lev[id]))) + 24, n = 14, m = 10;
+    const pt = (r, t) => [HUB_C.x + r * Math.cos(t), HUB_C.y + EY * r * Math.sin(t)];
+    let P = [];
+    for (let i = 0; i < n; i++) P.push(pt(r1, DIR - half + 2 * half * i / n));
+    for (let i = 0; i < m; i++) P.push(pt(r1 + (r0 - r1) * i / m, DIR + half));
+    for (let i = 0; i < n; i++) P.push(pt(r0, DIR + half - 2 * half * i / n));
+    for (let i = 0; i < m; i++) P.push(pt(r0 + (r1 - r0) * i / m, DIR - half));
+    for (let it = 0; it < 2; it++) P = P.flatMap((p, i) => { const q = P[(i + 1) % P.length]; return [[.75 * p[0] + .25 * q[0], .75 * p[1] + .25 * q[1]], [.25 * p[0] + .75 * q[0], .25 * p[1] + .75 * q[1]]]; });
+    polys[rid] = P;
+    const nb = ids.map(id => { const q = out[rid][id], rr = (sizeOf0(rid, id, f) + 4) ; return [q.x - rr, q.y - rr * EY, q.x + rr, q.y + rr * EY]; });
+    boxes[rid] = { x0: Math.min(...nb.map(b => b[0])) - 8, y0: Math.min(...nb.map(b => b[1])) - 8, x1: Math.max(...nb.map(b => b[2])) + 8, y1: Math.max(...nb.map(b => b[3])) + 22 };
+  });
+  return (GLOBAL = { out, polys, boxes, f, ok });
+}
+const sizeOf0 = (rid, id, f) => CLASS_R[sizeClass(rid, id)] * f / L();
+function treeLayout(rid) { return globalTree().out[rid]; }
 // Emplacement de l'étiquette de région : l'endroit de la cellule le plus éloigné des compétences clés (visibles de loin).
 const inPoly = (pt, v) => { let c = false; for (let i = 0, j = v.length - 1; i < v.length; j = i++) if (((v[i][1] > pt[1]) !== (v[j][1] > pt[1])) && pt[0] < (v[j][0] - v[i][0]) * (pt[1] - v[i][1]) / (v[j][1] - v[i][1]) + v[i][0]) c = !c; return c; };
 const LABEL = {};

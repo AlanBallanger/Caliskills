@@ -39,7 +39,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
   let hubCache = null; const hubParts = () => hubCache || (hubCache = [...hubL.children].filter(e => !e.matches('.center, defs')));
   let lastHub = -1, lastRing = -1, lastFs = '', lastZoom = '', lastFar = '';
   function apply() {
-    const k = st.k, r = k / ZOOM, ls = localScale(), far = r < .55;
+    const k = st.k, r = .4 + .6 * (k - 1) / Math.max(.3, ZOOM - 1), ls = localScale(), far = r < .55;   // 0,4 à l'accueil, 1 quand une région remplit l'écran
     cam.setAttribute('transform', `translate(${st.x.toFixed(2)} ${st.y.toFixed(2)}) scale(${k.toFixed(4)})`);
     // La plaque de catégorie s'efface en zoomant ; les compétences clés restent à leur place, les autres apparaissent autour.
     const hubOp = 1 - smooth((r - .5) / .3), ringOp = smooth((r - .5) / .35);
