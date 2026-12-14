@@ -132,7 +132,7 @@ export const keyIds = rid => KEYSET[rid] || (KEYSET[rid] = (KEY[rid] || []).filt
 export const isKey = (rid, id) => keyIds(rid).includes(id);
 // Zoom relatif (zoom courant / zoom de la région) à partir duquel une compétence apparaît ; -1 : toujours visible.
 const THR = [0, .5, .56, .62, .68, .74];
-export const lodOf = (rid, id) => isKey(rid, id) ? -1 : (rid === 'prep' || structure(rid).isMain.has(id)) ? .5 : .72;
+export const lodOf = (rid, id) => isKey(rid, id) ? -1 : (rid === 'prep' || structure(rid).isMain.has(id)) ? .5 : 1.15;
 const rad = a => a * Math.PI / 180;
 
 // Carte globale : un petit hexagone central et six hexagones autour, un par région, chacun face à un côté du central
@@ -340,7 +340,7 @@ export function radialMarkup(rid) {
       <circle class="track" r="${r + gap}"/>${progressArc(r + gap, l)}
       <circle class="diff" cx="${f(r * .72)}" cy="${f(r * .72)}" r="${main ? 6.5 : 4}" fill="${DIFF_COLOR[s.tier]}"><title>${TIER_LABEL[s.tier]}</title></circle>
       ${badge}
-      <text class="label" y="${r + 17}" text-anchor="middle">${lines.map((t, i) => `<tspan x="0" dy="${i ? 12.5 : 0}">${esc(t)}</tspan>`).join('')}</text>
+      <text class="label" y="${r + 17}" text-anchor="middle">${lines.map((t, i) => `<tspan x="0" dy="${i ? 1.1 : 0}em">${esc(t)}</tspan>`).join('')}</text>
     </g>`;
   }).join('');
 

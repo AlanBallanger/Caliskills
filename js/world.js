@@ -41,7 +41,9 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode }) {
       el.style.setProperty('--lod', o.toFixed(3)); el.classList.toggle('off', o < .12);
       grow(el, x, y, rad, key ? (far ? 10 : 13) : 9, key ? 5 : 3);
     }
-    regL.querySelectorAll('.rad').forEach(g => { g.style.opacity = r > .8 && st.rid && g.dataset.rid !== st.rid ? .16 : 1; });
+    regL.querySelectorAll('.rad').forEach(g => { const o = r > .8 && st.rid && g.dataset.rid !== st.rid; g.style.opacity = o ? .07 : 1; g.classList.toggle('other', !!o); });
+    // textes de taille constante à l'écran, quel que soit le zoom
+    const sk = ls * k; svg.style.setProperty('--fs', (Math.min(12.5, Math.max(9.5, 11.5 * sk)) / sk).toFixed(3) + 'px'); svg.style.setProperty('--fm', (Math.min(14, Math.max(11, 14 * sk)) / sk).toFixed(3) + 'px');
     svg.dataset.zoom = r >= 1.4 ? 'near' : 'mid'; svg.dataset.far = far ? 1 : 0;
   }
   function layout(snap = false) {

@@ -199,7 +199,7 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .rad .node { cursor: pointer; opacity: var(--lod, 1); }
 .rad .off { pointer-events: none; }
 .rad .node.dim { opacity: calc(var(--lod, 1) * .2); }
-.rad .node .base { fill: #0b0a24; }
+.rad .node .base { display: none; }
 .rad .node .body { fill: #353d86; stroke: #8590f0; stroke-width: 2.5; }
 .rad .node .rim { fill: none; stroke: #ffffff14; stroke-width: 1.5; }
 .rad .node .pic { opacity: .95; }
@@ -218,7 +218,8 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .rad .node .badge.ok circle { fill: #4fe08a; }
 .rad .node .check { fill: none; stroke: #0d3a1f; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .rad .node.sel .body { stroke: #fff; stroke-width: 3.5; }
-.rad .node .label { display: none; font-size: 11.5px; font-weight: 800; fill: #d6d2f7; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
+.rad .node .label { display: none; font-size: var(--fs, 11.5px); font-weight: 700; fill: #e4e2fb; stroke: none; pointer-events: none; }
+.rad.other .label { display: none !important; }
 .rad .node.rel .label, .rad .node.sel .label { fill: #fff; }
 .world[data-zoom=near] .rad .node .label { display: block; }
 .rad .node.sel .label, .rad .node.rel .label { display: block; }
@@ -248,7 +249,7 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 /* De loin, les compétences clés portent leur nom. */
 .rad .orbit { fill: none; stroke: #ffffff1c; stroke-width: 1.5; opacity: var(--lod, 1); pointer-events: none; }
 .world[data-far="1"] .rad .node .label { display: none !important; }
-.world[data-zoom=mid] .rad .node.main .label { display: block; font-size: 15px; paint-order: stroke; stroke: #14172e; stroke-width: 4px; stroke-linejoin: round; }
+.world[data-zoom=mid] .rad .node.main .label { display: block; font-size: var(--fm, 15px); }
 
 .rad { transition: opacity .35s; }
 
