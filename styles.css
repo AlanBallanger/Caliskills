@@ -40,7 +40,6 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .hub .zone { cursor: pointer; }
 .hub .z-glow { fill: none; stroke: currentColor; stroke-width: 8; opacity: .14; }
 .hub .z-face { fill: currentColor; fill-opacity: .17; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-opacity: .6; }
-.hub .mount { fill: #7f8fd0; opacity: .07; pointer-events: none; }
 .hub .sec-name { font-weight: 900; font-size: 17px; fill: #fff; pointer-events: none; }
 .hub .spoke.fond { stroke: var(--gold); }
 .hub .mini-link { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-dasharray: 2 5; stroke-linecap: round; opacity: .55; }

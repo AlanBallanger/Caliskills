@@ -8,7 +8,6 @@ export const SPOTS = new Proxy({}, { get: (_, rid) => ({ ...anchorOf(rid), minis
 
 // Zones : un hexagone vitré de la couleur de chaque région, autour d'un petit hexagone central.
 const SECTORS = ['push', 'pull', 'legs', 'core', 'balance', 'prep'];
-const MOUNTAINS = 'M-200 800V730L-90 672L-10 716L80 645L170 716L230 680L330 744L420 672L520 724L600 692V800Z';
 function zones() {
   return SECTORS.map(rid => {
     const st = regionStats(rid), col = REGION[rid].color, d = blobPath(rid);
@@ -34,7 +33,6 @@ export function hubMarkup() {
   const tot = totalStats(), C = HUB_C;
   return `
     <defs><radialGradient id="core-glow"><stop offset="0" stop-color="#ffc94d" stop-opacity=".3"/><stop offset="1" stop-color="#ffc94d" stop-opacity="0"/></radialGradient></defs>
-    <path class="mount" d="${MOUNTAINS}"/>
     ${zones()}
     <circle cx="${C.x}" cy="${C.y}" r="70" fill="url(#core-glow)" pointer-events="none"/>
     <g class="center" transform="translate(${C.x} ${C.y})">
