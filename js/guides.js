@@ -1,3 +1,4 @@
+import { BASES, MODS } from './guide-bases.js';
 // Contenu pédagogique d'une fiche : technique, erreurs, critères, entraînement, matériel, vidéos.
 // Le texte est écrit par famille de mouvements (reconnue à l'identifiant) ; quelques mouvements ont un texte propre.
 // Provisoire : à relire et affiner mouvement par mouvement.
@@ -149,14 +150,20 @@ export function equipmentOf(s) {
 }
 
 export function guideOf(s) {
+  const hit = BASES.find(([re]) => re.test(s.id));
   const fam = FAMILIES.find(([, re]) => re.test(s.id))?.[2];
-  const base = fam || {
-    steps: ['Mets-toi en position de départ et gaine ton corps.', 'Réalise le mouvement lentement, en gardant le contrôle.', 'Respire régulièrement et ne force pas sur la douleur.'],
-    mistakes: ['Aller trop vite : ralentis et garde le contrôle.', 'Compenser avec une autre partie du corps : recule d’une variante.'],
-    count: 'Mouvement complet, propre et contrôlé.',
-    train: ['Fais peu de séries, mais propres.'],
+  const base = hit ? hit[1] : fam ? { s: fam.steps, e: fam.mistakes, c: fam.count, t: fam.train[0] } : {
+    s: ['Mets-toi en position de départ et gaine ton corps.', 'Réalise le mouvement lentement, en gardant le contrôle.', 'Respire régulièrement et ne force pas sur la douleur.'],
+    e: ['Aller trop vite : ralentis et garde le contrôle.', 'Compenser avec une autre partie du corps : recule d’une variante.'],
+    c: 'Mouvement complet, propre et contrôlé.', t: 'Fais peu de séries, mais propres.',
   };
-  return { ...base, ...(OWN[s.id] || {}) };
+  const mods = MODS.filter(([re]) => re.test(s.id) && !(hit && re.source === 'one-arm' && hit[0].source.includes('one-arm'))).slice(0, 2).map(m => m[1]);
+  return {
+    steps: [...mods.map(m => m.s), ...base.s],
+    mistakes: [...base.e, ...mods.map(m => m.e)],
+    count: mods.length && mods[0].c ? `${base.c.replace(/\.$/, '')} — ${mods[0].c.charAt(0).toLowerCase()}${mods[0].c.slice(1)}` : base.c,
+    train: [base.t, ...(fam && !hit ? fam.train.slice(1) : [])],
+  };
 }
 
 // Plan d'entraînement selon l'unité et les paliers de la compétence.
