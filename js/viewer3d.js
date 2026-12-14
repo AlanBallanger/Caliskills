@@ -53,7 +53,13 @@ function buildProps() {
     const g = new THREE.Group(); g.name = name; g.visible = false;
     for (const p of parts) {
       let m;
-      if (p[0] === 'box') { m = new THREE.Mesh(new THREE.BoxGeometry(...p[1]), wood); m.position.set(...p[2]); }
+      if (p[0] === 'hbar') { // barre fixe : p = [type, hauteur, profondeur]
+        m = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, 1.3, 20), metal); m.rotation.z = Math.PI / 2; m.position.set(0, p[1], p[2]);
+        for (const sx of [-.65, .65]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, p[1], 12), metal); post.position.set(sx, p[1] / 2, p[2]); g.add(post); }
+      } else if (p[0] === 'pole') { // poteau vertical (drapeau) : p = [type, x, profondeur]
+        m = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 2.5, 16), metal); m.position.set(p[1], 1.25, p[2]);
+      }
+      else if (p[0] === 'box') { m = new THREE.Mesh(new THREE.BoxGeometry(...p[1]), wood); m.position.set(...p[2]); }
       else if (p[0] === 'bar') { m = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, p[3], 20), metal); m.rotation.x = Math.PI / 2; m.position.set(p[1], p[2], 0); }
       else { m = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, p[2], 12), metal); m.position.set(p[1], p[2] / 2, p[3]); }
       g.add(m);
