@@ -376,7 +376,7 @@ export function radialMarkup(rid) {
       <circle class="track" r="${r + gap}"/>${progressArc(r + gap, l)}
       <circle class="diff" cx="${f(r * .72)}" cy="${f(r * .72)}" r="${main ? 6.5 : 4}" fill="${DIFF_COLOR[s.tier]}"><title>${TIER_LABEL[s.tier]}</title></circle>
       ${badge}
-      <text class="label" y="${r + gap + 5}" dy="1em" text-anchor="middle">${lines.map((t, i) => `<tspan x="0"${i ? ' dy="1.1em"' : ''}>${esc(t)}</tspan>`).join('')}</text>
+      <text class="label" y="${r + gap + 1}" dy=".78em" text-anchor="middle">${lines.map((t, i) => `<tspan x="0"${i ? ' dy="1.1em"' : ''}>${esc(t)}</tspan>`).join('')}</text>
     </g>`;
   }).join('');
 
