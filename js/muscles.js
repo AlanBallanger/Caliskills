@@ -65,7 +65,7 @@ export const PROPS = {
   rings: [['ring', -.25, 2.396, 0, 3.0], ['ring', .25, 2.396, 0, 3.0]],   // anneaux du pipeline (setup rings : sangles de 50 cm sous 3 m)   // barre fixe du pipeline (setup pullup_bar)
   wall: [['box', [.9, 1.9, .05], [0, .95, .765]]],
   box: [['box', [.75, .45, .45], [0, .225, 1.15]]],
-  bars: [['bar', .25, 1.15, 1.3], ['bar', -.25, 1.15, 1.3], ['post', .25, 1.15, -.42], ['post', .25, 1.15, .42], ['post', -.25, 1.15, -.42], ['post', -.25, 1.15, .42]],
+  bars: [['bar', .3, 1.15, 1.3], ['bar', -.3, 1.15, 1.3], ['post', .3, 1.15, -.42], ['post', .3, 1.15, .42], ['post', -.3, 1.15, -.42], ['post', -.3, 1.15, .42]],
 };
 
 // --- Mouvements 3D supplémentaires (variantes et familles Push, équilibres, presses, préparation) ---

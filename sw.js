@@ -1,6 +1,6 @@
 // Hors ligne : l'enveloppe de l'app et les données sont mises en cache à l'installation.
 // Changer VERSION à chaque livraison pour renouveler le cache.
-const VERSION = 'caliskills-v79';
+const VERSION = 'caliskills-v80';
 const SHELL = ['./', './index.html', './styles.css', './manifest.webmanifest',
   './js/app.js', './js/state.js', './js/hub.js', './js/region.js', './js/layout.js', './js/ui.js', './js/world.js', './js/radial.js', './js/figures.js',
   './js/viewer3d.js', './js/muscles.js', './js/guides.js', './js/guide-bases.js', './vendor/jsm/loaders/GLTFLoader.js', './vendor/jsm/utils/BufferGeometryUtils.js', './vendor/jsm/libs/meshopt_decoder.module.js',

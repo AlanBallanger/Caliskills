@@ -3,7 +3,7 @@
 import { REGION, byId, kids, closure, level, status, regionOf, idsOf } from './state.js';
 import { pictogram, hasPictogram } from './figures.js';
 import { icon, wrap, esc } from './ui.js';
-import { BASES } from './guide-bases.js';
+import { FAMILIES, familyIndex } from './families.js';
 
 // { id, tier, angle en degrés (0 = droite, -90 = haut) }
 const CURATED = {
@@ -12,11 +12,11 @@ const CURATED = {
 };
 
 // Régions placées automatiquement : toutes leurs compétences, en arbre de progressions.
-const FAMILIES = { push: 1, pull: 1, core: 1, legs: 1, balance: 1 };
+const AUTO = { push: 1, pull: 1, core: 1, legs: 1, balance: 1 };
 let built = false;
 export function buildCurated() {
   if (built) return; built = true;
-  Object.keys(FAMILIES).forEach(rid => { CURATED[rid] = idsOf(rid).map(id => [id, byId[id].tier, 0]); });
+  Object.keys(AUTO).forEach(rid => { CURATED[rid] = idsOf(rid).map(id => [id, byId[id].tier, 0]); });
 }
 
 // Structure d'une région : les compétences principales (points de repère, grosses) et leurs variations (petites, en orbite autour d'elles).
@@ -46,7 +46,7 @@ function structure(rid) {
 }
 export const sizeOf = (rid, id) => rid === 'prep' ? PREP_R : CLASS_R[sizeClass(rid, id)] * (hubLayout(rid), SC[rid] || 1);
 export const isMainSkill = (rid, id) => rid !== 'prep' && structure(rid).isMain.has(id);
-export const radialHas = rid => rid in CURATED || rid in FAMILIES;
+export const radialHas = rid => rid in CURATED || rid in AUTO;
 export const curatedIds = rid => { buildCurated(); return (CURATED[rid] || []).map(c => c[0]); };
 const ringR = t => 104 + (t - 1) * 60;
 export const FIT_RADIUS = 210;   // unités locales pour RAD_HUB : 3 unités locales par unité accueil
@@ -122,7 +122,7 @@ function separate(all) {
     return best;   // pousse A dans (x, y) de o
   };
   const circle = Array.from({ length: 20 }, (_, i) => [HUB_C.x + 46 * Math.cos(i * Math.PI / 10), HUB_C.y + 46 * Math.sin(i * Math.PI / 10)]);
-  const move = (rid, dx, dy) => { HUBPOS[rid] && Object.values(HUBPOS[rid]).forEach(p => { p.x += dx; p.y += dy; }); BLOB[rid].forEach(q => { q[0] += dx; q[1] += dy; }); BOX[rid].x += dx; BOX[rid].y += dy; };
+  const move = (rid, dx, dy) => { if (GEO[rid]) { GEO[rid].cx += dx; GEO[rid].cy += dy; } HUBPOS[rid] && Object.values(HUBPOS[rid]).forEach(p => { p.x += dx; p.y += dy; }); BLOB[rid].forEach(q => { q[0] += dx; q[1] += dy; }); BOX[rid].x += dx; BOX[rid].y += dy; };
   for (let it = 0; it < 300; it++) {
     let moved = false;
     for (let i = 0; i < all.length; i++) {
@@ -142,6 +142,7 @@ function baseLayout(rid) {
   // les régions se rapprochent du centre (translation rigide : leur disposition interne ne change pas)
   const c0 = cellCenter(rid), dx = -(1 - PX) * (c0.x - HUB_C.x), dy = -(1 - (rid === "prep" || rid === "balance" ? PY : PYS)) * (c0.y - HUB_C.y);
   Object.values(out).forEach(p => { p.x += dx; p.y += dy; });
+  if (GEO[rid]) { GEO[rid].cx += dx; GEO[rid].cy += dy; }
   // contour arrondi qui épouse les compétences (et le nom des principales)
   const pts = [];
   Object.entries(out).forEach(([id, p]) => {
@@ -187,60 +188,77 @@ function gridLayout(rid) {
   BOX[rid] = { ...cellCenter(rid), w: 2 * RO, h: SQ3 * RO * EY };
   return out;
 }
-// Autres régions : un arbre de progressions, dessiné en rayons. Chaque compétence est reliée à son prérequis principal (même famille de
-// mouvements, puis le plus proche) ; la difficulté (longueur de la chaîne de prérequis) donne la distance au centre, les variantes d'une
-// même compétence se rangent de part et d'autre d'elle, et deux branches ne se croisent jamais.
-const STEP = 70, TARGET = 280, ARCW = { big: 104, mid: 66, small: 50 };
-const TREE = {}, SC = {}, HEAD = {};   // prérequis principal ; échelle de la région (l'ensemble est réduit pour tenir dans sa cellule, les ronds avec) ; têtes de famille
+// Autres régions : un secteur par famille de mouvements (pompes, dips, planche…), la difficulté donne la distance au centre :
+// plus on s'éloigne, plus c'est dur. Dans une famille, une progression part du centre en ligne droite et ses variantes sont à côté.
+const STEP = 66, TARGET = 280, ARCW = { big: 100, mid: 66, small: 50 }, RISE = .95;
+const TREE = {}, SC = {}, GEO = {};   // prérequis principal ; échelle de la région ; géométrie des secteurs de famille
 const TAU = 2 * Math.PI, norm = a => ((a % TAU) + TAU) % TAU;
-const familyOf = id => { const i = BASES.findIndex(b => b[0].test(id)); return i < 0 ? 'x:' + id.split('-')[0] : i; };
 function treeLayout(rid) {
   const ids = CURATED[rid].map(c => c[0]), set = new Set(ids), c0 = cellCenter(rid), arcOf = id => ARCW[sizeClass(rid, id)];
-  const pre = id => byId[id].prerequisites.filter(p => set.has(p));
-  const depth = {}, dep = id => depth[id] || (depth[id] = 1 + Math.max(0, ...pre(id).map(dep)));
-  ids.forEach(dep);
-  const stem = (a, b) => { const x = a.split('-'), y = b.split('-'); let n = 0; while (n < x.length && x[n] === y[n]) n++; return n; };
-  const fam = {}; ids.forEach(id => { fam[id] = familyOf(id); });
+  const fam = {}; ids.forEach(id => { fam[id] = familyIndex(rid, id); });
+  const prs = id => byId[id].prerequisites.filter(p => set.has(p));
+  const sameFam = id => prs(id).filter(p => fam[p] === fam[id]);
+  // niveau de difficulté : le palier, relevé derrière les prérequis de la même famille pour que la progression avance vers l'extérieur
+  const lev = {}, lv = id => lev[id] ?? (lev[id] = Math.min(byId[id].tier + 2.2, Math.max(byId[id].tier, ...sameFam(id).map(p => lv(p) + RISE))));
+  ids.forEach(lv);
+  // prérequis principal (même famille, le plus difficile) et enfants
   const par = TREE[rid] = {}, ch = {}; ids.forEach(id => { ch[id] = []; });
-  ids.forEach(id => { const ps = pre(id); if (!ps.length) return; const p = ps.slice().sort((a, b) => (fam[b] === fam[id]) - (fam[a] === fam[id]) || stem(b, id) - stem(a, id) || depth[b] - depth[a] || ps.indexOf(a) - ps.indexOf(b))[0]; par[id] = p; ch[p].push(id); });
+  ids.forEach(id => { const ps = sameFam(id); if (!ps.length) return; const p = ps.slice().sort((a, b) => lev[b] - lev[a] || (a < b ? -1 : 1))[0]; par[id] = p; ch[p].push(id); });
   const size = {}, sz = id => size[id] || (size[id] = 1 + ch[id].reduce((t, c) => t + sz(c), 0));
   ids.forEach(sz);
-  // têtes de famille : la compétence la plus facile de chaque famille
-  const first = {}; ids.forEach(id => { if (!(fam[id] in first) || depth[id] < depth[first[fam[id]]]) first[fam[id]] = id; });
-  HEAD[rid] = new Set(Object.values(first));
-  // feuilles dans l'ordre du parcours : la plus grosse branche d'un nœud au milieu de ses enfants, la progression continue en ligne droite
   const isRing = id => /(^|-)(ring|rto|rings)(-|$)|iron-cross|maltese|victorian|azaryan/.test(id);
   const arrange0 = list => { const s = list.slice().sort((p, q) => size[q] - size[p] || (p < q ? -1 : 1)), out = []; s.forEach((c, i) => { if (i % 2) out.push(c); else out.unshift(c); }); return out; };
-  const arrange = list => { const a = arrange0(list.filter(c => !isRing(c))), r = list.filter(isRing).sort((p, q) => (p < q ? -1 : 1)); return a.concat(r); };
-  let slot = 0; const th0 = {}, roots = arrange(ids.filter(id => !par[id]));
-  const walk = id => {
-    const k = arrange(ch[id]);
-    if (!k.length) { th0[id] = slot++; return; }
-    k.forEach(walk); th0[id] = k.length % 2 ? th0[k[(k.length - 1) / 2]] : (th0[k[0]] + th0[k[k.length - 1]]) / 2;
+  const arrange = list => arrange0(list.filter(c => !isRing(c))).concat(list.filter(isRing).sort());
+  // feuilles de chaque famille, dans l'ordre du parcours
+  const F = (FAMILIES[rid] || []).map(() => []); ids.forEach(id => F[fam[id]].push(id));
+  const th0 = {}, slots = F.map(() => 0);
+  F.forEach((members, f) => {
+    let slot = 0; const walk = id => { const k = arrange(ch[id]); if (!k.length) { th0[id] = slot++; return; } k.forEach(walk); th0[id] = k.length % 2 ? th0[k[(k.length - 1) / 2]] : (th0[k[0]] + th0[k[k.length - 1]]) / 2; };
+    arrange(members.filter(id => !par[id])).forEach(walk); slots[f] = Math.max(1, slot);
+  });
+  // rayon de chaque niveau ; largeur angulaire de chaque famille d'après son nombre de feuilles
+  const levels = [...new Set(ids.map(id => Math.round(lev[id] * 10) / 10))].sort((p, q) => p - q);
+  const key = id => Math.round(lev[id] * 10) / 10;
+  let SS = STEP; const RL = {};
+  const radii = () => {   // rayon de chaque niveau : au moins l'écart de base, et assez de circonférence pour ses ronds
+    let prev = 0;
+    levels.forEach(L => { const need = ids.filter(id => key(id) === L).reduce((t, id) => t + arcOf(id), 0) / TAU; RL[L] = Math.max(70 + (L - 1) * SS, need * 1.02, prev + 44); prev = RL[L]; });
   };
-  roots.forEach(walk);
-  const th = {}; ids.forEach(id => { th[id] = -Math.PI / 2 + TAU * (th0[id] + .5) / slot; });
-  // anneaux : assez de circonférence pour la couche la plus chargée
-  const D = Math.max(...ids.map(id => depth[id])), layers = Array.from({ length: D + 1 }, () => []);
-  ids.forEach(id => layers[depth[id]].push(id));
-  const Rl = [0]; let prev = 20;
-  for (let d = 1; d <= D; d++) { Rl[d] = Math.max(prev + (d === 1 ? 50 : STEP), layers[d].reduce((t, id) => t + arcOf(id), 0) / TAU); prev = Rl[d]; }
-  // chaque couche : on garde l'ordre, on écarte juste ce qui se touche (moyennes par blocs)
-  for (let d = 1; d <= D; d++) {
-    const L = layers[d].slice().sort((p, q) => th[p] - th[q]); if (L.length < 2) continue;
-    const gaps = L.map(id => arcOf(id) / Rl[d]);
-    // coupure au plus grand vide pour dérouler le cercle
-    let cut = 0, big = -1; L.forEach((id, i) => { const g = norm(th[L[(i + 1) % L.length]] - th[id]); if (g > big) { big = g; cut = (i + 1) % L.length; } });
-    const O = L.slice(cut).concat(L.slice(0, cut)), g = O.map(id => gaps[L.indexOf(id)]), base = th[O[0]];
+  const Rnear = L => { let best = levels[0]; levels.forEach(x => { if (Math.abs(x - L) < Math.abs(best - L)) best = x; }); return RL[best]; };
+  const Rof = L => RL[Math.round(L * 10) / 10] ?? Rnear(L);
+  radii();
+  const widths = () => F.map((m, f) => m.length ? Math.max(.1, slots[f] * 58 / Rnear(3.2)) : 0);
+  for (; SS < 700; SS += 4) { radii(); if (widths().reduce((t, w) => t + w + .05, 0) <= TAU) break; }
+  const W = widths(), slack = (TAU - W.reduce((t, w) => t + w, 0)) / (W.filter(w => w).length || 1);
+  const th = {}, mid = {}; let a = -Math.PI / 2;
+  F.forEach((m, f) => {
+    if (!m.length) return;
+    const start = a, w = W[f] + slack; a += w; mid[f] = start + w / 2;
+    m.forEach(id => { th[id] = start + w * ((th0[id] + .5) / slots[f]); });
+  });
+  // chaque anneau : on garde l'ordre, on écarte juste ce qui se touche (moyennes par blocs)
+  const rings = {}; ids.forEach(id => { (rings[Math.round(lev[id] * 10) / 10] ||= []).push(id); });
+  Object.entries(rings).forEach(([L, list]) => {
+    const R = Rof(+L), L2 = list.slice().sort((p, q) => th[p] - th[q]); if (L2.length < 2) return;
+    let cut = 0, big = -1; L2.forEach((id, i) => { const g = norm(th[L2[(i + 1) % L2.length]] - th[id]); if (g > big) { big = g; cut = (i + 1) % L2.length; } });
+    const O = L2.slice(cut).concat(L2.slice(0, cut)), g = O.map(id => arcOf(id) / R), base = th[O[0]];
     const t = O.map(id => norm(th[id] - base)); let acc = 0; const off = O.map((id, i) => { if (i) acc += (g[i - 1] + g[i]) / 2; return acc; });
     const z = t.map((v, i) => v - off[i]), blocks = [];
-    z.forEach(v => { blocks.push({ s: v, n: 1 }); while (blocks.length > 1 && blocks[blocks.length - 2].s / blocks[blocks.length - 2].n > blocks[blocks.length - 1].s / blocks[blocks.length - 1].n) { const b = blocks.pop(), a = blocks.pop(); blocks.push({ s: a.s + b.s, n: a.n + b.n }); } });
+    z.forEach(v => { blocks.push({ s: v, n: 1 }); while (blocks.length > 1 && blocks[blocks.length - 2].s / blocks[blocks.length - 2].n > blocks[blocks.length - 1].s / blocks[blocks.length - 1].n) { const b = blocks.pop(), p = blocks.pop(); blocks.push({ s: p.s + b.s, n: p.n + b.n }); } });
     const y = []; blocks.forEach(b => { for (let k = 0; k < b.n; k++) y.push(b.s / b.n); });
     O.forEach((id, i) => { th[id] = base + y[i] + off[i]; });
-  }
-  const k = L(), f = SC[rid] = Math.min(1, TARGET / Rl[D]);
+  });
+  const Rmax = Math.max(...Object.values(RL)), k = L(), f = SC[rid] = Math.min(1, TARGET / Rmax);
   const out = {};
-  ids.forEach(id => { const r = Rl[depth[id]] * f; out[id] = { x: c0.x + r * Math.cos(th[id]) / k, y: c0.y + EY * r * Math.sin(th[id]) / k }; });
+  ids.forEach(id => { const r = Rof(lev[id]) * f; out[id] = { x: c0.x + r * Math.cos(th[id]) / k, y: c0.y + EY * r * Math.sin(th[id]) / k }; });
+  // secteurs de famille : borne en rayon et en angle (marge d'un rond)
+  const groups = [];
+  F.forEach((m, fi) => {
+    if (m.length < 2) return;
+    const rs = m.map(id => Rof(lev[id]) * f), as_ = m.map(id => mid[fi] + ((th[id] - mid[fi] + 3 * Math.PI) % TAU - Math.PI));
+    groups.push({ name: FAMILIES[rid][fi][0], ids: m, r0: Math.min(...rs), r1: Math.max(...rs), a0: Math.min(...as_), a1: Math.max(...as_) });
+  });
+  GEO[rid] = { cx: c0.x, cy: c0.y, groups };
   BOX[rid] = { ...c0, w: 2 * RO, h: SQ3 * RO * EY };
   return out;
 }
@@ -306,20 +324,16 @@ export function radialMarkup(rid) {
 
   // Sous-groupes : une fine bordure arrondie autour de chaque compétence principale et de ses variations.
   const circ = (c, r) => Array.from({ length: 14 }, (_, i) => [c.x + r * Math.cos(i * Math.PI / 7), c.y + r * Math.sin(i * Math.PI / 7)]);
-  const kidsOf = {}; Object.entries(TREE[rid] || {}).forEach(([c, par]) => { (kidsOf[par] ||= []).push(c); });
-  const ringy = id => /(^|-)(ring|rto|rings)(-|$)|iron-cross|maltese|victorian|azaryan/.test(id);
-  const groupSets = [];
-  Object.entries(kidsOf).forEach(([par, kids_]) => {
-    const rr = kids_.filter(ringy), oo = kids_.filter(c => !ringy(c));
-    if (rr.length >= 2) groupSets.push({ ids: rr, ring: true });
-    if (oo.length >= 3) groupSets.push({ ids: [par, ...oo], ring: false });
-  });
-  const groups = rid === 'prep' ? '' : groupSets.map(({ ids: gi, ring }) => {
-    const pp = gi.filter(i => pos[i]); if (pp.length < 2) return '';
-    let pts = []; pp.forEach(i => { pts = pts.concat(circ(pos[i], sizeOf(rid, i) + 11)); });
-    const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]), ext = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-    if (ext > 330) return '';
-    return `<path class="sgrp${ring ? ' ringgrp' : ''}" data-lod=".5" d="${smoothPath(convexHull(pts))}"/>`;
+  // secteurs de famille : une zone arrondie par famille (portion de couronne), avec son nom
+  const geo = GEO[rid], ctr = geo ? toLocal(rid, { x: geo.cx, y: geo.cy }) : null;
+  const polar = (r, a) => [ctr.x + r * Math.cos(a), ctr.y + EY * r * Math.sin(a)];
+  const groups = (rid === 'prep' || !geo) ? '' : geo.groups.map(g => {
+    const pad = 34 * (SC[rid] || 1) + 10, pa = Math.min(.35, pad / Math.max(g.r1, 60));
+    const r0 = Math.max(0, g.r0 - pad), r1 = g.r1 + pad, a0 = g.a0 - pa, a1 = g.a1 + pa, n = Math.max(6, Math.ceil((a1 - a0) / .08)), pts = [];
+    for (let i = 0; i <= n; i++) pts.push(polar(r1, a0 + (a1 - a0) * i / n));
+    for (let i = n; i >= 0; i--) pts.push(polar(r0, a0 + (a1 - a0) * i / n));
+    const mid = polar(r1 + 22, (g.a0 + g.a1) / 2);
+    return `<path class="sgrp" data-lod=".5" d="M${pts.map(q => f(q[0]) + ' ' + f(q[1])).join('L')}Z"/><text class="famlab" x="${f(mid[0])}" y="${f(mid[1])}" text-anchor="middle" data-lod=".5">${esc(g.name)}</text>`;
   }).join('');
 
   // Bulle « bouton » : socle décalé pour le relief, disque, pictogramme, anneau de progression, badge d'état.
@@ -328,7 +342,7 @@ export function radialMarkup(rid) {
     const sc = rid === 'prep' ? 1 : SC[rid] || 1, r = sizeOf(rid, id) / sc, cls = sizeClass(rid, id), main = cls === 'big', picSize = r * 1.7, gap = main ? 5 : cls === 'mid' ? 4 : 3;
     const lines = wrap(s.name, 13).slice(0, 2);
     const badge = st === 'mastered' && main ? `<g class="badge ok" transform="translate(${f(r * .72)} ${f(-r * .72)})"><circle r="${f(Math.max(5, r * .25))}"/>${CHECK}</g>` : '';
-    return `<g class="node st-${st}${main ? ' landmark main' : rid === 'prep' ? ' main' : ' sat'} ${cls}${(HEAD[rid] || new Set()).has(id) ? ' head' : ''}" data-skill="${id}" data-lod="${lodOf(rid, id).toFixed(2)}" data-key="${isKey(rid, id) ? 1 : 0}" data-r="${f(r * sc)}" data-sc="${sc.toFixed(3)}" data-x="${f(p.x)}" data-y="${f(p.y)}" transform="translate(${f(p.x)} ${f(p.y)}) scale(${sc.toFixed(3)})" style="--c:${col};--d:${meta.deep};--sc:${sc.toFixed(3)};--lf:${main ? 17 : cls === 'mid' ? 11.5 : 8}px" role="button" aria-label="${esc(s.name)}">
+    return `<g class="node st-${st}${main ? ' landmark main' : rid === 'prep' ? ' main' : ' sat'} ${cls}" data-skill="${id}" data-lod="${lodOf(rid, id).toFixed(2)}" data-key="${isKey(rid, id) ? 1 : 0}" data-r="${f(r * sc)}" data-sc="${sc.toFixed(3)}" data-x="${f(p.x)}" data-y="${f(p.y)}" transform="translate(${f(p.x)} ${f(p.y)}) scale(${sc.toFixed(3)})" style="--c:${col};--d:${meta.deep};--sc:${sc.toFixed(3)};--lf:${main ? 17 : cls === 'mid' ? 11.5 : 8}px" role="button" aria-label="${esc(s.name)}">
       <circle class="base" cy="${f(r * .08)}" r="${r}"/>
       <circle class="body" r="${r}"/>
       <circle class="rim" r="${r - 1.5}"/>
@@ -340,5 +354,5 @@ export function radialMarkup(rid) {
     </g>`;
   }).join('');
 
-  return `<g class="rad" data-rid="${rid}" data-sc="${rid === 'prep' ? 1 : (SC[rid] || 1).toFixed(3)}">${rings}<g class="groups">${groups}</g><g class="edges">${edgeSvg}</g><g class="nodes">${nodes}</g></g>`;
+  return `<g class="rad" style="--sc:${rid === 'prep' ? 1 : (SC[rid] || 1).toFixed(3)}" data-rid="${rid}" data-sc="${rid === 'prep' ? 1 : (SC[rid] || 1).toFixed(3)}">${rings}<g class="groups">${groups}</g><g class="edges">${edgeSvg}</g><g class="nodes">${nodes}</g></g>`;
 }
