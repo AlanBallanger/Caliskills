@@ -433,3 +433,4 @@ body.has-stage .scrim { opacity: 1; }
 .gi-row { display: flex; align-items: center; gap: 14px; }
 .gi-row .gi { flex: none; }
 .gi-row span { border: 2px solid #3d6fe0; background: #1a2563; border-radius: 999px; padding: 10px 14px; font-size: 14px; font-weight: 800; }
+.zoom-dbg { position: absolute; left: 8px; bottom: 76px; margin: 0; padding: 6px 9px; background: #000a; color: #8dff8d; font: 11px/1.35 monospace; border-radius: 8px; pointer-events: none; z-index: 30; white-space: pre; }

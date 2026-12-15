@@ -38,8 +38,13 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit 
   const place = () => { const ls = localScale(); lodEls.forEach(e => { if (!e.skill || !e.rid) return; const [ax, ay] = anchor(e.rid); e.wx = ax + ls * e.x; e.wy = ay + ls * e.y; }); };
   let hubCache = null; const hubParts = () => hubCache || (hubCache = [...hubL.children].filter(e => !e.matches('.center, defs')));
   let lastHub = -1, lastRing = -1, lastFs = '', lastZoom = '', lastFar = '';
+  // Outil de debug : affiche le taux de zoom (Réglages → « Afficher le taux de zoom »).
+  let dbg = null;
+  const setDebug = on => { if (on && !dbg) { dbg = document.createElement('pre'); dbg.className = 'zoom-dbg'; host.appendChild(dbg); queueMicrotask(() => schedule()); } else if (!on && dbg) { dbg.remove(); dbg = null; } };
+  setDebug(localStorage.getItem('caliskills.dbg') === '1');
   function apply() {
     const k = st.k, r = .4 + .6 * (k - 1) / Math.max(.3, ZOOM - 1), ls = localScale(), far = r < .55;   // 0,4 à l'accueil, 1 quand une région remplit l'écran
+    if (dbg) requestAnimationFrame(() => { if (!dbg) return; const vis = lodEls.reduce((n, e) => n + (e.skill && e.vis ? 1 : 0), 0); dbg.textContent = `zoom k ${k.toFixed(2)} · relatif r ${r.toFixed(2)}\nrégion ${ZOOM.toFixed(2)} · max ${(ZOOM * 10).toFixed(1)}\nskills affichés ${vis}`; });
     cam.setAttribute('transform', `translate(${st.x.toFixed(2)} ${st.y.toFixed(2)}) scale(${k.toFixed(4)})`);
     // La plaque de catégorie s'efface en zoomant ; les compétences clés restent à leur place, les autres apparaissent autour.
     const hubOp = 1 - smooth((r - .5) / .3), ringOp = smooth((r - .5) / .35);
@@ -273,7 +278,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit 
   hubL.innerHTML = hubMarkup(); buildAll(); layout(true);
 
   return {
-    goRegion, goHub, update, highlight, focusNode,
+    goRegion, goHub, update, highlight, focusNode, setDebug,
     setEdit: on => { edit = !!on; svg.classList.toggle('editing', edit); },
     zoomBy: f => { active(); const a = { k: st.k }; tween((() => { const nk = Math.max(kMin, Math.min(kMax(), st.k * f)), r = nk / st.k; return { k: nk, x: W / 2 - (W / 2 - st.x) * r, y: H / 2 - (H / 2 - st.y) * r }; })(), 280, settle); },
     get mode() { return st.mode; }, get rid() { return st.rid; },

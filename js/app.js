@@ -337,6 +337,9 @@ function renderSettings() {
       <p>Glisse les compétences où tu veux ; les contours des sous-sections suivent. Exporte ensuite la disposition pour la fixer dans l'appli.</p>
       <button class="btn" id="edit-on">Éditer la carte</button>
     </section>
+    <section class="card"><h2>Debug</h2>
+      <label class="switch"><input type="checkbox" id="dbg-zoom" ${localStorage.getItem('caliskills.dbg') === '1' ? 'checked' : ''}><span>Afficher le taux de zoom sur la carte</span></label>
+    </section>
     <section class="card"><h2>Sauvegarde</h2>
       <div class="actions"><button class="btn" id="export">Exporter</button><label class="btn ghost file">Importer<input type="file" id="import" accept="application/json" hidden></label></div>
     </section>
@@ -344,6 +347,7 @@ function renderSettings() {
     <section class="card danger"><h2>Réinitialiser</h2><p>Efface tous les niveaux et objectifs de cet appareil.</p><button class="btn ghost" id="reset">Tout effacer</button></section>
   </div>`;
   $('#auto').onchange = e => S.setAuto(e.target.checked);
+  $('#dbg-zoom').onchange = e => { localStorage.setItem('caliskills.dbg', e.target.checked ? '1' : '0'); world?.setDebug(e.target.checked); };
   $('#edit-on').onclick = () => { localStorage.setItem('caliskills.edit', '1'); location.hash = '#/'; world?.setEdit(true); };
   $('#export').onclick = () => {
     const blob = new Blob([JSON.stringify({ levels: store.levels, goals: store.goals }, null, 1)], { type: 'application/json' });
