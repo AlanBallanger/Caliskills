@@ -182,10 +182,9 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit 
     const p = radialPos(st.rid, id); if (!p) return;
     const [ax, ay] = anchor(st.rid), ls = localScale();
     const X = ax + ls * p.x, Y = ay + ls * p.y;
-    // Peu zoomé : on zoome sur le skill (centré à l'écran) pour qu'il soit déjà en place quand on referme la fiche.
-    if (st.k < ZOOM * 1.7) { const k = ZOOM * 1.8; tween({ k, x: W / 2 - k * X, y: H / 2 - k * Y }, 600); return; }
-    const sx = st.k * X + st.x, sy = st.k * Y + st.y;
-    tween({ k: st.k, x: st.x + (W / 2 - sx), y: st.y + (visibleH / 2 - sy) }, 350);
+    // Zoom sur le skill (k ≈ 15, plafonné au zoom maximal), centré dans la partie que la fiche ne recouvre pas.
+    const k = Math.max(st.k, Math.min(kMax(), 15));
+    tween({ k, x: W / 2 - k * X, y: (visibleH || H) / 2 - k * Y }, 600);
   }
 
   function update() {
