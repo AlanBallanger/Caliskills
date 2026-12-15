@@ -59,7 +59,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit 
     const show = (e, v) => { if (e.vis !== v) { e.vis = v; e.el.style.display = v ? '' : 'none'; } };
     for (const e of lodEls) {
       if (!e.skill) continue;
-      const o = smooth((r - e.thr) / .28), inView = e.wx > x0 && e.wx < x1 && e.wy > y0 && e.wy < y1;
+      const o = smooth((k - e.thr) / Math.max(.15, e.thr * .18)), inView = e.wx > x0 && e.wx < x1 && e.wy > y0 && e.wy < y1;
       e.on = o >= .02 && inView;
       show(e, e.on);
       if (!e.on) continue;
@@ -72,7 +72,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit 
     }
     for (const e of lodEls) {
       if (e.skill) continue;
-      const o = smooth((r - e.thr) / .28), v = o >= .02 && (!e.na || e.na.on || (e.nb && e.nb.on));
+      const o = smooth((k - e.thr) / Math.max(.15, e.thr * .18)), v = o >= .02 && (!e.na || e.na.on || (e.nb && e.nb.on));
       show(e, v); if (!v) continue;
       const oq = Math.round(o * 50) / 50;
       if (oq !== e.o) { e.o = oq; e.el.style.setProperty('--lod', oq); e.el.classList.toggle('off', oq < .12); }

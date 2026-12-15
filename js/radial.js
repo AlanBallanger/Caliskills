@@ -69,13 +69,11 @@ export const isKey = (rid, id) => keyIds(rid).includes(id);
 const THR = [0, .5, .56, .62, .68, .74];
 // Seuils étalés : clés d'abord, puis les grands, puis les moyens du plus simple au plus dur, puis les petits ; une petite part de hasard (stable) évite qu'un même palier apparaisse d'un coup.
 const jit = id => { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 997; return h / 997; };
-export const lodOf = (rid, id) => {
-  if (isKey(rid, id)) return .44;
-  const c = sizeClass(rid, id), t = byId[id].tier, j = jit(id);
-  if (rid === 'prep') return .5 + .25 * j;
-  if (c === 'big') return .62 + .1 * j;
-  if (c === 'small') return 1.35 + .22 * Math.max(0, t - 4) + .75 * j;
-  return .8 + .1 * Math.max(0, t - 1) + .4 * j;
+export const lodOf = (rid, id) => {   // seuil en zoom brut k (celui affiché par l'outil de debug)
+  const c = sizeClass(rid, id), j = jit(id);
+  if (isKey(rid, id) || c === 'big') return 1.5 + .2 * j;
+  if (c === 'small') return 6 + 1.2 * j;
+  return 3 + .6 * j;
 };
 const rad = a => a * Math.PI / 180;
 
@@ -403,7 +401,7 @@ export function radialMarkup(rid) {
   const edgeSvg = links.map(([a, b, direct]) => {
     const A = pos[a], B = pos[b], dx = B.x - A.x, dy = B.y - A.y, n = Math.hypot(dx, dy) || 1, ga = 0, gb = 0;   // d'un centre à l'autre : les ronds, dessinés par-dessus, couvrent les extrémités
     const d = `M${f(A.x + dx / n * ga)} ${f(A.y + dy / n * ga)}L${f(B.x - dx / n * gb)} ${f(B.y - dy / n * gb)}`;
-    return `<g class="edge" data-lod="${Math.max(.5, lodOf(rid, a), lodOf(rid, b)).toFixed(2)}" data-a="${a}" data-b="${b}"><path class="case" d="${d}"/><path class="line" d="${d}"/></g>`;
+    return `<g class="edge" data-lod="${Math.max(1.2, lodOf(rid, a), lodOf(rid, b)).toFixed(2)}" data-a="${a}" data-b="${b}"><path class="case" d="${d}"/><path class="line" d="${d}"/></g>`;
   }).join('');
 
   // Contour de la cellule et orbites des variations.
