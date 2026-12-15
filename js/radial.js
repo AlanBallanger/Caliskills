@@ -69,7 +69,16 @@ export const keyIds = rid => KEYSET[rid] || (KEYSET[rid] = (KEY[rid] || []).filt
 export const isKey = (rid, id) => keyIds(rid).includes(id);
 // Zoom relatif (zoom courant / zoom de la région) à partir duquel une compétence apparaît ; -1 : toujours visible.
 const THR = [0, .5, .56, .62, .68, .74];
-export const lodOf = (rid, id) => isKey(rid, id) ? .44 : rid === 'prep' ? .5 : sizeClass(rid, id) === 'small' ? 1.25 : .8;
+// Seuils étalés : clés d'abord, puis les grands, puis les moyens du plus simple au plus dur, puis les petits ; une petite part de hasard (stable) évite qu'un même palier apparaisse d'un coup.
+const jit = id => { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 997; return h / 997; };
+export const lodOf = (rid, id) => {
+  if (isKey(rid, id)) return .44;
+  const c = sizeClass(rid, id), t = byId[id].tier, j = jit(id);
+  if (rid === 'prep') return .5 + .25 * j;
+  if (c === 'big') return .62 + .1 * j;
+  if (c === 'small') return 1.35 + .22 * Math.max(0, t - 4) + .75 * j;
+  return .8 + .1 * Math.max(0, t - 1) + .4 * j;
+};
 const rad = a => a * Math.PI / 180;
 
 // Carte globale : un petit hexagone central et six hexagones autour, un par région, chacun face à un côté du central
