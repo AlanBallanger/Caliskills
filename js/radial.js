@@ -7,12 +7,10 @@ import { FAMILIES, familyIndex } from './families.js';
 
 // { id, tier, angle en degrés (0 = droite, -90 = haut) }
 const CURATED = {
-  // Préparation : pas de paliers, les compétences se rangent par rangées de trois (rang, ordre).
-  prep: ['wrist-prep', 'shoulder-dislocate', 'wall-shoulder-opener', 'tuck-up-crunch', 'reverse-hyperextension', 'hyperextension', 'arch-hold', 'calf-raise', 'one-leg-deadlift', 'jumping-jack', 'mountain-climber', 'bear-crawl', 'jump-rope', 'squat-sky-reach'].map((id, i) => [id, Math.floor(i / 3) + 1, i]),
 };
 
 // Régions placées automatiquement : toutes leurs compétences, en arbre de progressions.
-const AUTO = { push: 1, pull: 1, core: 1, legs: 1, balance: 1 };
+const AUTO = { push: 1, pull: 1, core: 1, legs: 1 };
 let built = false;
 export function buildCurated() {
   if (built) return; built = true;
@@ -20,7 +18,7 @@ export function buildCurated() {
 }
 
 // Structure d'une région : les compétences principales (points de repère, grosses) et leurs variations (petites, en orbite autour d'elles).
-export const BIG_R = 46, MID_R = 24, SMALL_R = 13, PREP_R = 22;     // rayons locaux des trois tailles
+export const BIG_R = 66, MID_R = 35, SMALL_R = 19, PREP_R = 22;     // rayons locaux des trois tailles
 // Trois tailles : les mouvements de base (très gros), les variantes et progressions classiques (moyens), les variantes très avancées ou atypiques (petits).
 const ATYPICAL = /weighted|clap|slap|behind-back|impossible|victorian|azaryan|maltese|van-gelder|cartwheel|roundoff|tiger|giant|gienger|typewriter|kipping|explosive|elevator|tkatchev|tornado|alley|airborne|matrix|banded|friction|felge|entrada|caruso|iron-cross|l-cross|v-cross|inverted-cross|circle|swing-|one-arm|one-leg|one-handed|straddle-one/;
 const BIGSET = () => new Set(Object.values(KEY).flat());
@@ -91,7 +89,7 @@ const SQ3 = Math.sqrt(3);
 export const RC = 50, RO = 75, GAP = 6;          // rayon de l'hexagone central et des hexagones de région, écart entre hexagones de région
 const AO = RO * SQ3 / 2, DD = 2 * AO + GAP;   // les six hexagones se côtoient autour du central, qui reste à distance
 const FAN_W = Math.PI, ORIG = .5;     // ouverture de l'éventail ; décalage de l'origine vers le centre
-export const CELL_DIR = { prep: 270, pull: 330, core: 30, balance: 90, legs: 150, push: 210 };   // direction (degrés, 0 = droite, sens horaire)
+export const CELL_DIR = { pull: 330, core: 30, legs: 150, push: 210 };   // direction (degrés, 0 = droite, sens horaire)
 const L = () => FIT_RADIUS / RAD_HUB;            // unités locales par unité accueil
 const dirv = rid => { const a = rad(CELL_DIR[rid]); return { ux: Math.cos(a), uy: Math.sin(a), vx: -Math.sin(a), vy: Math.cos(a) }; };
 const cellPt = (rid, r, l) => { const d = dirv(rid); return { x: HUB_C.x + r * d.ux + l * d.vx, y: HUB_C.y + EY * (r * d.uy + l * d.vy) }; };
@@ -198,7 +196,6 @@ export function smoothPath(v) {
   return d + 'Z';
 }
 export const blobPath = rid => { hubLayout(rid); return smoothPath(BLOB[rid]); };
-// Préparation : pas de paliers, des rangées de trois côté centre vers l'extérieur.
 function gridLayout(rid) {
   const out = {}, rows = {}, DIR = rad(CELL_DIR[rid]);
   CURATED[rid].forEach(([id, t, a]) => (rows[t] ||= []).push([id, a]));
@@ -256,11 +253,11 @@ function sectorPoly(DIR, half, r0, r1) {
 function globalTree() {
   if (GLOBAL) return GLOBAL;
   buildCurated();
-  const regs = ['pull', 'core', 'balance', 'legs', 'push'], C = regs.map(treeCtx), k = L();
-  // secteurs proportionnels au nombre de compétences, à partir du bord droit de Préparation (300°) en tournant dans le sens horaire
+  const regs = ['pull', 'core', 'legs', 'push'], C = regs.map(treeCtx), k = L();
+  // secteurs proportionnels au nombre de compétences, tout le tour (360°), à partir du haut (270°) en tournant dans le sens horaire
   const wt = C.map(c => Math.pow(c.ids.length, .85)), wsum = wt.reduce((t, w) => t + w, 0), DIRS = {}, FANS = {};
-  let a0 = rad(300);
-  C.forEach((c, i) => { const w = rad(300) * wt[i] / wsum; DIRS[c.rid] = a0 + w / 2; FANS[c.rid] = w - GAPA; a0 += w; });
+  let a0 = rad(270);
+  C.forEach((c, i) => { const w = rad(360) * wt[i] / wsum; DIRS[c.rid] = a0 + w / 2; FANS[c.rid] = w - GAPA; a0 += w; });
   const levels = [...new Set(C.flatMap(c => c.ids.map(c.key)))].sort((p, q) => p - q), Lmax = levels[levels.length - 1];
   const SSw = (RMAXW - RW0) / Math.max(1, Lmax - 1);
   let f = .9, RL = {}, ok = false;

@@ -5,14 +5,12 @@ export const MAX_GOALS = 5;
 
 export const TIER_NAMES = ['', 'Fondations', 'Débutant', 'Intermédiaire', 'Avancé', 'Élite'];
 
-// Régions de l'accueil. « balance » et « prep » sont dérivées des données (voir regionOf).
+// Régions de l'accueil. quatre catégories, celles des données.
 export const REGIONS = [
   { id: 'push',    name: 'Push',        color: '#4aa8ff', deep: '#1c5fbf' },
   { id: 'pull',    name: 'Pull',        color: '#ff9b3d', deep: '#b8540f' },
   { id: 'core',    name: 'Core',        color: '#4fd67f', deep: '#1f8a4a' },
   { id: 'legs',    name: 'Jambes',      color: '#a97bff', deep: '#5d33b8' },
-  { id: 'balance', name: 'Équilibre',   color: '#ff62ac', deep: '#a3256b' },
-  { id: 'prep',    name: 'Préparation', color: '#5fd0d0', deep: '#1f7a7a' },
 ];
 export const REGION = Object.fromEntries(REGIONS.map(r => [r.id, r]));
 export const FOND = { id: 'fond', name: 'Fondations', color: '#f28c3c', deep: '#b8600f' };
@@ -23,14 +21,13 @@ const ancCache = new Map(), descCache = new Map();
 export async function loadData() {
   const res = await fetch('./data/skills.json');
   skills = await res.json();
+  // Les compétences isolées (sans prérequis ni suite : échauffements, mobilité…) sont retirées : il ne reste que quatre catégories.
+  { const hasKid = new Set(skills.flatMap(s => s.prerequisites)); skills = skills.filter(s => s.prerequisites.length || hasKid.has(s.id)); }
   byId = Object.fromEntries(skills.map(s => [s.id, s]));
   skills.forEach(s => { kids[s.id] = []; });
   skills.forEach(s => s.prerequisites.forEach(p => kids[p].push(s.id)));
   skills.forEach(s => {
-    const isolated = !s.prerequisites.length && !kids[s.id].length;
-    regionOf[s.id] = isolated ? 'prep'
-      : /handstand/i.test(s.id) || (s.category === 'push' && /headstand|forearm-stand|shoulder-stand|frog-?stand|elbow-lever|press/.test(s.id)) ? 'balance'   // l'équilibre : appuis renversés, presses, frog stand, elbow lever
-      : s.category;
+    regionOf[s.id] = s.category;
   });
   // Profondeur : longueur de la plus longue chaîne de prérequis jusqu'à la compétence (1 = point de départ).
   const dep = id => depthOf[id] || (depthOf[id] = 1 + Math.max(0, ...byId[id].prerequisites.map(dep)));

@@ -7,7 +7,7 @@ import { HUB_C, anchorOf, blobPath } from './radial.js';
 export const SPOTS = new Proxy({}, { get: (_, rid) => ({ ...anchorOf(rid), minis: [] }) });
 
 // Zones : un hexagone vitré de la couleur de chaque région, autour d'un petit hexagone central.
-const SECTORS = ['push', 'pull', 'legs', 'core', 'balance', 'prep'];
+const SECTORS = ['push', 'pull', 'legs', 'core'];
 function zones() {
   return SECTORS.map(rid => {
     const st = regionStats(rid), col = REGION[rid].color, d = blobPath(rid);
