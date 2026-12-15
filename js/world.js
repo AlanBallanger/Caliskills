@@ -66,8 +66,8 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit 
       const oq = Math.round(o * 50) / 50;
       if (oq !== e.o) { e.o = oq; e.el.style.setProperty('--lod', oq); e.el.classList.toggle('off', oq < .12); }
       // taille minimale à l'écran : les nœuds restent lisibles de loin
-      const minR = e.key ? (far ? 17 : 22) : e.cls === 'big' ? 21 : e.cls === 'mid' ? 14 : 9.5;
-      const g = Math.round(Math.min(e.key ? 12 : 8, Math.max(1, minR / (e.rad * sk))) * NODE_X * e.sc * 1000) / 1000;
+      // la taille suit le zoom (plus on s'éloigne, plus les skills rapetissent) ; seul un plancher de 5 px évite qu'ils disparaissent
+      const g = Math.round(Math.max(1, 5 / (e.rad * NODE_X * sk)) * NODE_X * e.sc * 1000) / 1000;
       if (g !== e.g) { e.g = g; e.el.setAttribute('transform', `translate(${e.x} ${e.y}) scale(${g})`); }
     }
     for (const e of lodEls) {
