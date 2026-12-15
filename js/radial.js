@@ -84,7 +84,7 @@ const rad = a => a * Math.PI / 180;
 // Unités « accueil » (repère 400 x 800) ; le tout est étiré en hauteur (EY) pour l'écran portrait.
 export const HUB_C = { x: 200, y: 392 };
 export const RAD_HUB = 70;                       // rayon (unités accueil) que remplit une région zoomée
-export const EY = 1.6;                          // étirement vertical
+export const EY = 1;                          // étirement vertical
 const SQ3 = Math.sqrt(3);
 export const RC = 50, RO = 75, GAP = 6;          // rayon de l'hexagone central et des hexagones de région, écart entre hexagones de région
 const AO = RO * SQ3 / 2, DD = 2 * AO + GAP;   // les six hexagones se côtoient autour du central, qui reste à distance
@@ -334,8 +334,13 @@ function globalTree() {
     const groups = [];
     F.forEach((m, fi) => { if (m.length < 2) return; const as_ = m.map(id => th[id]); groups.push({ name: FAMILIES[rid][fi][0], ids: m, r0: 0, r1: 0, a0: Math.min(...as_), a1: Math.max(...as_) }); });
     GEO[rid] = { cx: HUB_C.x, cy: HUB_C.y, groups };
+  });
+  // contour extérieur commun : toutes les zones s'arrêtent au même rayon, le tout forme un cercle autour du rond central
+  const RALL = Math.max(...Object.values(RMX));
+  C.forEach(c => {
+    const { rid, ids } = c, DIR = DIRS[rid], FANR = FANS[rid];
     // zone du secteur : couronne de 60° (angles légèrement arrondis par la courbe)
-    const half = FANR / 2 + GAPA / 2 - rad(1.4), r0 = RW0 - 15, r1 = RMX[rid] + 24, n = 14, m = 10;
+    const half = FANR / 2 + GAPA / 2 - rad(1.4), r0 = RW0 - 15, r1 = RALL + 24, n = 14, m = 10;
     const pt = (r, t) => [HUB_C.x + r * Math.cos(t), HUB_C.y + EY * r * Math.sin(t)];
     const P = sectorPoly(DIR, half, r0, r1);
     polys[rid] = P;
