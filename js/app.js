@@ -9,6 +9,7 @@ import { radialHas, curatedIds } from './radial.js';
 import { esc, icon } from './ui.js';
 import * as G from './guides.js';
 import { describe } from './descriptions.js';
+import { gearIcon } from './gear.js';
 import { pictogram, hasPictogram } from './figures.js';
 
 const $ = s => document.querySelector(s);
@@ -197,7 +198,7 @@ function openSheet(id) {
     <div class="crit-t">Critères de validation</div><ul class="crit">${critOf(s).map(c => `<li><i><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>${esc(c)}</li>`).join('')}</ul>`)}
     ${acc('tech', 'Technique', 'M4 6h16M4 12h16M4 18h10', 'Étapes et erreurs', `<ol class="tl">${G.guideOf(s).steps.map((x, i) => `<li><span class="n">${i + 1}</span><p>${esc(x)}</p></li>`).join('')}</ol><div class="errbox"><div class="et"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2 20h20L12 3z"/><path d="M12 10v5M12 17.5v.5"/></svg> Erreurs fréquentes</div><ul>${G.guideOf(s).mistakes.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`)}
     ${acc('train', 'S\'entraîner', 'M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12', 'Séries, repos, rythme', trainBody(s, id))}
-    ${acc('gear', 'Matériel', 'M3 9h3v6H3zM18 9h3v6h-3zM6 12h12', 'Ce qu\'il te faut', `<div class="gear">${G.equipmentOf(s).map(t => `<span>${esc(t)}</span>`).join('')}</div>`)}
+    ${acc('gear', 'Matériel', 'M3 9h3v6H3zM18 9h3v6h-3zM6 12h12', 'Ce qu\'il te faut', `<div class="gear2">${G.equipmentOf(s).map(t => `<div class="gi-row">${gearIcon(t)}<span>${esc(t)}</span></div>`).join('')}</div>`)}
     ${acc('vid', 'Vidéos', 'M5 4l14 8-14 8z', 'Bientôt', `<div class="vids2">${G.videosOf(s).map((v, i) => `<button class="vid2" data-vid><span class="vth"><span class="pl"></span>${i ? '<span class="vx">✕</span>' : ''}</span><b>${esc(v.t)}</b><em>${v.d}</em></button>`).join('')}</div>`)}
     <div class="actions">
       ${isGoal && !world ? '<button class="btn ghost" id="isolate">Voir le chemin</button>' : ''}
