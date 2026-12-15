@@ -35,7 +35,7 @@ export function hubMarkup() {
     <defs><radialGradient id="core-glow"><stop offset="0" stop-color="#ffc94d" stop-opacity=".3"/><stop offset="1" stop-color="#ffc94d" stop-opacity="0"/></radialGradient></defs>
     ${zones()}
     <circle cx="${C.x}" cy="${C.y}" r="70" fill="url(#core-glow)" pointer-events="none"/>
-    <g class="center" transform="translate(${C.x} ${C.y})">
+    <g class="center" transform="translate(${C.x} ${C.y}) scale(.78)">
       <circle r="40" class="c-bg"/>
       <circle r="34" class="c-track"/>
       <g class="c-arc" transform="translate(${-C.x} ${-C.y})">${arc(C.x, C.y, 34, tot.done / tot.total)}</g>

@@ -229,7 +229,7 @@ function openSheet(id) {
   // En vue radiale, on ramène le nœud dans la partie visible au-dessus de la fiche.
   if (world && world.mode === 'region') requestAnimationFrame(() => {
     const room = view.getBoundingClientRect().height - sheet.getBoundingClientRect().height;
-    if (room > 120) world.focusNode(id, room);
+    if (room > 60) world.focusNode(id, room);
   });
 }
 let sheetId = null;
