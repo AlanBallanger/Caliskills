@@ -225,7 +225,7 @@ let sheetId = null;
 const V3D_IDS = new Set(Object.keys(MOVE3D));
 function muscleChips(id) {
   const m = MUSCLES_OF[id]; if (!m) return '';
-  const chip = (k, c) => `<span class="mus ${c}">${MUSCLE_LABEL[k]}</span>`;
+  const chip = (k, c) => `<button type="button" class="mus ${c}" data-m="${k}">${MUSCLE_LABEL[k]}</button>`;
   return `<div class="muscles">${m[0].length ? '<b>Principaux</b>' : ''}${m[0].map(k => chip(k, 'p')).join('')}${m[1].length ? '<b>Secondaires</b>' : ''}${m[1].map(k => chip(k, 's')).join('')}</div>`;
 }
 // Glisser la fiche vers le bas (depuis la poignée, ou depuis le haut du texte) pour revenir au graphe.
@@ -254,6 +254,8 @@ let v3d = null;
 async function mount3d(id) {
   const host = $('#v3d'); if (!host) { v3d?.stop(); return; }
   host.addEventListener('muscledetail', e => { $('#v3dbox')?.classList.toggle('detail', !!e.detail); });
+  host.addEventListener('musclefocus', e => { document.querySelectorAll('.mus').forEach(b => b.classList.toggle('on', b.dataset.m === e.detail)); });
+  document.querySelectorAll('.mus').forEach(b => { b.onclick = ev => { ev.stopPropagation(); v3d?.focusMuscle(b.dataset.m); }; });
   try { v3d ||= await import('./viewer3d.js'); await v3d.show(host, id); } catch (e) { host.hidden = true; }
 }
 function closeSheet() { v3d?.stop(); sheet.classList.remove('open'); sheet.style.transform = ''; document.body.classList.remove('has-stage'); selected = null; applyHighlight(); }

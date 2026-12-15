@@ -38,7 +38,9 @@ async function init() {
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     const camera = new THREE.PerspectiveCamera(35, 1, .1, 50);
-    st = { scene, props, model, bones, meta, data, palette, renderer, camera, restRoot, yaw: 1, cur: null, t0: 0, raf: 0, host: null };
+    const uv = mesh.geometry.getAttribute('uv'), vCell = new Uint16Array(uv.count);
+    for (let i = 0; i < uv.count; i++) vCell[i] = Math.min(P.cells - 1, Math.floor(uv.getX(i) * P.cells));
+    st = { scene, props, model, bones, meta, data, palette, renderer, camera, restRoot, mesh, vCell, yaw: 1, cur: null, t0: 0, raf: 0, host: null, zoom: 1, zoomT: 1, mf: null, roleCol: {} };
     return st;
   })();
   return loading;
@@ -128,7 +130,8 @@ function paint(S, id, detail) {
   const mm = MUSCLES_OF[id] || [[], []];
   [mm[1], mm[0]].forEach((list, pass) => list.forEach(k => (GROUPS_OF[k] || []).forEach(g => (M.groups[g] || []).forEach(c => { role[c] = pass ? PRIM : SEC; }))));
   for (const [c, col] of Object.entries(role)) paintCell(S, +c, col);
-  for (const p of M.patches) { const c = [p.covering, ...p.deep].map(x => role[x]).find(Boolean); if (c) paintCell(S, p.cell, c); }
+  for (const p of M.patches) { const c = [p.covering, ...p.deep].map(x => role[x]).find(Boolean); if (c) { paintCell(S, p.cell, c); role[p.cell] = c; } }
+  S.roleCol = role;
   S.palette.needsUpdate = true;
 }
 
@@ -152,6 +155,39 @@ function resize() {
   const w = host.clientWidth, h = host.clientHeight;
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
 }
+// Scintillement : les muscles principaux respirent doucement vers le blanc ; le muscle choisi passe nettement du rouge (ou orange) au blanc.
+const WHITE = [255, 255, 255], mixc = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
+function pulse(S, t) {
+  if (!S.panel && !S.mf) return;
+  const breath = .5 + .5 * Math.sin(t * 3), flash = .5 + .5 * Math.sin(t * 6.5);
+  for (const [c, col] of Object.entries(S.roleCol)) {
+    if (S.mf && S.mf.cells.has(+c)) paintCell(S, +c, mixc(col, WHITE, .88 * flash));
+    else if (col === PRIM && !S.mf) paintCell(S, +c, mixc(col, WHITE, .3 * breath));
+    else if (S.mf) paintCell(S, +c, mixc(col, [70, 66, 100], .55));   // les autres s'effacent pendant la mise en avant
+    else paintCell(S, +c, col);
+  }
+  S.palette.needsUpdate = true;
+}
+const _v = new THREE.Vector3();
+function muscleCentre(S) {
+  const m = S.mf; if (!m) return;
+  m.c.set(0, 0, 0);
+  for (const i of m.sample) { S.mesh.getVertexPosition(i, _v); _v.applyMatrix4(S.mesh.matrixWorld); m.c.add(_v); }
+  m.c.divideScalar(m.sample.length || 1);
+}
+// Met un muscle en avant (même touche = le relâcher) : la caméra tourne vers lui, zoome et il scintille.
+export function focusMuscle(key) {
+  const S = st; if (!S || !S.host) return;
+  if (!key || (S.mf && S.mf.key === key)) { S.mf = null; S.zoomT = 1; paint(S, S.id, true); S.host.dispatchEvent(new CustomEvent('musclefocus', { detail: null })); return; }
+  const cells = new Set();
+  for (const g of GROUPS_OF[key] || []) for (const c of S.meta.groups[g] || []) cells.add(c);
+  for (const p of S.meta.patches) if ([p.covering, ...p.deep].some(x => cells.has(x))) cells.add(p.cell);
+  const idx = []; for (let i = 0; i < S.vCell.length; i++) if (cells.has(S.vCell[i])) idx.push(i);
+  const step = Math.max(1, Math.floor(idx.length / 300)), sample = idx.filter((_, i) => i % step === 0);
+  S.mf = { key, cells, sample, c: new THREE.Vector3(), free: false, n: 0 };
+  S.touched = true; S.zoomT = 1.8;
+  S.host.dispatchEvent(new CustomEvent('musclefocus', { detail: key }));
+}
 const FOCUS_BONES = ['head', 'pelvis', 'hand_r', 'hand_l', 'foot_r', 'foot_l'];
 function frame(now) {
   if (!st.host || !st.cur) return;
@@ -166,9 +202,18 @@ function frame(now) {
   const span = box.max.y - box.min.y + .4;   // hauteur à cadrer (debout ou couché)
   if (!st.focus) { st.focus = pv.clone(); st.span = span; } else { st.focus.lerp(pv, .12); st.span += (span - st.span) * .12; }
   const fx = st.focus.x, fy = Math.max(.3, st.focus.y), fz = st.focus.z;
-  const a = st.yaw + (st.touched ? 0 : Math.sin(t * .4) * .6), r = 2.55 * Math.max(1, 1.15 / st.camera.aspect, st.span / 1.55);
-  st.camera.position.set(fx + Math.sin(a) * r, fy + .45, fz + Math.cos(a) * r);
-  st.camera.lookAt(fx, fy, fz);
+  let lx = fx, ly = fy, lz = fz;
+  if (st.mf) {
+    if (st.mf.n++ % 3 === 0) muscleCentre(st);
+    const c = st.mf.c, dx = c.x - fx, dz = c.z - fz;
+    if (!st.mf.free && Math.hypot(dx, dz) > .06) { let d = Math.atan2(dx, dz) - st.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); st.yaw += d * .09; }
+    lx = fx + (c.x - fx) * .6; ly = fy + (c.y - fy) * .75; lz = fz + (c.z - fz) * .6;
+  }
+  st.zoom += (st.zoomT - st.zoom) * .14;
+  pulse(st, t);
+  const a = st.yaw + (st.touched ? 0 : Math.sin(t * .4) * .6), r = 2.55 * Math.max(1, 1.15 / st.camera.aspect, st.span / 1.55) / st.zoom;
+  st.camera.position.set(lx + Math.sin(a) * r, ly + .45 / st.zoom, lz + Math.cos(a) * r);
+  st.camera.lookAt(lx, ly, lz);
   st.renderer.render(st.scene, st.camera);
   st.raf = requestAnimationFrame(frame);
 }
@@ -188,7 +233,7 @@ export async function show(host, id) {
   s.bones.root.position.copy(s.restRoot);
   if (mv.pose) applyPose(s, s.meta.poses[mv.pose]);
   showProp(s, mv.prop);
-  s.id = id; s.panel = false; paint(s, id, true);
+  s.id = id; s.panel = false; s.mf = null; s.zoom = s.zoomT = 1; paint(s, id, true);
   host.dispatchEvent(new CustomEvent('muscledetail', { detail: false }));
   s.focus = null; s.cur = { clipData }; s.host = host; s.touched = false; s.yaw = mv.yaw ?? 1;
   host.appendChild(s.renderer.domElement);
@@ -198,12 +243,30 @@ export async function show(host, id) {
   if (!host._bound) {
     host._bound = true;
     new ResizeObserver(() => resize()).observe(host);
-    let x0 = null, xs = 0, moved = 0;
-    host.addEventListener('pointerdown', e => { xs = e.clientX; moved = 0; if (!s.touched) { s.yaw += Math.sin((performance.now() - s.t0) / 1000 * .4) * .6; s.touched = true; } x0 = e.clientX; host.setPointerCapture(e.pointerId); });
-    host.addEventListener('pointermove', e => { if (x0 != null) { moved += Math.abs(e.clientX - x0); s.yaw -= (e.clientX - x0) * .012; x0 = e.clientX; } });
+    const ptr = new Map(); let moved = 0, pinch = 0, gesture = 0;
+    host.addEventListener('pointerdown', e => {
+      ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); host.setPointerCapture(e.pointerId);
+      if (ptr.size === 1) { moved = 0; gesture = 0; }
+      if (ptr.size === 2) { const [a, b] = [...ptr.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); gesture = 1; }
+      if (!s.touched) { s.yaw += Math.sin((performance.now() - s.t0) / 1000 * .4) * .6; s.touched = true; }
+    });
+    host.addEventListener('pointermove', e => {
+      const p = ptr.get(e.pointerId); if (!p) return;
+      if (ptr.size === 1) { const dx = e.clientX - p.x; moved += Math.abs(dx); s.yaw -= dx * .012; if (s.mf && moved > 8) s.mf.free = true; p.x = e.clientX; p.y = e.clientY; }
+      else if (ptr.size === 2) {
+        p.x = e.clientX; p.y = e.clientY; const [a, b] = [...ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (pinch) { s.zoomT = Math.min(3.2, Math.max(.8, s.zoomT * d / pinch)); s.zoom = s.zoomT; }
+        pinch = d; gesture = 1;
+      }
+    });
+    host.addEventListener('wheel', e => { e.preventDefault(); s.zoomT = Math.min(3.2, Math.max(.8, s.zoomT * Math.exp(-e.deltaY * .0015))); }, { passive: false });
     const end = e => {
-      if (x0 != null && e.type === 'pointerup' && moved < 8) { s.panel = !s.panel; host.dispatchEvent(new CustomEvent('muscledetail', { detail: s.panel })); }
-      x0 = null;
+      const had = ptr.has(e.pointerId); ptr.delete(e.pointerId); if (ptr.size < 2) pinch = 0;
+      if (had && !ptr.size && e.type === 'pointerup' && moved < 8 && !gesture) {
+        s.panel = !s.panel; host.dispatchEvent(new CustomEvent('muscledetail', { detail: s.panel }));
+        if (!s.panel && s.mf) focusMuscle(null);
+        if (!s.panel) paint(s, s.id, true);
+      }
     };
     host.addEventListener('pointerup', end); host.addEventListener('pointercancel', end);
   }

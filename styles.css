@@ -357,3 +357,6 @@ body.has-stage .scrim { opacity: 1; }
 .world.editing .node { cursor: grab; }
 .world.editing .node .rim { stroke: #ffd84a; stroke-width: 2.2; }
 .world .node.dragging { cursor: grabbing; filter: drop-shadow(0 4px 8px rgba(0,0,0,.6)); }
+
+.mus { border: 0; font-family: inherit; cursor: pointer; }
+.mus.on { box-shadow: 0 0 0 2px #fff, 0 0 12px rgba(255,255,255,.7); }
