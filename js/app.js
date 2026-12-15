@@ -152,7 +152,7 @@ const DIFFC = ['', '#4fd67f', '#ffd84a', '#ff9b3d', '#ff5a5a', '#b07bff'];
 // Bandeau d'étapes : prérequis · mouvement courant · suites. Bordure = couleur de difficulté ; toucher une carte l'ouvre.
 const navStrip = id => {
   const card = (x, cur) => `<button class="nv${cur ? ' cur' : ''}" ${cur ? '' : `data-go="${x}"`} style="--dc:${DIFFC[byId[x].tier] || '#888'}">${thumb(x)}<span>${esc(byId[x].name)}</span></button>`;
-  return `<div class="nav-strip" id="navstrip">${byId[id].prerequisites.map(x => card(x)).join('')}${card(id, true)}${kids[id].map(x => card(x)).join('')}</div>`;
+  return `<div class="nav-strip" id="navstrip">${byId[id].prerequisites.map(x => card(x)).join('')}${card(id, true)}${kids[id].map(x => card(x)).join('')}</div><div class="nav-dots" id="navdots">${Array.from({ length: byId[id].prerequisites.length + 1 + kids[id].length }, () => '<i></i>').join('')}</div>`;
 };
 const pickStep = (id, dir) => { const list = dir === 'easy' ? byId[id].prerequisites : kids[id]; return list.length ? list[Math.floor(Math.random() * list.length)] : null; };
 function ladder(id) {
@@ -192,7 +192,10 @@ function openSheet(id) {
       <button class="btn ghost" id="close">Fermer</button>
     </div></div>`;
   sheet.classList.add('open');
-  { const ns = $('#navstrip'), cu = ns?.querySelector('.cur'); if (cu) ns.scrollLeft = cu.offsetLeft - (ns.clientWidth - cu.offsetWidth) / 2; }
+  { const ns = $('#navstrip'), cu = ns?.querySelector('.cur'); if (cu) ns.scrollLeft = cu.offsetLeft - (ns.clientWidth - cu.offsetWidth) / 2;
+    const dots = [...$('#navdots')?.children || []], cards = [...ns?.children || []];
+    const upd = () => { const mid = ns.scrollLeft + ns.clientWidth / 2; let bi = 0, bd = 1e9; cards.forEach((c, i) => { const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid); if (d < bd) { bd = d; bi = i; } }); dots.forEach((d, i) => d.classList.toggle('on', i === bi)); };
+    if (ns) { ns.addEventListener('scroll', upd, { passive: true }); upd(); } }
   document.body.classList.toggle('has-stage', V3D_IDS.has(id));
   mount3d(id);
   $('#sheet-in').scrollTop = prevId === id ? prevScroll : 0;

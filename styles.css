@@ -374,3 +374,11 @@ body.has-stage .scrim { opacity: 1; }
 .desc-row .goal-mini { flex: 1 1 0; min-width: 0; justify-content: center; padding: 6px 4px; }
 .desc-row .goal-mini { font-size: 12px; padding: 6px 2px; } .desc-row .goal-mini svg { display: none; }
 .desc-row .goal-mini:not(.on)::before { content: '+ '; white-space: pre; }
+/* v104 */
+.nv.cur { flex-basis: 38%; min-height: 62px; font-size: 15px; box-shadow: none; background: #26225c; }
+.nv { align-self: center; }
+.nav-dots { display: flex; justify-content: center; gap: 6px; margin: 0 0 8px; }
+.nav-dots i { width: 6px; height: 6px; border-radius: 50%; background: #ffffff40; }
+.nav-dots i.on { background: #fff; }
+.desc-row .desc { flex: 1 1 0; max-width: none; }
+.desc-row .goal-mini { flex: 0 0 auto; font-size: 14px; padding: 9px 14px; } .desc-row .goal-mini svg { display: inline; } .desc-row .goal-mini:not(.on)::before { content: none; }
