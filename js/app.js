@@ -214,7 +214,7 @@ let sheetId = null;
 // Swipe horizontal n'importe où sur la fiche : droite → plus simple, gauche → plus dur.
 (() => {
   let sx = 0, sy = 0, on = false;
-  sheet.addEventListener('touchstart', e => { on = e.touches.length === 1; if (on) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
+  sheet.addEventListener('touchstart', e => { on = e.touches.length === 1 && !e.target.closest('#v3dbox'); if (on) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
   sheet.addEventListener('touchend', e => {
     if (!on || !sheetId) return; on = false;
     const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
