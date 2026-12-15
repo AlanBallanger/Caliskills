@@ -12,7 +12,7 @@ function ringPaths(r, col, l, locked) {
     const a0 = -Math.PI / 2 + i * 2 * Math.PI / 3 + .16, a1 = a0 + 2 * Math.PI / 3 - .32;
     const p = a => [r * Math.cos(a), r * Math.sin(a)];
     const [x0, y0] = p(a0), [x1, y1] = p(a1);
-    const c = i < l ? col : locked ? '#3b3f73' : col + '66';
+    const c = i < l ? col : locked ? '#2b4770' : col + '66';
     out += `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" stroke="${c}" stroke-width="${Math.max(3.5, r * .22).toFixed(1)}" fill="none" stroke-linecap="round"/>`;
   }
   return out;
@@ -42,12 +42,12 @@ export function mountRegion(host, rid, { focusId, onSelect, getSelected }) {
     const lines = wrap(s.name, 15);
     const cross = s.prerequisites.some(q => !set.has(q)) || kids[id].some(q => !set.has(q));
     let glyph = '';
-    if (st === 'mastered') glyph = `<circle r="${r * .55}" fill="${col}"/><path d="M${-r * .26} 0 L${-r * .05} ${r * .22} L${r * .3} ${-r * .2}" stroke="#14172e" stroke-width="${Math.max(2, r * .14)}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
-    else if (st === 'locked') glyph = `<g stroke="#5a60a0" fill="none" stroke-width="${Math.max(1.6, r * .1)}" stroke-linecap="round"><rect x="${-r * .26}" y="${-r * .06}" width="${r * .52}" height="${r * .4}" rx="2" fill="#5a60a0"/><path d="M${-r * .15} ${-r * .06} v${-r * .1} a${r * .15} ${r * .15} 0 0 1 ${r * .3} 0 v${r * .1}"/></g>`;
+    if (st === 'mastered') glyph = `<circle r="${r * .55}" fill="${col}"/><path d="M${-r * .26} 0 L${-r * .05} ${r * .22} L${r * .3} ${-r * .2}" stroke="#14233c" stroke-width="${Math.max(2, r * .14)}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+    else if (st === 'locked') glyph = `<g stroke="#3a5a8c" fill="none" stroke-width="${Math.max(1.6, r * .1)}" stroke-linecap="round"><rect x="${-r * .26}" y="${-r * .06}" width="${r * .52}" height="${r * .4}" rx="2" fill="#3a5a8c"/><path d="M${-r * .15} ${-r * .06} v${-r * .1} a${r * .15} ${r * .15} 0 0 1 ${r * .3} 0 v${r * .1}"/></g>`;
     else glyph = `<text y="${r * .3}" text-anchor="middle" font-size="${r * .9}" font-weight="900" fill="${col}">${l || s.tier}</text>`;
     return `<g class="node st-${st}${s.landmark ? ' landmark' : ''}" data-id="${id}" transform="translate(${p.x + PAD} ${p.y + PAD})" role="button" aria-label="${esc(s.name)}">
       ${s.landmark ? `<circle class="halo" r="${r + 7}" stroke="${col}"/>` : ''}
-      <circle class="body" r="${r}" fill="${st === 'locked' ? '#1c2046' : st === 'open' ? '#151833' : col + (st === 'mastered' ? '55' : '38')}"/>
+      <circle class="body" r="${r}" fill="${st === 'locked' ? '#192b47' : st === 'open' ? '#14233c' : col + (st === 'mastered' ? '55' : '38')}"/>
       ${ringPaths(r, col, l, st === 'locked')}
       ${glyph}
       ${cross ? `<circle class="cross" cx="${r * .72}" cy="${-r * .72}" r="4.5"/>` : ''}

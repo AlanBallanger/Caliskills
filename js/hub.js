@@ -32,7 +32,7 @@ const arc = (cx, cy, r, frac) => {
 export function hubMarkup() {
   const tot = totalStats(), C = HUB_C;
   return `
-    <defs><radialGradient id="core-glow"><stop offset="0" stop-color="#ffc94d" stop-opacity=".3"/><stop offset="1" stop-color="#ffc94d" stop-opacity="0"/></radialGradient></defs>
+    <defs><radialGradient id="core-glow"><stop offset="0" stop-color="#f28c3c" stop-opacity=".3"/><stop offset="1" stop-color="#f28c3c" stop-opacity="0"/></radialGradient></defs>
     ${zones()}
     <circle cx="${C.x}" cy="${C.y}" r="70" fill="url(#core-glow)" pointer-events="none"/>
     <g class="center" transform="translate(${C.x} ${C.y}) scale(.78)">

@@ -21,6 +21,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit 
   const regionCam = rid => { const [ax, ay] = anchor(rid); return { k: ZOOM, x: W / 2 - ZOOM * ax, y: H * .5 - ZOOM * ay }; };
 
   // Éléments à niveau de détail : mis en cache une fois, positions monde recalculées à chaque mise en page.
+  const NODE_X = 2;   // taille des skills sur le graphe : ×2
   let lodEls = [], rings = [], rads = [];
   const collectLod = () => {
     const byNode = {};
@@ -66,7 +67,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit 
       if (oq !== e.o) { e.o = oq; e.el.style.setProperty('--lod', oq); e.el.classList.toggle('off', oq < .12); }
       // taille minimale à l'écran : les nœuds restent lisibles de loin
       const minR = e.key ? (far ? 17 : 22) : e.cls === 'big' ? 21 : e.cls === 'mid' ? 14 : 9.5;
-      const g = Math.round(Math.min(e.key ? 12 : 8, Math.max(1, minR / (e.rad * sk))) * e.sc * 1000) / 1000;
+      const g = Math.round(Math.min(e.key ? 12 : 8, Math.max(1, minR / (e.rad * sk))) * NODE_X * e.sc * 1000) / 1000;
       if (g !== e.g) { e.g = g; e.el.setAttribute('transform', `translate(${e.x} ${e.y}) scale(${g})`); }
     }
     for (const e of lodEls) {

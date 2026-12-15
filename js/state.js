@@ -15,7 +15,7 @@ export const REGIONS = [
   { id: 'prep',    name: 'Préparation', color: '#5fd0d0', deep: '#1f7a7a' },
 ];
 export const REGION = Object.fromEntries(REGIONS.map(r => [r.id, r]));
-export const FOND = { id: 'fond', name: 'Fondations', color: '#ffc94d', deep: '#b8860b' };
+export const FOND = { id: 'fond', name: 'Fondations', color: '#f28c3c', deep: '#b8600f' };
 
 export let skills = [], byId = {}, kids = {}, regionOf = {}, depthOf = {};
 const ancCache = new Map(), descCache = new Map();

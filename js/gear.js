@@ -1,5 +1,5 @@
 // Pictogrammes du matériel (SVG maison, style aplat bleu avec reflet).
-const L = '#8cc8ff', M = '#4a8fe8', D = '#244a9c', K = '#16286a';
+const L = '#8fb4ff', M = '#3f7df0', D = '#2b4770', K = '#1f3556';
 const wrap = inner => `<svg class="gi" viewBox="0 0 72 56" width="64" height="50" aria-hidden="true">${inner}</svg>`;
 const ICONS = {
   'Barre de traction': wrap(`<rect x="6" y="8" width="5" height="42" rx="2" fill="${D}"/><rect x="61" y="8" width="5" height="42" rx="2" fill="${D}"/><rect x="6" y="9" width="60" height="6" rx="3" fill="${M}"/><rect x="8" y="10" width="56" height="2" rx="1" fill="${L}"/>`),
