@@ -69,7 +69,7 @@ export const keyIds = rid => KEYSET[rid] || (KEYSET[rid] = (KEY[rid] || []).filt
 export const isKey = (rid, id) => keyIds(rid).includes(id);
 // Zoom relatif (zoom courant / zoom de la région) à partir duquel une compétence apparaît ; -1 : toujours visible.
 const THR = [0, .5, .56, .62, .68, .74];
-export const lodOf = (rid, id) => isKey(rid, id) ? -1 : (rid === 'prep' || sizeClass(rid, id) !== 'small') ? .5 : .62;
+export const lodOf = (rid, id) => isKey(rid, id) ? .44 : (rid === 'prep' || sizeClass(rid, id) !== 'small') ? .5 : .62;
 const rad = a => a * Math.PI / 180;
 
 // Carte globale : un petit hexagone central et six hexagones autour, un par région, chacun face à un côté du central
