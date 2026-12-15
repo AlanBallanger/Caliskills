@@ -71,9 +71,9 @@ const THR = [0, .5, .56, .62, .68, .74];
 const jit = id => { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 997; return h / 997; };
 export const lodOf = (rid, id) => {   // seuil en zoom brut k (celui affiché par l'outil de debug)
   const c = sizeClass(rid, id), j = jit(id);
-  if (isKey(rid, id) || c === 'big') return 1.5 + .2 * j;
-  if (c === 'small') return 6 + 1.2 * j;
-  return 3 + .6 * j;
+  if (isKey(rid, id) || c === 'big') return 2 + .2 * j;
+  if (c === 'small') return 7 + 1.2 * j;
+  return 3.5 + .6 * j;
 };
 const rad = a => a * Math.PI / 180;
 
@@ -419,10 +419,11 @@ export function radialMarkup(rid) {
     g.ids.forEach(id => { const p = pos[id]; if (!p) return; const r = sizeOf(rid, id) + 12; for (let k = 0; k < 12; k++) { const t = k * Math.PI / 6; pts0.push([p.x + r * Math.cos(t), p.y + r * Math.sin(t)]); } });
     let h = convexHull(pts0);
     for (let it = 0; it < 2; it++) h = h.flatMap((p, i) => { const q = h[(i + 1) % h.length]; return [[.75 * p[0] + .25 * q[0], .75 * p[1] + .25 * q[1]], [.25 * p[0] + .75 * q[0], .25 * p[1] + .75 * q[1]]]; });
-    const am = (g.a0 + g.a1) / 2, ux = Math.cos(am), uy = EY * Math.sin(am);
-    const tip = h.reduce((best, q) => ((q[0] - ctr.x) * ux + (q[1] - ctr.y) * uy > (best[0] - ctr.x) * ux + (best[1] - ctr.y) * uy ? q : best), h[0]);
-    const mid = [tip[0] + ux * 16, tip[1] + uy * 16 + 4];
-    return `<path class="sgrp" data-lod=".5" d="${smoothPath(h)}"/><text class="famlab" x="${f(mid[0])}" y="${f(mid[1])}" text-anchor="middle" data-lod=".5">${esc(g.name)}</text>`;
+    // nom centré dans la zone (centre de gravité du contour)
+    let A = 0, cx = 0, cy = 0;
+    h.forEach((p, i) => { const q = h[(i + 1) % h.length], cr = p[0] * q[1] - q[0] * p[1]; A += cr; cx += (p[0] + q[0]) * cr; cy += (p[1] + q[1]) * cr; });
+    const mid = Math.abs(A) > 1e-6 ? [cx / (3 * A), cy / (3 * A)] : h[0];
+    return `<path class="sgrp" data-lod="1.2" d="${smoothPath(h)}"/><text class="famlab" x="${f(mid[0])}" y="${f(mid[1] + 4)}" text-anchor="middle" data-lod="1.2">${esc(g.name)}</text>`;
   }).join('');
 
   // Bulle « bouton » : socle décalé pour le relief, disque, pictogramme, anneau de progression, badge d'état.

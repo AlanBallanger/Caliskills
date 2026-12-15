@@ -337,7 +337,7 @@ body.has-stage .scrim { opacity: 1; }
 .world, .world * { outline: none !important; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
 .world :focus, .world :focus-visible { outline: none !important; }
 
-.rad .famlab { font-size: var(--fm, 14px); font-weight: 900; fill: #ffffff; opacity: .6; pointer-events: none; letter-spacing: .3px; }
+.rad .famlab { font-size: var(--fm, 14px); font-weight: 900; fill: #ffffff; opacity: calc(var(--lod, 1) * .7); pointer-events: none; letter-spacing: .3px; }
 .world[data-far="1"] .rad .famlab { opacity: .0; }
 
 /* Description courte du mouvement : premier texte de la fiche. */
