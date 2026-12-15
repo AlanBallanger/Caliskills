@@ -428,3 +428,4 @@ body.has-stage .scrim { opacity: 1; }
 .nv.cur .th, .nv.cur .th svg { width: 54px; height: 54px; }
 .nv { gap: 4px; padding: 4px 8px 4px 4px; }
 .nv.cur { min-height: 70px; }
+.sheet { border-top: 0; }
