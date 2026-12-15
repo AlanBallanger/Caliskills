@@ -2,13 +2,10 @@
 // La première règle qui correspond l'emporte ; l'ordre des familles est celui des secteurs autour du centre.
 export const FAMILIES = {
   push: [
-    ['Planche', /planche|maltese|van-gelder|turtle/],
-    ['Dips', /dip|support-hold|ring-support|ring-rto-support/],
-    ['Pompes en pike', /pike-push-up|hindu-push-up|tiger-bend/],
-    ['Pompes', /push-up|plank/],
-  ],
-  balance: [
-    ['Pompes en équilibre', /push-up/],
+    ['Dips', /^(?!.*handstand).*(dip|support-hold|ring-support|ring-rto-support)/],
+    ['Planche', /^(?!.*handstand).*(planche|maltese|van-gelder|turtle)/],
+    ['Pompes', /^(?!.*(handstand|headstand|press|stand)).*(push-up|plank)|pike-push-up|hindu-push-up|tiger-bend/],
+    ['Pompes en équilibre', /(handstand|headstand)-push-up/],
     ['Presses', /press|-to-handstand|handstand-lower|kip-to-handstand/],
     ['Elbow lever', /elbow-lever/],
     ['Appuis sur la tête et frog stand', /headstand|forearm-stand|frog/],

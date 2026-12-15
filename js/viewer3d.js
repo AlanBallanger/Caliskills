@@ -92,10 +92,20 @@ function buildProps() {
 const showProp = (S, name) => { const on = new Set(String(name || '').split('+')); S.props.children.forEach(g => { g.visible = on.has(g.name); }); };   // « a+b » : plusieurs accessoires
 // anneaux « aux mains » : chaque anneau se pose autour de la main, sa sangle monte jusqu'au plafond
 const _hp = new THREE.Vector3(), _hq = new THREE.Vector3();
+// Mains fermées sur les anneaux : les doigts se replient en poing (les os des doigts reviennent à zéro à chaque image).
+const CURL = [['index', 1.25, 1.55, 1.2], ['middle', 1.3, 1.6, 1.2], ['ring', 1.35, 1.6, 1.2]], _ax = new THREE.Vector3();
+function curlFingers(S) {
+  for (const side of ['r', 'l']) {
+    _ax.set(0, 0, side === 'r' ? -1 : 1);
+    for (const [f, a, b, c] of CURL) [a, b, c].forEach((ang, i) => { const bone = S.bones[`${f}_0${i + 1}_${side}`]; if (bone) bone.quaternion.setFromAxisAngle(_ax, ang); });
+    const th = S.bones['thumb_01_' + side]; if (th) th.quaternion.setFromAxisAngle(_ax, .45);
+  }
+}
 function followHands(S) {
   const wg = S.props.children.find(o => o.visible && o.name === 'wheelH');
   if (wg) { S.bones.hand_r.getWorldPosition(_hp); S.bones.hand_l.getWorldPosition(_hq); wg.position.set((_hp.x + _hq.x) / 2, .09, (_hp.z + _hq.z) / 2); }
   const g = S.props.children.find(o => o.visible && o.name === 'ringsH'); if (!g) return;
+  curlFingers(S); S.model.updateMatrixWorld(true);
   g.traverse(h => {
     if (!h.userData.side) return;
     // point de prise : entre le poignet et les articulations des doigts

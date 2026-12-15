@@ -215,7 +215,7 @@ const TREE = {}, SC = {}, GEO = {};   // prérequis principal ; échelle de la r
 const TAU = 2 * Math.PI, norm = a => ((a % TAU) + TAU) % TAU;
 // Carte globale d'un seul tenant : cinq secteurs de 60° autour du centre (Préparation occupe le sixième, en haut),
 // le rayon est la difficulté — le même anneau pour toutes les régions —, et chaque famille de mouvements a sa sous-zone dans son secteur.
-const KC = .7, RW0 = 60, RMAXW = 215, SECT = rad(60), GAPA = rad(3);
+const KC = .9, RW0 = 60, RMAXW = 215, SECT = rad(60), GAPA = rad(3);
 let GLOBAL = null;
 function treeCtx(rid) {
   const ids = CURATED[rid].map(c => c[0]), set = new Set(ids), arcOf = id => ARCW[sizeClass(rid, id)];
@@ -305,17 +305,17 @@ function globalTree() {
     // détente : les skills se serrent en « buissons » le long de leur progression (comme la disposition faite à la main), sans se chevaucher
     const PP = {}; ids.forEach(id => { const rr = Rof(lev[id]); PP[id] = [rr * Math.cos(th[id]), rr * Math.sin(th[id])]; });
     const fr = {}; F.forEach((m, i) => { if (!m.length) return; const as_ = m.map(id => th[id]), pad = .02; m.forEach(id => { fr[id] = [Math.min(...as_) - pad, Math.max(...as_) + pad]; }); });
-    const RAD = id => ({ big: 6.5, mid: 3.5, small: 2.5 })[sizeClass(rid, id)], lo0 = DIR - FANR / 2 + .01, hi0 = DIR + FANR / 2 - .01;
+    const RAD = id => ({ big: 9.5, mid: 5.2, small: 3.8 })[sizeClass(rid, id)], lo0 = DIR - FANR / 2 + .01, hi0 = DIR + FANR / 2 - .01;
     for (let it = 0; it < 260; it++) {
       const cool = 1 - it / 300, F2 = {}; ids.forEach(id => { F2[id] = [0, 0]; });
       for (let a = 0; a < ids.length; a++) for (let b = a + 1; b < ids.length; b++) {
-        const A = ids[a], B = ids[b], dx = PP[B][0] - PP[A][0], dy = PP[B][1] - PP[A][1], d = Math.hypot(dx, dy) || .01, want = RAD(A) + RAD(B) + 1.2;
+        const A = ids[a], B = ids[b], dx = PP[B][0] - PP[A][0], dy = PP[B][1] - PP[A][1], d = Math.hypot(dx, dy) || .01, want = RAD(A) + RAD(B) + 3;
         if (d < want) { const f2 = (want - d) * .5 / d; F2[A][0] -= dx * f2; F2[A][1] -= dy * f2; F2[B][0] += dx * f2; F2[B][1] += dy * f2; }
       }
       ids.forEach(id => {
         const q = par[id];
         if (q) {   // ressort vers le parent, à distance courte
-          const dx = PP[id][0] - PP[q][0], dy = PP[id][1] - PP[q][1], d = Math.hypot(dx, dy) || .01, rest = RAD(id) + RAD(q) + 2.5, f2 = (d - rest) * .06 / d;
+          const dx = PP[id][0] - PP[q][0], dy = PP[id][1] - PP[q][1], d = Math.hypot(dx, dy) || .01, rest = RAD(id) + RAD(q) + 5, f2 = (d - rest) * .06 / d;
           F2[id][0] -= dx * f2; F2[id][1] -= dy * f2; F2[q][0] += dx * f2; F2[q][1] += dy * f2;
         } else { const rr = Math.hypot(PP[id][0], PP[id][1]), want = RW0 + 9 * (byId[id].tier - 1), f2 = (want - rr) * .05 / (rr || 1); F2[id][0] += PP[id][0] * f2; F2[id][1] += PP[id][1] * f2; }
       });
