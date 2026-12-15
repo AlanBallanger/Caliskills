@@ -209,7 +209,7 @@ const TREE = {}, SC = {}, GEO = {};   // prérequis principal ; échelle de la r
 const TAU = 2 * Math.PI, norm = a => ((a % TAU) + TAU) % TAU;
 // Carte globale d'un seul tenant : cinq secteurs de 60° autour du centre (Préparation occupe le sixième, en haut),
 // le rayon est la difficulté — le même anneau pour toutes les régions —, et chaque famille de mouvements a sa sous-zone dans son secteur.
-const RW0 = 72, RMAXW = 215, SECT = rad(60), GAPA = rad(3);
+const KC = .7, RW0 = 72, RMAXW = 215, SECT = rad(60), GAPA = rad(3);
 let GLOBAL = null;
 function treeCtx(rid) {
   const ids = CURATED[rid].map(c => c[0]), set = new Set(ids), arcOf = id => ARCW[sizeClass(rid, id)];
@@ -270,11 +270,12 @@ function globalTree() {
     if (RL[Lmax] > RMAXW * 1.12) continue;
     if (C.every(c => c.F.reduce((t, m, i) => t + (m.length ? famW(c, i, f, RL) : 0), 0) <= FANS[c.rid])) { ok = true; break; }
   }
-  const out = {}, polys = {}, boxes = {};
+  const out = {}, polys = {}, boxes = {}, RMX = {};
   C.forEach(c => {
     const { rid, ids, fam, lev, par, F, th0, slots, arcOf, key } = c, DIR = DIRS[rid], FANR = FANS[rid];
     SC[rid] = f;
-    const Rof = Lv => RL[Math.round(Lv * 10) / 10] ?? near(RL, Lv);
+    // compactage (d'après la disposition de Push faite à la main) : une progression s'éloigne du centre d'un cran serré, pas d'un anneau entier
+    const Rof = Lv => RW0 + KC * ((RL[Math.round(Lv * 10) / 10] ?? near(RL, Lv)) - RW0);
     const W = F.map((m, i) => m.length ? famW(c, i, f, RL) : 0), nf = W.filter(w => w).length || 1;
     const slack = (FANR - W.reduce((t, w) => t + w, 0)) / nf;
     const th = {}, mid = {}; let a = DIR - FANR / 2;
@@ -290,14 +291,45 @@ function globalTree() {
       let ths = L2.map((id, i) => th[L2[0]] + y[i] + off[i]);
       // reste dans le secteur : on recentre si l'étalement déborde
       const lo = DIR - FANR / 2 + g[0] / 2, hi = DIR + FANR / 2 - g[g.length - 1] / 2, sh = ths[0] < lo ? lo - ths[0] : ths[ths.length - 1] > hi ? hi - ths[ths.length - 1] : 0;
-      L2.forEach((id, i) => { th[id] = ths[i] + sh; });
+      // si l'étalement dépasse le secteur, on le resserre pour rester chez soi
+      const span = ths[ths.length - 1] - ths[0], room = hi - lo;
+      if (span > room && room > 0) { const c0 = (ths[0] + ths[ths.length - 1]) / 2, mid0 = (lo + hi) / 2, k2 = room / span; ths = ths.map(v => mid0 + (v - c0) * k2); L2.forEach((id, i) => { th[id] = ths[i]; }); }
+      else L2.forEach((id, i) => { th[id] = ths[i] + sh; });
     });
-    out[rid] = {}; ids.forEach(id => { const r = Rof(lev[id]); out[rid][id] = { x: HUB_C.x + r * Math.cos(th[id]), y: HUB_C.y + EY * r * Math.sin(th[id]) }; });
+    // détente : les skills se serrent en « buissons » le long de leur progression (comme la disposition faite à la main), sans se chevaucher
+    const PP = {}; ids.forEach(id => { const rr = Rof(lev[id]); PP[id] = [rr * Math.cos(th[id]), rr * Math.sin(th[id])]; });
+    const fr = {}; F.forEach((m, i) => { if (!m.length) return; const as_ = m.map(id => th[id]), pad = .02; m.forEach(id => { fr[id] = [Math.min(...as_) - pad, Math.max(...as_) + pad]; }); });
+    const RAD = id => ({ big: 6.5, mid: 3.5, small: 2.5 })[sizeClass(rid, id)], lo0 = DIR - FANR / 2 + .01, hi0 = DIR + FANR / 2 - .01;
+    for (let it = 0; it < 260; it++) {
+      const cool = 1 - it / 300, F2 = {}; ids.forEach(id => { F2[id] = [0, 0]; });
+      for (let a = 0; a < ids.length; a++) for (let b = a + 1; b < ids.length; b++) {
+        const A = ids[a], B = ids[b], dx = PP[B][0] - PP[A][0], dy = PP[B][1] - PP[A][1], d = Math.hypot(dx, dy) || .01, want = RAD(A) + RAD(B) + 1.2;
+        if (d < want) { const f2 = (want - d) * .5 / d; F2[A][0] -= dx * f2; F2[A][1] -= dy * f2; F2[B][0] += dx * f2; F2[B][1] += dy * f2; }
+      }
+      ids.forEach(id => {
+        const q = par[id];
+        if (q) {   // ressort vers le parent, à distance courte
+          const dx = PP[id][0] - PP[q][0], dy = PP[id][1] - PP[q][1], d = Math.hypot(dx, dy) || .01, rest = RAD(id) + RAD(q) + 2.5, f2 = (d - rest) * .06 / d;
+          F2[id][0] -= dx * f2; F2[id][1] -= dy * f2; F2[q][0] += dx * f2; F2[q][1] += dy * f2;
+        } else { const rr = Math.hypot(PP[id][0], PP[id][1]), want = RW0 + 9 * (byId[id].tier - 1), f2 = (want - rr) * .05 / (rr || 1); F2[id][0] += PP[id][0] * f2; F2[id][1] += PP[id][1] * f2; }
+      });
+      ids.forEach(id => {
+        PP[id][0] += F2[id][0] * cool; PP[id][1] += F2[id][1] * cool;
+        let rr = Math.hypot(PP[id][0], PP[id][1]), t = Math.atan2(PP[id][1], PP[id][0]);
+        while (t < DIR - Math.PI) t += TAU; while (t > DIR + Math.PI) t -= TAU;
+        const [a0, a1] = fr[id] || [lo0, hi0]; t = Math.max(Math.max(a0, lo0), Math.min(Math.min(a1, hi0), t));
+        const q = par[id]; if (q) rr = Math.max(rr, Math.hypot(PP[q][0], PP[q][1]) + 2);
+        rr = Math.max(rr, RW0 - 4);
+        PP[id] = [rr * Math.cos(t), rr * Math.sin(t)];
+      });
+    }
+    out[rid] = {}; ids.forEach(id => { out[rid][id] = { x: HUB_C.x + PP[id][0], y: HUB_C.y + EY * PP[id][1] }; });
+    RMX[rid] = Math.max(...ids.map(id => Math.hypot(PP[id][0], PP[id][1])));
     const groups = [];
     F.forEach((m, fi) => { if (m.length < 2) return; const as_ = m.map(id => th[id]); groups.push({ name: FAMILIES[rid][fi][0], ids: m, r0: 0, r1: 0, a0: Math.min(...as_), a1: Math.max(...as_) }); });
     GEO[rid] = { cx: HUB_C.x, cy: HUB_C.y, groups };
     // zone du secteur : couronne de 60° (angles légèrement arrondis par la courbe)
-    const half = FANR / 2 + GAPA / 2 - rad(1.4), r0 = RW0 - 15, r1 = Math.max(...ids.map(id => Rof(lev[id]))) + 24, n = 14, m = 10;
+    const half = FANR / 2 + GAPA / 2 - rad(1.4), r0 = RW0 - 15, r1 = RMX[rid] + 24, n = 14, m = 10;
     const pt = (r, t) => [HUB_C.x + r * Math.cos(t), HUB_C.y + EY * r * Math.sin(t)];
     const P = sectorPoly(DIR, half, r0, r1);
     polys[rid] = P;
