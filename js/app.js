@@ -177,7 +177,7 @@ function ladder(id) {
 }
 let ladOpen = null;
 // Section dépliable de la fiche (l'état ouvert/fermé est conservé d'une fiche à l'autre).
-const acc = (key, label, path, count, body) => `<details class="acc" data-acc="${key}" ${accOpen.has(key) ? 'open' : ''}><summary><span class="ai"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg></span><span class="at"><b>${label}</b><small>${esc(String(count))}</small></span><span class="cv"><svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></summary><div class="acc-body">${body}</div></details>`;
+const acc = (key, label, path, count, body) => `<details class="acc" data-acc="${key}" ${accOpen.has(key) ? 'open' : ''}><summary><span class="ai"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg></span><span class="at"><b>${label}</b>${['tech', 'train', 'gear', 'vid'].includes(key) ? '' : `<small>${esc(String(count))}</small>`}</span><span class="cv"><svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></summary><div class="acc-body">${body}</div></details>`;
 function openSheet(id) {
   const prevScroll = $('#sheet-in')?.scrollTop || 0, prevId = selected;
   selected = id;

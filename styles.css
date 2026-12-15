@@ -422,3 +422,9 @@ body.has-stage .scrim { opacity: 1; }
 .vid2 .vx { position: absolute; right: 6px; top: 2px; color: #ff4d4d; font-weight: 900; font-size: 18px; }
 .vid2 b { flex: 1; font-size: 15px; font-weight: 800; } .vid2 em { font-style: normal; color: var(--muted); font-weight: 800; padding-right: 8px; }
 .gear span { background: #1a2563; border-color: #3d6fe0; }
+/* v106 — bandeau : figure sans fond, plus grande ; sections sans sous-titre */
+.nv .th { width: 46px; height: 46px; background: none; border-radius: 0; overflow: visible; }
+.nv .th svg { width: 46px; height: 46px; }
+.nv.cur .th, .nv.cur .th svg { width: 54px; height: 54px; }
+.nv { gap: 4px; padding: 4px 8px 4px 4px; }
+.nv.cur { min-height: 70px; }
