@@ -209,7 +209,7 @@ const TREE = {}, SC = {}, GEO = {};   // prérequis principal ; échelle de la r
 const TAU = 2 * Math.PI, norm = a => ((a % TAU) + TAU) % TAU;
 // Carte globale d'un seul tenant : cinq secteurs de 60° autour du centre (Préparation occupe le sixième, en haut),
 // le rayon est la difficulté — le même anneau pour toutes les régions —, et chaque famille de mouvements a sa sous-zone dans son secteur.
-const KC = .7, RW0 = 72, RMAXW = 215, SECT = rad(60), GAPA = rad(3);
+const KC = .7, RW0 = 60, RMAXW = 215, SECT = rad(60), GAPA = rad(3);
 let GLOBAL = null;
 function treeCtx(rid) {
   const ids = CURATED[rid].map(c => c[0]), set = new Set(ids), arcOf = id => ARCW[sizeClass(rid, id)];
