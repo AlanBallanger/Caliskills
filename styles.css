@@ -360,3 +360,17 @@ body.has-stage .scrim { opacity: 1; }
 
 .mus { border: 0; font-family: inherit; cursor: pointer; }
 .mus.on { box-shadow: 0 0 0 2px #fff, 0 0 12px rgba(255,255,255,.7); }
+
+/* Bandeau d'étapes + description/objectif sur une ligne */
+.step-btn { display: none !important; }
+.nav-strip { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; margin: 0 -16px 10px; padding: 2px 16px 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.nav-strip::-webkit-scrollbar { display: none; }
+.nv { flex: 0 0 31%; scroll-snap-align: center; display: flex; align-items: center; gap: 6px; min-height: 52px; padding: 6px 8px; border-radius: 14px; border: 2px solid var(--dc); background: #1a1744; color: #fff; font: inherit; font-size: 13px; font-weight: 800; text-align: left; line-height: 1.15; opacity: .85; }
+.nv.cur { opacity: 1; background: #26225c; box-shadow: 0 0 0 1px var(--dc), 0 0 14px color-mix(in srgb, var(--dc) 45%, transparent); }
+.nv .th { flex: none; display: grid; place-items: center; }
+.nv span:not(.th) { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.desc-row { display: flex; align-items: center; gap: 10px; }
+.desc-row .desc { flex: 0 0 80%; max-width: 80%; margin: 4px 0; font-size: 14px; }
+.desc-row .goal-mini { flex: 1 1 0; min-width: 0; justify-content: center; padding: 6px 4px; }
+.desc-row .goal-mini { font-size: 12px; padding: 6px 2px; } .desc-row .goal-mini svg { display: none; }
+.desc-row .goal-mini:not(.on)::before { content: '+ '; white-space: pre; }
