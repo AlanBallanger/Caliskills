@@ -240,13 +240,13 @@ function treeCtx(rid) {
   return { rid, ids, fam, lev, par, F, th0, slots, arcOf, leaves, key: id => Math.round(lev[id] * 10) / 10 };
 }
 function sectorPoly(DIR, half, r0, r1) {
-  const n = 14, m = 10, pt = (r, t) => [HUB_C.x + r * Math.cos(t), HUB_C.y + EY * r * Math.sin(t)];
+  const n = typeof r1 === 'function' ? 40 : 64, m = 12, pt = (r, t) => [HUB_C.x + r * Math.cos(t), HUB_C.y + EY * r * Math.sin(t)];
   let P = [];
-  for (let i = 0; i < n; i++) P.push(pt(r1, DIR - half + 2 * half * i / n));
-  for (let i = 0; i < m; i++) P.push(pt(r1 + (r0 - r1) * i / m, DIR + half));
+  const R1 = typeof r1 === 'function' ? r1 : () => r1, rEnd = a => R1(a);
+  for (let i = 0; i < n; i++) { const a = DIR - half + 2 * half * i / n; P.push(pt(R1(a), a)); }
+  for (let i = 0; i < m; i++) P.push(pt(rEnd(DIR + half) + (r0 - rEnd(DIR + half)) * i / m, DIR + half));
   for (let i = 0; i < n; i++) P.push(pt(r0, DIR + half - 2 * half * i / n));
-  for (let i = 0; i < m; i++) P.push(pt(r0 + (r1 - r0) * i / m, DIR - half));
-  for (let it = 0; it < 2; it++) P = P.flatMap((p, i) => { const q = P[(i + 1) % P.length]; return [[.75 * p[0] + .25 * q[0], .75 * p[1] + .25 * q[1]], [.25 * p[0] + .75 * q[0], .25 * p[1] + .75 * q[1]]]; });
+  for (let i = 0; i < m; i++) P.push(pt(r0 + (rEnd(DIR - half) - r0) * i / m, DIR - half));
   return P;
 }
 function globalTree() {
@@ -354,7 +354,9 @@ function globalTree() {
     const { rid, ids } = c, i = order.indexOf(rid), prev = order[(i + order.length - 1) % order.length];
     const a0 = cyc(edge[prev], edge[rid] - 2 * Math.PI), a1 = edge[rid];
     const half = (a1 - a0) / 2 - rad(1.4), r0 = RW0 - 15, r1 = RALL + 12;
-    polys[rid] = sectorPoly((a0 + a1) / 2, half, r0, r1);
+    // bord extérieur : un arc de cercle régulier, au rayon du skill le plus éloigné de la zone (propre à chaque zone)
+    const rOut = Math.max(...ids.map(id => { const q = PS(id) || out[rid][id]; return Math.hypot(q.x - HUB_C.x, q.y - HUB_C.y) + sizeOf0(rid, id, f) * NODE_X; })) + 7;
+    polys[rid] = sectorPoly((a0 + a1) / 2, half, r0, rOut);
     const nb = ids.map(id => { const q = PS(id) || out[rid][id], rr = (sizeOf0(rid, id, f) + 4); return [q.x - rr, q.y - rr * EY, q.x + rr, q.y + rr * EY]; });
     boxes[rid] = { x0: Math.min(...nb.map(b => b[0])) - 8, y0: Math.min(...nb.map(b => b[1])) - 8, x1: Math.max(...nb.map(b => b[2])) + 8, y1: Math.max(...nb.map(b => b[3])) + 22 };
   });
@@ -462,7 +464,7 @@ export function radialMarkup(rid) {
   const [rh, rs, rl] = hslOf(col);
   const groups = gs.map(({ g, mem, h }, gi) => {
     // teinte propre à la sous-zone : légèrement décalée en teinte et en clarté autour de la couleur de la région
-    const k = gs.length > 1 ? gi / (gs.length - 1) - .5 : 0, tint = a => `hsla(${(rh + k * 22 + 360) % 360},${Math.round(Math.min(1, rs * (.85 + (gi % 3) * .12)) * 100)}%,${Math.round(Math.min(.8, rl + ((gi % 3) - 1) * .09) * 100)}%,${a})`;
+    const k = ((gi * 5) % 7 - 3) / 3, tint = a => `hsla(${(rh + k * 42 + 360) % 360},${Math.round(Math.min(1, rs * (.8 + (gi % 3) * .15)) * 100)}%,${Math.round(Math.min(.8, rl + ((gi * 2) % 3 - 1) * .12) * 100)}%,${a})`;
     for (let it = 0; it < 2; it++) h = h.flatMap((p, i) => { const q = h[(i + 1) % h.length]; return [[.75 * p[0] + .25 * q[0], .75 * p[1] + .25 * q[1]], [.25 * p[0] + .75 * q[0], .25 * p[1] + .75 * q[1]]]; });
     // nom : point de la zone le plus éloigné des skills (tous), proche du centre de gravité en cas d'égalité
     const xs = h.map(q => q[0]), ys = h.map(q => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), cxm = (x0 + x1) / 2, cym = (y0 + y1) / 2;
@@ -473,8 +475,8 @@ export function radialMarkup(rid) {
       const clr = Math.min(...all.map(m => Math.hypot(m.p.x - x, m.p.y - y) - m.r)), sc = Math.min(clr, 30) - .02 * Math.hypot(x - cxm, y - cym);
       if (sc > bs) { bs = sc; mid = [x, y]; }
     }
-    const d = smoothPath(h), soft = [[46, .05], [30, .06], [16, .08]].map(([w, a]) => `<path class="sgrp" data-lod="1.2" d="${d}" style="fill:none;stroke:${tint(a)};stroke-width:${w}"/>`).join('');
-    return `${soft}<path class="sgrp" data-lod="1.2" d="${d}" style="fill:${tint(.2)};stroke:none"/><text class="famlab" x="${f(mid[0])}" y="${f(mid[1] + 4)}" text-anchor="middle" data-lod="1.2">${esc(g.name)}</text>`;
+    const d = smoothPath(h), soft = [[46, .08], [30, .1], [16, .12]].map(([w, a]) => `<path class="sgrp" data-lod="1.2" d="${d}" style="fill:none;stroke:${tint(a)};stroke-width:${w}"/>`).join('');
+    return `${soft}<path class="sgrp" data-lod="1.2" d="${d}" style="fill:${tint(.32)};stroke:none"/><text class="famlab" x="${f(mid[0])}" y="${f(mid[1] + 4)}" text-anchor="middle" data-lod="1.2">${esc(g.name)}</text>`;
   }).join('');
 
   // Bulle « bouton » : socle décalé pour le relief, disque, pictogramme, anneau de progression, badge d'état.
