@@ -333,16 +333,28 @@ function globalTree() {
     F.forEach((m, fi) => { if (m.length < 2) return; const as_ = m.map(id => th[id]); groups.push({ name: FAMILIES[rid][fi][0], ids: m, r0: 0, r1: 0, a0: Math.min(...as_), a1: Math.max(...as_) }); });
     GEO[rid] = { cx: HUB_C.x, cy: HUB_C.y, groups };
   });
-  // contour extérieur commun : toutes les zones s'arrêtent au même rayon, le tout forme un cercle autour du rond central
-  const RALL = Math.max(...Object.values(RMX));
+  // Zones d'après les positions réelles (disposition à la main comprise) : chaque zone couvre l'angle occupé par ses skills, les frontières passent au milieu des écarts ; contour extérieur commun (cercle).
+  const PS = id => { const o = ovr(id); return o ? { x: o[0], y: o[1] } : null; };
+  const ang = {}; let RALL = 0;
   C.forEach(c => {
-    const { rid, ids } = c, DIR = DIRS[rid], FANR = FANS[rid];
-    // zone du secteur : couronne de 60° (angles légèrement arrondis par la courbe)
-    const half = FANR / 2 + GAPA / 2 - rad(1.4), r0 = RW0 - 15, r1 = RALL + 24, n = 14, m = 10;
-    const pt = (r, t) => [HUB_C.x + r * Math.cos(t), HUB_C.y + EY * r * Math.sin(t)];
-    const P = sectorPoly(DIR, half, r0, r1);
-    polys[rid] = P;
-    const nb = ids.map(id => { const q = out[rid][id], rr = (sizeOf0(rid, id, f) + 4) ; return [q.x - rr, q.y - rr * EY, q.x + rr, q.y + rr * EY]; });
+    const pts = c.ids.map(id => PS(id) || out[c.rid][id]);
+    const rel = pts.map(q => ({ a: Math.atan2(q.y - HUB_C.y, q.x - HUB_C.x), r: Math.hypot(q.x - HUB_C.x, q.y - HUB_C.y) }));
+    const m = Math.atan2(rel.reduce((s, q) => s + Math.sin(q.a), 0), rel.reduce((s, q) => s + Math.cos(q.a), 0));
+    const d = rel.map(q => { let x = q.a - m; while (x > Math.PI) x -= 2 * Math.PI; while (x < -Math.PI) x += 2 * Math.PI; return x + Math.asin(Math.min(.9, 10 / Math.max(40, q.r))) * Math.sign(x || 1); });
+    ang[c.rid] = { m, lo: Math.min(...d), hi: Math.max(...d) }; RALL = Math.max(RALL, ...rel.map(q => q.r + 12));
+  });
+  const order = C.map(c => c.rid).sort((p, q) => ang[p].m - ang[q].m), cyc = (x, ref) => { while (x < ref) x += 2 * Math.PI; while (x >= ref + 2 * Math.PI) x -= 2 * Math.PI; return x; };
+  const edge = {};   // frontière entre une zone et la suivante (sens horaire)
+  order.forEach((rid, i) => {
+    const nx = order[(i + 1) % order.length], s = ang[rid].m + ang[rid].hi, e = cyc(ang[nx].m + ang[nx].lo, s - Math.PI);
+    edge[rid] = (s + e) / 2;
+  });
+  C.forEach(c => {
+    const { rid, ids } = c, i = order.indexOf(rid), prev = order[(i + order.length - 1) % order.length];
+    const a0 = cyc(edge[prev], edge[rid] - 2 * Math.PI), a1 = edge[rid];
+    const half = (a1 - a0) / 2 - rad(1.4), r0 = RW0 - 15, r1 = RALL + 12;
+    polys[rid] = sectorPoly((a0 + a1) / 2, half, r0, r1);
+    const nb = ids.map(id => { const q = PS(id) || out[rid][id], rr = (sizeOf0(rid, id, f) + 4); return [q.x - rr, q.y - rr * EY, q.x + rr, q.y + rr * EY]; });
     boxes[rid] = { x0: Math.min(...nb.map(b => b[0])) - 8, y0: Math.min(...nb.map(b => b[1])) - 8, x1: Math.max(...nb.map(b => b[2])) + 8, y1: Math.max(...nb.map(b => b[3])) + 22 };
   });
   return (GLOBAL = { out, polys, boxes, f, ok });
