@@ -200,7 +200,7 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .rad .edge .line { stroke: #8fb4ff; stroke-width: var(--ew, 2.4); stroke-dasharray: var(--ed, 7) var(--ed, 7); opacity: .75; }
 .rad .edge.done .line { stroke: #8fb4ff; opacity: 1; }
 .rad .edge.hot .line { stroke: var(--gold); stroke-width: calc(var(--ew, 2.4) * 1.5); opacity: 1; }
-.rad .sgrp { fill: none; stroke: #8fb4ff; stroke-width: calc(var(--ew, 2.4) * .9); stroke-opacity: .6; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; opacity: var(--lod, 1); }
+.rad .sgrp { stroke-linejoin: round; stroke-linecap: round; pointer-events: none; opacity: var(--lod, 1); }
 .rad .edge.dim { opacity: calc(var(--lod, 1) * .1); }
 .rad .edge.skip { display: none; } .rad .edge.skip.hot { display: inline; }
 /* Bulles : bouton en relief, couleur de la région selon l'état. */

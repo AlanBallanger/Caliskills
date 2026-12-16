@@ -18,6 +18,7 @@ export function buildCurated() {
 }
 
 // Structure d'une région : les compétences principales (points de repère, grosses) et leurs variations (petites, en orbite autour d'elles).
+export const NODE_X = 2.4;   // taille d'affichage des skills sur le graphe : ×2,4
 export const BIG_R = 66, MID_R = 35, SMALL_R = 19, PREP_R = 22;     // rayons locaux des trois tailles
 // Trois tailles : les mouvements de base (très gros), les variantes et progressions classiques (moyens), les variantes très avancées ou atypiques (petits).
 const ATYPICAL = /weighted|clap|slap|behind-back|impossible|victorian|azaryan|maltese|van-gelder|cartwheel|roundoff|tiger|giant|gienger|typewriter|kipping|explosive|elevator|tkatchev|tornado|alley|airborne|matrix|banded|friction|felge|entrada|caruso|iron-cross|l-cross|v-cross|inverted-cross|circle|swing-|one-arm|one-leg|one-handed|straddle-one/;
@@ -426,16 +427,54 @@ export function radialMarkup(rid) {
   // secteurs de famille : une zone arrondie par famille (portion de couronne), avec son nom
   const geo = GEO[rid], ctr = geo ? toLocal(rid, { x: geo.cx, y: geo.cy }) : null;
   const polar = (r, a) => [ctr.x + r * Math.cos(a), ctr.y + EY * r * Math.sin(a)];
-  const groups = (rid === 'prep' || !geo) ? '' : geo.groups.map(g => {
+  // Une zone par famille : enveloppe convexe de ses skills (taille réelle d'affichage + marge), puis découpée pour ne jamais empiéter sur une famille voisine ; le nom se place là où il y a le plus de vide.
+  const clipHalf = (poly, nx, ny, c) => {   // garde les points avec nx·x + ny·y <= c
+    const out = [];
+    poly.forEach((p, i) => {
+      const q = poly[(i + 1) % poly.length], dp = nx * p[0] + ny * p[1] - c, dq = nx * q[0] + ny * q[1] - c;
+      if (dp <= 0) out.push(p);
+      if ((dp < 0 && dq > 0) || (dp > 0 && dq < 0)) { const s = dp / (dp - dq); out.push([p[0] + s * (q[0] - p[0]), p[1] + s * (q[1] - p[1])]); }
+    });
+    return out;
+  };
+  const gs = (rid === 'prep' || !geo) ? [] : geo.groups.map(g => {
+    const mem = g.ids.map(id => ({ id, p: pos[id], r: sizeOf(rid, id) * NODE_X })).filter(m => m.p);
     const pts0 = [];
-    g.ids.forEach(id => { const p = pos[id]; if (!p) return; const r = sizeOf(rid, id) + 12; for (let k = 0; k < 12; k++) { const t = k * Math.PI / 6; pts0.push([p.x + r * Math.cos(t), p.y + r * Math.sin(t)]); } });
-    let h = convexHull(pts0);
+    mem.forEach(m => { const r = m.r + 9; for (let k = 0; k < 12; k++) { const t = k * Math.PI / 6; pts0.push([m.p.x + r * Math.cos(t), m.p.y + r * Math.sin(t)]); } });
+    return { g, mem, h: convexHull(pts0) };
+  });
+  for (let i = 0; i < gs.length; i++) for (let j = i + 1; j < gs.length; j++) {
+    const A = gs[i], B = gs[j]; let best = null;
+    for (let k = 0; k < 36; k++) {   // meilleure droite séparatrice parmi 36 orientations
+      const th = k * Math.PI / 36, nx = Math.cos(th), ny = Math.sin(th);
+      for (const sg of [1, -1]) {
+        const ax = Math.max(...A.mem.map(m => sg * (nx * m.p.x + ny * m.p.y) + m.r)), bn = Math.min(...B.mem.map(m => sg * (nx * m.p.x + ny * m.p.y) - m.r)), gap = bn - ax;
+        if (!best || gap > best.gap) best = { gap, nx: sg * nx, ny: sg * ny, c: (ax + bn) / 2 };
+      }
+    }
+    // séparables : la ligne passe au milieu du vide ; sinon on ne découpe pas (familles imbriquées)
+    if (best && best.gap > -2) {
+      const ha = clipHalf(A.h, best.nx, best.ny, best.c - 1.5), hb = clipHalf(B.h, -best.nx, -best.ny, -best.c - 1.5);
+      if (ha.length > 2) A.h = ha; if (hb.length > 2) B.h = hb;
+    }
+  }
+  const hslOf = hex => { const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; let h = 0; if (d) { h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; } return [h, d ? d / (1 - Math.abs(2 * l - 1)) : 0, l]; };
+  const [rh, rs, rl] = hslOf(col);
+  const groups = gs.map(({ g, mem, h }, gi) => {
+    // teinte propre à la sous-zone : légèrement décalée en teinte et en clarté autour de la couleur de la région
+    const k = gs.length > 1 ? gi / (gs.length - 1) - .5 : 0, tint = a => `hsla(${(rh + k * 22 + 360) % 360},${Math.round(Math.min(1, rs * (.85 + (gi % 3) * .12)) * 100)}%,${Math.round(Math.min(.8, rl + ((gi % 3) - 1) * .09) * 100)}%,${a})`;
     for (let it = 0; it < 2; it++) h = h.flatMap((p, i) => { const q = h[(i + 1) % h.length]; return [[.75 * p[0] + .25 * q[0], .75 * p[1] + .25 * q[1]], [.25 * p[0] + .75 * q[0], .25 * p[1] + .75 * q[1]]]; });
-    // nom centré dans la zone (centre de gravité du contour)
-    let A = 0, cx = 0, cy = 0;
-    h.forEach((p, i) => { const q = h[(i + 1) % h.length], cr = p[0] * q[1] - q[0] * p[1]; A += cr; cx += (p[0] + q[0]) * cr; cy += (p[1] + q[1]) * cr; });
-    const mid = Math.abs(A) > 1e-6 ? [cx / (3 * A), cy / (3 * A)] : h[0];
-    return `<path class="sgrp" data-lod="1.2" d="${smoothPath(h)}"/><text class="famlab" x="${f(mid[0])}" y="${f(mid[1] + 4)}" text-anchor="middle" data-lod="1.2">${esc(g.name)}</text>`;
+    // nom : point de la zone le plus éloigné des skills (tous), proche du centre de gravité en cas d'égalité
+    const xs = h.map(q => q[0]), ys = h.map(q => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), cxm = (x0 + x1) / 2, cym = (y0 + y1) / 2;
+    const all = ids.map(id => ({ p: pos[id], r: sizeOf(rid, id) * NODE_X })).filter(m => m.p);
+    let mid = [cxm, cym], bs = -1e9;
+    for (let x = x0; x <= x1; x += 3) for (let y = y0; y <= y1; y += 3) {
+      if (!inPoly([x, y], h)) continue;
+      const clr = Math.min(...all.map(m => Math.hypot(m.p.x - x, m.p.y - y) - m.r)), sc = Math.min(clr, 30) - .02 * Math.hypot(x - cxm, y - cym);
+      if (sc > bs) { bs = sc; mid = [x, y]; }
+    }
+    const d = smoothPath(h), soft = [[46, .05], [30, .06], [16, .08]].map(([w, a]) => `<path class="sgrp" data-lod="1.2" d="${d}" style="fill:none;stroke:${tint(a)};stroke-width:${w}"/>`).join('');
+    return `${soft}<path class="sgrp" data-lod="1.2" d="${d}" style="fill:${tint(.2)};stroke:none"/><text class="famlab" x="${f(mid[0])}" y="${f(mid[1] + 4)}" text-anchor="middle" data-lod="1.2">${esc(g.name)}</text>`;
   }).join('');
 
   // Bulle « bouton » : socle décalé pour le relief, disque, pictogramme, anneau de progression, badge d'état.

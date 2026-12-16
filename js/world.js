@@ -2,7 +2,7 @@
 // Aller dans une région = zoomer à l'intérieur de sa bulle ; en sortir = dézoomer.
 import { closure, level } from './state.js';
 import { SPOTS, hubMarkup } from './hub.js';
-import { radialMarkup, radialPos, radialRegions, regionSize, FIT_RADIUS, RAD_HUB, setNodePos } from './radial.js';
+import { NODE_X, radialMarkup, radialPos, radialRegions, regionSize, FIT_RADIUS, RAD_HUB, setNodePos } from './radial.js';
 
 let ZOOM = 2.5;
 const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
@@ -21,7 +21,6 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit 
   const regionCam = rid => { const [ax, ay] = anchor(rid); return { k: ZOOM, x: W / 2 - ZOOM * ax, y: H * .5 - ZOOM * ay }; };
 
   // Éléments à niveau de détail : mis en cache une fois, positions monde recalculées à chaque mise en page.
-  const NODE_X = 2.4;   // taille des skills sur le graphe : ×2
   let lodEls = [], rings = [], rads = [];
   const collectLod = () => {
     const byNode = {};
