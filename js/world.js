@@ -9,7 +9,7 @@ const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
 export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit }) {
-  host.innerHTML = `<svg class="world" id="world" role="group" aria-label="Carte des compétences"><g id="cam"><g id="hub-layer" class="hub"></g><g id="reg-layer"></g></g></svg>`;
+  host.innerHTML = `<svg class="world" id="world" role="group" aria-label="Carte des compétences"><defs><filter id="sgblur" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="4"/></filter></defs><g id="cam"><g id="hub-layer" class="hub"></g><g id="reg-layer"></g></g></svg>`;
   const svg = host.querySelector('#world'), cam = svg.querySelector('#cam');
   const hubL = svg.querySelector('#hub-layer'), regL = svg.querySelector('#reg-layer');
   let W = 0, H = 0, hs = 1, ox = 0, oy = 0;

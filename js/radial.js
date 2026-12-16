@@ -475,8 +475,8 @@ export function radialMarkup(rid) {
       const clr = Math.min(...all.map(m => Math.hypot(m.p.x - x, m.p.y - y) - m.r)), sc = Math.min(clr, 30) - .02 * Math.hypot(x - cxm, y - cym);
       if (sc > bs) { bs = sc; mid = [x, y]; }
     }
-    const d = smoothPath(h), soft = [[46, .08], [30, .1], [16, .12]].map(([w, a]) => `<path class="sgrp" data-lod="1.2" d="${d}" style="fill:none;stroke:${tint(a)};stroke-width:${w}"/>`).join('');
-    return `${soft}<path class="sgrp" data-lod="1.2" d="${d}" style="fill:${tint(.32)};stroke:none"/><text class="famlab" x="${f(mid[0])}" y="${f(mid[1] + 4)}" text-anchor="middle" data-lod="1.2">${esc(g.name)}</text>`;
+    const d = smoothPath(h);
+    return `<path class="sgrp" data-lod="1.2" d="${d}" style="fill:${tint(.34)};stroke:none;filter:url(#sgblur)"/><text class="famlab" x="${f(mid[0])}" y="${f(mid[1] + 4)}" text-anchor="middle" data-lod="1.2">${esc(g.name)}</text>`;
   }).join('');
 
   // Bulle « bouton » : socle décalé pour le relief, disque, pictogramme, anneau de progression, badge d'état.
