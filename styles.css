@@ -159,10 +159,12 @@ body.has-stage .scrim { opacity: 1; }
 .nv .th { flex: none; display: grid; } .nv .th svg { width: 42px; height: 42px; } .nv.cur .th svg { width: 50px; height: 50px; }
 .nv span:not(.th) { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .nav-dots { display: flex; justify-content: center; gap: 6px; } .nav-dots i { width: 6px; height: 6px; border-radius: 50%; background: #ffffff40; transition: background .2s; } .nav-dots i.on { background: #fff; }
-/* onglets : la surbrillance glisse */
-.tabs { position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 10px -20px 0; padding: 6px 10px; background: var(--surf); }
-.tabs > i { position: absolute; left: 10px; top: 6px; bottom: 6px; width: calc((100% - 20px) / 5); border-radius: 22px; background: var(--up); transform: translateX(calc(var(--i, 0) * 100%)); transition: transform .28s cubic-bezier(.3, .9, .3, 1); }
-.tabs button { position: relative; min-height: 42px; border: 0; background: none; padding: 0; font-size: clamp(12.5px, 3.5vw, 14px); font-stretch: 86%; font-weight: 700; color: var(--muted); transition: color .2s; } .tabs button[aria-selected=true] { color: #fff; }
+/* onglets : des icônes ; celui qui est ouvert s'élargit et montre son nom (2,4 parts contre 1) */
+.tabs { position: sticky; top: 0; z-index: 3; display: grid; margin: 10px -20px 0; padding: 6px 16px; background: var(--surf); transition: grid-template-columns .28s cubic-bezier(.3, .9, .3, 1); }
+.tabs > i { position: absolute; left: 16px; top: 6px; bottom: 6px; width: calc((100% - 32px) * 2.4 / 6.4); border-radius: 23px; background: var(--up); transform: translateX(calc(var(--i, 0) * 100% / 2.4)); transition: transform .28s cubic-bezier(.3, .9, .3, 1); }
+.tabs button { position: relative; min-width: 0; min-height: 46px; border: 0; background: none; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700; color: var(--muted); overflow: hidden; transition: color .2s; }
+.tabs svg { flex: none; } .tabs span { max-width: 0; opacity: 0; white-space: nowrap; transition: max-width .28s, opacity .2s, margin .28s; }
+.tabs button[aria-selected=true] { color: #fff; } .tabs button[aria-selected=true] span { max-width: 90px; margin-left: 8px; opacity: 1; }
 .panel { padding-top: 8px; animation: up .25s ease-out; }
 .lvg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .lvt { height: 106px; border: 0; border-radius: 20px; padding: 13px; background: #1b2d4a; color: var(--muted); display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; text-align: left; transition: background .35s, color .35s; }
