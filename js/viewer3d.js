@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/jsm/libs/meshopt_decoder.module.js';
+import { mergeGeometries } from 'three/jsm/utils/BufferGeometryUtils.js';
 import { MUSCLES_OF, GROUPS_OF, MOVE3D, PROPS } from './muscles.js';
 
 export const HAS_3D = new Set(Object.keys(MOVE3D));
@@ -15,32 +16,94 @@ async function loadClip(name) {
   return (clips[name] = await new Response(stream).json());
 }
 
+// Modèle complet (169 000 triangles) ; le modèle allégé (40 000) reste pour les appareils à peu de mémoire ou en secours.
+async function loadBody() {
+  const get = f => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('./assets/muscle/' + f);
+  if (navigator.deviceMemory && navigator.deviceMemory <= 2) return get('body.glb');
+  try { return await get('body-full.glb'); } catch (e) { return get('body.glb'); }
+}
+// Le modèle complet a un maillage par couche (muscles, os, tendons, enveloppe) : on n'en garde qu'un.
+function oneMesh(model) {
+  const all = []; model.traverse(o => { if (o.isSkinnedMesh) all.push(o); });
+  const mesh = all[0];
+  if (all.length > 1) { mesh.geometry = mergeGeometries(all.map(m => m.geometry)); all.slice(1).forEach(m => m.removeFromParent()); }
+  mesh.frustumCulled = false;
+  return mesh;
+}
+// Fibres : pour chaque muscle, un repère (long, travers, travers) tiré de son axe principal, au repos.
+function addFibres(mesh, vCell, muscles) {
+  const n = vCell.length, P = new Float32Array(n * 3), F = new Float32Array(n * 4), by = new Map(), v = new THREE.Vector3();
+  mesh.updateWorldMatrix(true, false); mesh.skeleton.update();
+  for (let i = 0; i < n; i++) {
+    if (vCell[i] < muscles[0] || vCell[i] > muscles[1]) continue;
+    mesh.getVertexPosition(i, v); v.applyMatrix4(mesh.matrixWorld).toArray(P, i * 3);
+    if (!by.has(vCell[i])) by.set(vCell[i], []); by.get(vCell[i]).push(i);
+  }
+  for (const ids of by.values()) {
+    const c = [0, 0, 0], C = [0, 0, 0, 0, 0, 0];
+    for (const i of ids) for (let k = 0; k < 3; k++) c[k] += P[i * 3 + k] / ids.length;
+    for (const i of ids) { const x = P[i * 3] - c[0], y = P[i * 3 + 1] - c[1], z = P[i * 3 + 2] - c[2]; C[0] += x * x; C[1] += x * y; C[2] += x * z; C[3] += y * y; C[4] += y * z; C[5] += z * z; }
+    const ax = new THREE.Vector3(.31, .9, .27);
+    for (let k = 0; k < 24; k++) ax.set(C[0] * ax.x + C[1] * ax.y + C[2] * ax.z, C[1] * ax.x + C[3] * ax.y + C[4] * ax.z, C[2] * ax.x + C[4] * ax.y + C[5] * ax.z).normalize();
+    const u = new THREE.Vector3(Math.abs(ax.x) < .8 ? 1 : 0, Math.abs(ax.x) < .8 ? 0 : 1, 0).cross(ax).normalize(), w = ax.clone().cross(u);
+    for (const i of ids) { v.fromArray(P, i * 3); v.x -= c[0]; v.y -= c[1]; v.z -= c[2]; F.set([v.dot(ax), v.dot(u), v.dot(w), 1], i * 4); }
+  }
+  mesh.geometry.setAttribute('fib', new THREE.BufferAttribute(F, 4));
+}
+// Relief des fibres : stries fines le long du muscle, qui s'effacent quand elles deviennent plus petites qu'un pixel.
+function fibreMaterial(mat) {
+  mat.onBeforeCompile = s => {
+    s.vertexShader = 'attribute vec4 fib; varying vec4 vFib;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFib = fib;');
+    s.fragmentShader = `varying vec4 vFib;
+float fh(vec3 p){ p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float fn(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.-2.*f);
+ return mix(mix(mix(fh(i),fh(i+vec3(1,0,0)),f.x),mix(fh(i+vec3(0,1,0)),fh(i+vec3(1,1,0)),f.x),f.y),mix(mix(fh(i+vec3(0,0,1)),fh(i+vec3(1,0,1)),f.x),mix(fh(i+vec3(0,1,1)),fh(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float fibre(vec3 p){ return fn(vec3(p.x*14., p.yz*230.))*.65 + fn(vec3(p.x*22.+9., p.yz*480.))*.35; }
+` + s.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+ float fpx = max(length(dFdx(vFib.xyz)), length(dFdy(vFib.xyz)));
+ float fk = step(.99, vFib.w) * (1. - smoothstep(.0012, .0042, fpx));
+ float fhgt = fibre(vFib.xyz + 7.);
+ if (fk > 0.) {
+  vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition);
+  vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
+  vec2 dh = vec2(dFdx(fhgt), dFdy(fhgt)) * FIBRE_H * fk;
+  normal = normalize(abs(det) * normal - sign(det) * (dh.x * r1 + dh.y * r2));
+ }
+ diffuseColor.rgb *= mix(1., .80 + .4 * fhgt, fk);`).replaceAll('FIBRE_H', '.0016');
+  };
+  return mat;
+}
+
 async function init() {
   if (st) return st;
   if (loading) return loading;
   loading = (async () => {
-    const [gltf, meta] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('./assets/muscle/body.glb'), fetch('./assets/muscle/meta.json').then(r => r.json())]);
+    const [gltf, meta] = await Promise.all([loadBody(), fetch('./assets/muscle/meta.json').then(r => r.json())]);
     const model = gltf.scene, bones = {};
-    let mesh = null;
-    model.traverse(o => { if (o.isBone) bones[o.name] = o; if (o.isSkinnedMesh) { mesh = o; o.frustumCulled = false; } });
+    model.traverse(o => { if (o.isBone) bones[o.name] = o; });
+    const mesh = oneMesh(model);
     const P = meta.palette, data = new Uint8Array(P.width * P.height * 4);
     const palette = new THREE.DataTexture(data, P.width, P.height, THREE.RGBAFormat);
     palette.colorSpace = THREE.SRGBColorSpace; palette.flipY = false;
     palette.minFilter = palette.magFilter = THREE.LinearFilter; palette.generateMipmaps = false;
-    mesh.material = new THREE.MeshStandardMaterial({ map: palette, roughness: .8, metalness: 0, side: THREE.DoubleSide });
+    mesh.material = fibreMaterial(new THREE.MeshStandardMaterial({ map: palette, roughness: .52, metalness: 0, side: THREE.DoubleSide }));
     const scene = new THREE.Scene();
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x4a3f7a, 1.25));
-    const sun = new THREE.DirectionalLight(0xfff2e0, 1.8); sun.position.set(2.5, 4, 3); scene.add(sun);
-    const rim = new THREE.DirectionalLight(0x9aa6ff, .9); rim.position.set(-3, 2, -2); scene.add(rim);
+    // Lumière de studio qui tourne avec la caméra : clé de côté pour creuser le relief, contre-jours pour détacher la silhouette.
+    const rigL = new THREE.Group(); scene.add(rigL);
+    scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x1c2540, .75));
+    for (const [col, k, x, y, z] of [[0xfff1e2, 2.9, -2.6, 3.4, 1.7], [0xbfd2ff, .55, 3, .6, 2.4], [0x8fb4ff, 2.6, 2.4, 1.8, -3], [0xffc9a0, 1.1, -3, .8, -2.4]]) {
+      const l = new THREE.DirectionalLight(col, k); l.position.set(x, y, z); rigL.add(l, l.target);
+    }
     scene.add(model);
     const props = buildProps(); scene.add(props);
     const restRoot = bones.root.position.clone();
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 3));
     const camera = new THREE.PerspectiveCamera(35, 1, .1, 50);
     const uv = mesh.geometry.getAttribute('uv'), vCell = new Uint16Array(uv.count);
     for (let i = 0; i < uv.count; i++) vCell[i] = Math.min(P.cells - 1, Math.floor(uv.getX(i) * P.cells));
-    st = { scene, props, model, bones, meta, data, palette, renderer, camera, restRoot, mesh, vCell, yaw: 1, cur: null, t0: 0, raf: 0, host: null, zoom: 1, zoomT: 1, mf: null, roleCol: {} };
+    addFibres(mesh, vCell, meta.layers[0].cells);
+    st = { rigL, scene, props, model, bones, meta, data, palette, renderer, camera, restRoot, mesh, vCell, yaw: 1, cur: null, t0: 0, raf: 0, host: null, zoom: 1, zoomT: 1, mf: null, roleCol: {} };
     return st;
   })();
   return loading;
@@ -224,6 +287,7 @@ function frame(now) {
   const a = st.yaw + (st.touched ? 0 : Math.sin(t * .4) * .6), r = 2.55 * Math.max(1, 1.15 / st.camera.aspect, st.span / 1.55) / st.zoom;
   st.camera.position.set(lx + Math.sin(a) * r, ly + .45 / st.zoom, lz + Math.cos(a) * r);
   st.camera.lookAt(lx, ly, lz);
+  st.rigL.rotation.y = a;
   st.renderer.render(st.scene, st.camera);
   st.raf = requestAnimationFrame(frame);
 }
@@ -302,6 +366,7 @@ export async function renderStill(id, t, yaw = 1.15, size = 256) {
   cam.position.set(c.x + Math.sin(yaw) * dist, c.y + d * .15, c.z + Math.cos(yaw) * dist); cam.lookAt(c);
   const floor = S.scene.children.filter(o => o.geometry && (o.geometry.type === 'CircleGeometry' || o.geometry.type === 'RingGeometry'));
   floor.forEach(o => { o.visible = false; });
+  S.rigL.rotation.y = yaw;
   r.render(S.scene, cam);
   floor.forEach(o => { o.visible = true; });
   const url = r.domElement.toDataURL('image/png'); r.dispose();
