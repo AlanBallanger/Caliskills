@@ -27,7 +27,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
     lodEls = [...regL.querySelectorAll('[data-lod]')].map(el => {
       const e = { el, thr: +el.dataset.lod, key: el.dataset.key === '1', x: +el.dataset.x, y: +el.dataset.y, rad: +el.dataset.r, sc: +el.dataset.sc || 1,
         cls: el.classList.contains('big') ? 'big' : el.classList.contains('small') ? 'small' : 'mid', skill: el.dataset.skill, rid: el.closest('.rad')?.dataset.rid, a: el.dataset.a, b: el.dataset.b, o: -1, g: -1, vis: null, wx: 0, wy: 0 };
-      if (e.skill) byNode[e.rid + ':' + e.skill] = e;
+      if (e.skill) { byNode[e.rid + ':' + e.skill] = e; e.tag = el.closest('.rad').querySelector(`[data-tag="${e.skill}"]`); }
       return e;
     });
     lodEls.forEach(e => { if (!e.skill && e.a) { e.na = byNode[e.rid + ':' + e.a]; e.nb = byNode[e.rid + ':' + e.b]; } });
@@ -57,7 +57,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
     // fenêtre visible en coordonnées monde (avec une marge) : ce qui est dehors n'est pas dessiné du tout
     const m = 60, x0 = (-st.x - m) / k, x1 = (W - st.x + m) / k, y0 = (-st.y - m) / k, y1 = (H - st.y + m) / k;
     const sk = ls * k;
-    const show = (e, v) => { if (e.vis !== v) { e.vis = v; e.el.style.display = v ? '' : 'none'; } };
+    const show = (e, v) => { if (e.vis !== v) { e.vis = v; e.el.style.display = v ? '' : 'none'; if (e.tag) e.tag.style.display = v ? '' : 'none'; } };
     for (const e of lodEls) {
       if (!e.skill) continue;
       const o = smooth((k - e.thr) / Math.max(.3, e.thr * .18)), inView = e.wx > x0 && e.wx < x1 && e.wy > y0 && e.wy < y1;
@@ -65,11 +65,11 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
       show(e, e.on);
       if (!e.on) continue;
       const oq = Math.round(o * 50) / 50;
-      if (oq !== e.o) { e.o = oq; e.el.style.setProperty('--lod', oq); e.el.classList.toggle('off', oq < .12); }
+      if (oq !== e.o) { e.o = oq; e.el.style.setProperty('--lod', oq); e.tag?.style.setProperty('--lod', oq); e.el.classList.toggle('off', oq < .12); }
       // taille minimale à l'écran : les nœuds restent lisibles de loin
       // la taille suit le zoom (plus on s'éloigne, plus les skills rapetissent) ; seul un plancher de 5 px évite qu'ils disparaissent
       const g = Math.round(Math.max(1, 5 / (e.rad * NODE_X * sk)) * NODE_X * e.sc * 1000) / 1000;
-      if (g !== e.g) { e.g = g; e.el.setAttribute('transform', `translate(${e.x} ${e.y}) scale(${g})`); }
+      if (g !== e.g) { e.g = g; const tf = `translate(${e.x} ${e.y}) scale(${g})`; e.el.setAttribute('transform', tf); e.tag?.setAttribute('transform', tf); }
     }
     for (const e of lodEls) {
       if (e.skill) continue;
@@ -195,7 +195,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
     const nodes = [...regL.querySelectorAll('.node')], edges = [...regL.querySelectorAll('.edge')];
     const on = sel ? new Set([sel, ...closure(sel, 'pre'), ...closure(sel, 'next')]) : null;
     nodes.forEach(n => {
-      const id = n.dataset.skill;
+      const id = n.dataset.skill || n.dataset.tag;
       n.classList.toggle('dim', !!on && !on.has(id));
       n.classList.toggle('sel', id === sel);
       n.classList.toggle('rel', !!on && on.has(id));
@@ -261,7 +261,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
     if (drag && e.pointerId === drag.pid) {
       const r = svg.getBoundingClientRect(), [ax, ay] = anchor(drag.rid), ls = localScale();
       drag.lx = ((e.clientX - r.left - st.x) / st.k - ax) / ls; drag.ly = ((e.clientY - r.top - st.y) / st.k - ay) / ls;
-      drag.ent.x = drag.lx; drag.ent.y = drag.ly; drag.ent.el.setAttribute('transform', `translate(${drag.lx.toFixed(2)} ${drag.ly.toFixed(2)}) scale(${drag.ent.g > 0 ? drag.ent.g : drag.ent.sc})`);
+      drag.ent.x = drag.lx; drag.ent.y = drag.ly; drag.ent.el.setAttribute('transform', `translate(${drag.lx.toFixed(2)} ${drag.ly.toFixed(2)}) scale(${drag.ent.g > 0 ? drag.ent.g : drag.ent.sc})`); drag.ent.tag?.setAttribute('transform', drag.ent.el.getAttribute('transform'));
       return;
     }
     const p = ptrs.get(e.pointerId); if (!p || !active()) return;

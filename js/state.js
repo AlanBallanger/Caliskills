@@ -7,10 +7,10 @@ export const TIER_NAMES = ['', 'Fondations', 'Débutant', 'Intermédiaire', 'Ava
 
 // Régions de l'accueil. quatre catégories, celles des données.
 export const REGIONS = [
-  { id: 'push',    name: 'Push',        color: '#45b4ff', mid: '#1a76c6', dim: '#0f2d4c' },
-  { id: 'pull',    name: 'Pull',        color: '#ff7fb0', mid: '#b23e72', dim: '#3a1b35' },
-  { id: 'core',    name: 'Core',        color: '#43d092', mid: '#1a8c60', dim: '#0f3530' },
-  { id: 'legs',    name: 'Jambes',      color: '#ab8cff', mid: '#6c4fc8', dim: '#282150' },
+  { id: 'push',    name: 'Push',        color: '#45b4ff', mid: '#1a76c6', dim: '#173f66' },
+  { id: 'pull',    name: 'Pull',        color: '#ff7fb0', mid: '#b23e72', dim: '#54284c' },
+  { id: 'core',    name: 'Core',        color: '#43d092', mid: '#1a8c60', dim: '#184a41' },
+  { id: 'legs',    name: 'Jambes',      color: '#ab8cff', mid: '#6c4fc8', dim: '#3a3070' },
 ];
 export const REGION = Object.fromEntries(REGIONS.map(r => [r.id, r]));
 export const FOND = { id: 'fond', name: 'Fondations', color: '#8fb4ff', mid: '#3a5a8c', dim: '#1f3556' };

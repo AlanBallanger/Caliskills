@@ -422,7 +422,7 @@ export function radialMarkup(rid) {
   // Contour de la cellule et orbites des variations.
   hubLayout(rid);
   const blobLocal = BLOB[rid].map(([x, y]) => { const q = toLocal(rid, { x, y }); return [q.x, q.y]; });
-  const rings = `<path class="rhex ring" style="fill:${meta.dim}" d="${smoothPath(blobLocal)}"/><clipPath id="zc-${rid}"><path d="${smoothPath(blobLocal)}"/></clipPath>`;
+  const rings = `<path class="rhex ring" style="--dim:${meta.dim};--mid:${meta.mid}" d="${smoothPath(blobLocal)}"/><clipPath id="zc-${rid}"><path d="${smoothPath(blobLocal)}"/></clipPath>`;
 
   // Sous-groupes : une fine bordure arrondie autour de chaque compétence principale et de ses variations.
   const circ = (c, r) => Array.from({ length: 14 }, (_, i) => [c.x + r * Math.cos(i * Math.PI / 7), c.y + r * Math.sin(i * Math.PI / 7)]);
@@ -463,7 +463,7 @@ export function radialMarkup(rid) {
   const hslOf = hex => { const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; let h = 0; if (d) { h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; } return [h, d ? d / (1 - Math.abs(2 * l - 1)) : 0, l]; };
   const [rh, rs, rl] = hslOf(col);
   // Une seule couleur par région, en nuances : deux sous-zones qui se touchent n'ont jamais la même clarté.
-  const SHADES = [[0, .29], [4, .4], [-6, .2], [6, .345], [-3, .245]];
+  const SHADES = [[0, .37], [4, .46], [-6, .29], [6, .415], [-3, .33]];
   const near = gs.map(A => gs.map(B => A !== B && Math.min(...A.h.map(p => Math.min(...B.h.map(q => Math.hypot(p[0] - q[0], p[1] - q[1]))))) < 26));
   const shade = [];
   gs.map((_, i) => i).sort((a, b) => near[b].filter(Boolean).length - near[a].filter(Boolean).length).forEach(i => {
@@ -493,10 +493,13 @@ export function radialMarkup(rid) {
   }).join('');
 
   // Bulle « bouton » : socle décalé pour le relief, disque, pictogramme, anneau de progression, badge d'état.
+  const tags = [];
   const nodes = ids.slice().sort((a, b) => isMainSkill(rid, a) - isMainSkill(rid, b)).map(id => {
     const s = byId[id], p = pos[id], st = status(id), l = level(id);
     const sc = rid === 'prep' ? 1 : SC[rid] || 1, r = sizeOf(rid, id) / sc, cls = sizeClass(rid, id), main = cls === 'big', picSize = r * 1.7, gap = main ? 5 : cls === 'mid' ? 4 : 3;
     const lines = wrap(s.name, 13).slice(0, 2);
+    // le nom vit dans un calque au-dessus de tous les ronds : un voisin ne le cache jamais
+    tags.push(`<g class="node tag st-${st}${main || rid === 'prep' ? ' main' : ''} ${cls}" data-tag="${id}" transform="translate(${f(p.x)} ${f(p.y)}) scale(${sc.toFixed(3)})" style="display:none;--lf:${main ? 24 : cls === 'mid' ? 16 : 11.5}px"><text class="label" y="${r + gap + 1}" dy=".78em" text-anchor="middle">${lines.map((t, i) => `<tspan x="0"${i ? ' dy="1.1em"' : ''}>${esc(t)}</tspan>`).join('')}</text></g>`);
     const badge = st === 'mastered' ? `<g class="badge ok" transform="translate(${f(r * .72)} ${f(-r * .72)})"><circle r="${f(Math.max(5, r * .25))}"/>${CHECK}</g>` : '';
     return `<g class="node st-${st}${main ? ' landmark main' : rid === 'prep' ? ' main' : ' sat'} ${cls}" data-skill="${id}" data-lod="${lodOf(rid, id).toFixed(2)}" data-key="${isKey(rid, id) ? 1 : 0}" data-r="${f(r * sc)}" data-sc="${sc.toFixed(3)}" data-x="${f(p.x)}" data-y="${f(p.y)}" transform="translate(${f(p.x)} ${f(p.y)}) scale(${sc.toFixed(3)})" style="--c:${col};--mid:${meta.mid};--dim:${meta.dim};--sc:${sc.toFixed(3)};--lf:${main ? 24 : cls === 'mid' ? 16 : 11.5}px" role="button" aria-label="${esc(s.name)}">
       <circle class="body" r="${r}"/>
@@ -505,9 +508,8 @@ export function radialMarkup(rid) {
       <circle class="track" r="${r + gap}"/>${progressArc(r + gap, l)}
       <circle class="diff" cx="${f(r * .72)}" cy="${f(r * .72)}" r="${f(Math.max(3.2, r * .2))}" fill="${DIFF_COLOR[s.tier]}"><title>${TIER_LABEL[s.tier]}</title></circle>
       ${badge}
-      <text class="label" y="${r + gap + 1}" dy=".78em" text-anchor="middle">${lines.map((t, i) => `<tspan x="0"${i ? ' dy="1.1em"' : ''}>${esc(t)}</tspan>`).join('')}</text>
     </g>`;
   }).join('');
 
-  return `<g class="rad" style="--rc:${col};--sc:${rid === 'prep' ? 1 : (SC[rid] || 1).toFixed(3)}" data-rid="${rid}" data-sc="${rid === 'prep' ? 1 : (SC[rid] || 1).toFixed(3)}">${rings}<g class="groups" clip-path="url(#zc-${rid})">${groups}</g><g class="edges">${edgeSvg}</g><g class="names">${names.join('')}</g><g class="nodes">${nodes}</g></g>`;
+  return `<g class="rad" style="--rc:${col};--sc:${rid === 'prep' ? 1 : (SC[rid] || 1).toFixed(3)}" data-rid="${rid}" data-sc="${rid === 'prep' ? 1 : (SC[rid] || 1).toFixed(3)}">${rings}<g class="groups" clip-path="url(#zc-${rid})">${groups}</g><g class="edges">${edgeSvg}</g><g class="names">${names.join('')}</g><g class="nodes">${nodes}</g><g class="tags">${tags.join('')}</g></g>`;
 }
