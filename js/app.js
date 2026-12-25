@@ -182,7 +182,7 @@ const navStrip = id => {
 const pickStep = (id, dir) => { const list = dir === 'easy' ? byId[id].prerequisites : kids[id]; return list.length ? list[Math.floor(Math.random() * list.length)] : null; };
 const TICK = '<svg class="tick" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M5 12.500l5 5L19.500 7"/></svg>';
 const LOCK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.500"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>';
-const TABS = [['lv', 'Niveaux'], ['tech', 'Technique'], ['train', 'Séance'], ['gear', 'Matériel']];
+const TABS = [['lv', 'Niveaux'], ['tech', 'Technique'], ['train', 'Séance'], ['gear', 'Matériel'], ['vid', 'Vidéos']];
 let redrawT = 0, tab = 'lv', won = null;   // onglet conservé d'une fiche à l'autre ; won : ce que la dernière validation a débloqué
 // Tuiles de niveau, skills débloqués et bouton principal. `fresh` : niveau tout juste validé (sa coche se dessine).
 function paintLevels(id, fresh = 0) {
@@ -241,8 +241,8 @@ function openSheet(id) {
       <div class="tabs" id="tabs" role="tablist"><i></i>${TABS.map(([k, n]) => `<button role="tab" data-tab="${k}">${n}</button>`).join('')}</div>
       <div class="panel" data-panel="lv"><div class="lvg" id="levels"></div><div id="won"></div>
         ${ok ? `<div class="crit"><b>Pour que ça compte</b><ul>${critOf(s).map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>` : `<p class="note">Se débloque au niveau ${UNLOCK_LEVEL} de : ${s.prerequisites.map(p => `<button class="inl" data-go="${p}">${esc(byId[p].name)}</button>`).join(', ')}.</p>`}</div>
-      <div class="panel" data-panel="tech"><ol class="stepl">${g.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol><div class="errbox"><b>Erreurs fréquentes</b><ul>${g.mistakes.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
-        <b class="h">Vidéos</b>${G.videosOf(s).map(v => `<button class="vid" data-vid><span class="pl"></span><b>${esc(v.t)}</b><small>Bientôt</small></button>`).join('')}</div>
+      <div class="panel" data-panel="tech"><ol class="stepl">${g.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol><div class="errbox"><b>Erreurs fréquentes</b><ul>${g.mistakes.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></div>
+      <div class="panel" data-panel="vid">${G.videosOf(s).map(v => `<button class="vid" data-vid><span class="pl"></span><b>${esc(v.t)}</b><small>Bientôt</small></button>`).join('')}</div>
       <div class="panel" data-panel="train">${trainBody(s, id)}</div>
       <div class="panel" data-panel="gear">${G.equipmentOf(s).map(x => `<div class="gi-row">${gearIcon(x)}<span>${esc(x)}</span></div>`).join('')}</div>
     </div>
