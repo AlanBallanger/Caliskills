@@ -262,6 +262,7 @@ export function focusMuscle(key) {
   S.host.dispatchEvent(new CustomEvent('musclefocus', { detail: key }));
 }
 const FOCUS_BONES = ['head', 'pelvis', 'hand_r', 'hand_l', 'foot_r', 'foot_l'];
+const PITCH = .17;
 function frame(now) {
   if (!st.host || !st.cur) return;
   const m = st.cur, t = (now - st.t0) / 1000;
@@ -284,8 +285,10 @@ function frame(now) {
   }
   st.zoom += (st.zoomT - st.zoom) * .14;
   pulse(st, t);
-  const a = st.yaw + (st.touched ? 0 : Math.sin(t * .4) * .6), r = 2.55 * Math.max(1, 1.15 / st.camera.aspect, st.span / 1.55) / st.zoom;
-  st.camera.position.set(lx + Math.sin(a) * r, ly + .45 / st.zoom, lz + Math.cos(a) * r);
+  const a = st.yaw + (st.touched ? 0 : Math.sin(t * .4) * .6), r = 2.55 * Math.max(1, 1.15 / st.camera.aspect, st.span / 1.26) / st.zoom;
+  // hauteur de la caméra : réglable au doigt, sans passer sous le sol
+  const el = Math.max(st.pitch, Math.asin(Math.max(-1, Math.min(0, (.08 - ly) / r))));
+  st.camera.position.set(lx + Math.sin(a) * Math.cos(el) * r, ly + Math.sin(el) * r, lz + Math.cos(a) * Math.cos(el) * r);
   st.camera.lookAt(lx, ly, lz);
   st.rigL.rotation.y = a;
   st.renderer.render(st.scene, st.camera);
@@ -309,7 +312,7 @@ export async function show(host, id) {
   showProp(s, mv.prop);
   s.id = id; s.panel = false; s.mf = null; s.zoom = s.zoomT = 1; paint(s, id, true);
   host.dispatchEvent(new CustomEvent('muscledetail', { detail: false }));
-  s.focus = null; s.cur = { clipData }; s.host = host; s.touched = false; s.yaw = mv.yaw ?? 1;
+  s.focus = null; s.cur = { clipData }; s.host = host; s.touched = false; s.yaw = mv.yaw ?? 1; s.pitch = PITCH;
   host.appendChild(s.renderer.domElement);
   s.renderer.domElement.className = 'v3d-canvas';
   host.classList.remove('loading');
@@ -326,7 +329,7 @@ export async function show(host, id) {
     });
     host.addEventListener('pointermove', e => {
       const p = ptr.get(e.pointerId); if (!p) return;
-      if (ptr.size === 1) { const dx = e.clientX - p.x; moved += Math.abs(dx); s.yaw -= dx * .012; if (s.mf && moved > 8) s.mf.free = true; p.x = e.clientX; p.y = e.clientY; }
+      if (ptr.size === 1) { const dx = e.clientX - p.x, dy = e.clientY - p.y; moved += Math.abs(dx) + Math.abs(dy); s.yaw -= dx * .012; s.pitch = Math.max(-.5, Math.min(1.35, s.pitch + dy * .009)); if (s.mf && moved > 8) s.mf.free = true; p.x = e.clientX; p.y = e.clientY; }
       else if (ptr.size === 2) {
         p.x = e.clientX; p.y = e.clientY; const [a, b] = [...ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
         if (pinch) { s.zoomT = Math.min(3.2, Math.max(.8, s.zoomT * d / pinch)); s.zoom = s.zoomT; }

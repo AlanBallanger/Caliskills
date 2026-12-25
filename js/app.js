@@ -298,7 +298,7 @@ function muscleChips(id) {
   let y0 = null, dy = 0;
   const inner = () => $('#sheet-in');
   sheet.addEventListener('touchstart', e => {
-    if (e.touches.length !== 1) return;
+    if (e.touches.length !== 1 || e.target.closest('#v3dbox')) { y0 = null; return; }   // sur la 3D, le doigt tourne le modèle
     const onGrab = e.target.closest('#grab'), top = (inner()?.scrollTop || 0) <= 0;
     y0 = onGrab || top ? e.touches[0].clientY : null; dy = 0;
   }, { passive: true });
