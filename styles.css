@@ -190,6 +190,8 @@ body.has-stage .scrim { opacity: 1; }
 .v3dbox { position: absolute; left: 0; right: 0; bottom: 100%; height: var(--stage); z-index: 1; pointer-events: none; }
 .v3d { height: 100%; pointer-events: auto; touch-action: none; cursor: grab; padding-top: var(--sat); }
 .v3d-canvas { width: 100%; height: 100%; display: block; transition: transform .35s ease; transform-origin: 100% 55%; }
+.flyer { position: fixed; z-index: 31; pointer-events: none; object-fit: contain; transform-origin: 0 0; }
+.v3dbox { transition: opacity .12s; } .sheet:not(.open) .v3dbox, .sheet:not(.open) .sh-back { opacity: 0; transition: none; } .v3d.posed { opacity: 0; } .v3d { transition: opacity .16s; } .v3d.posed::after { display: none; }
 .v3d.loading::after { content: ''; position: absolute; inset: 0; margin: auto; width: 30px; height: 30px; border-radius: 50%; border: 3px solid #fff; border-top-color: transparent; animation: spin .8s linear infinite; }
 .muscles { position: absolute; left: 0; bottom: 14px; width: 40%; padding-left: 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; opacity: 0; transition: opacity .3s; } .muscles b { font-size: 13px; font-weight: 600; }
 .mus { border: 0; border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 700; white-space: nowrap; color: #fff; } .mus.p { background: #cf352b; } .mus.s { background: #a85a0c; } .mus.on { box-shadow: 0 0 0 2px #fff; }

@@ -34,7 +34,7 @@ function parse() {
   return { name: 'hub' };
 }
 const go = hash => { if (location.hash === hash) render(); else location.hash = hash; };
-addEventListener('hashchange', () => { closeSheet(); render(); });
+addEventListener('hashchange', () => { closeSheet(true); render(); });
 S.onChange(() => { if (route.name !== 'region') return; });
 
 function setNav() {
@@ -126,7 +126,7 @@ function paintNext() {
   host.style.setProperty('--c', REGION[regionOf[id]].color);
   host.innerHTML = `<button class="nx-main"><span class="nx-t"><small>${l ? 'Ton prochain palier' : 'Par où commencer'}</small><b>${solid(s.name)}</b><small>${l ? `Niveau ${l} sur 3` : `Premier palier : ${amount(s, 0)}`}</small></span>${pictogram(id, 116)}</button>
     <div class="nx-bar"><i style="width:${l / 3 * 100}%"></i></div><button class="btn nx-go">${l ? 'Continuer' : 'Commencer'}</button>`;
-  host.querySelectorAll('button').forEach(b => b.onclick = () => go('#/r/' + regionOf[id] + '/' + id));
+  host.querySelectorAll('button').forEach(b => b.onclick = () => { originBox = host.querySelector('svg').getBoundingClientRect(); go('#/r/' + regionOf[id] + '/' + id); });
 }
 // Le geste a changé la région courante : on met à jour l'écran et l'adresse sans relancer l'animation.
 function syncMode(rid) {
@@ -212,7 +212,7 @@ function paintLevels(id, fresh = 0) {
 // Ferme la fiche et montre sur la carte le skill qui vient de s'ouvrir.
 function showOnMap(from, to) {
   const rid = regionOf[to], here = world && route.name === 'region' && route.rid === rid;
-  clearTimeout(redrawT); closeSheet();
+  clearTimeout(redrawT); closeSheet(true);
   if (here) { world.update(); world.reveal(from, to); return; }
   go('#/r/' + rid); setTimeout(() => world?.reveal(from, to), 850);
 }
@@ -249,12 +249,14 @@ function openSheet(id) {
     <div class="cta" id="cta"></div>`;
   paintLevels(id); pickTab(tab);
   $('#tabs').querySelectorAll('button').forEach(b => b.onclick = () => pickTab(b.dataset.tab));
+  const from = sheet.classList.contains('open') ? null : originBox || nodeBox(id); originBox = null;
   sheet.classList.add('open');
   { const ns = $('#navstrip'), cu = ns?.querySelector('.cur'); if (cu) ns.scrollLeft = cu.offsetLeft - (ns.clientWidth - cu.offsetWidth) / 2;
     const dots = [...$('#navdots')?.children || []], cards = [...ns?.children || []];
     const upd = () => { const mid = ns.scrollLeft + ns.clientWidth / 2; let bi = 0, bd = 1e9; cards.forEach((c, i) => { const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid); if (d < bd) { bd = d; bi = i; } }); dots.forEach((d, i) => d.classList.toggle('on', i === bi)); };
     if (ns) { ns.addEventListener('scroll', upd, { passive: true }); upd(); } }
   document.body.classList.toggle('has-stage', V3D_IDS.has(id));
+  flyIn(id, from);
   mount3d(id);
   $('#sheet-in').scrollTop = prevId === id ? prevScroll : 0;
   sheet.querySelectorAll('[data-go]').forEach(b => b.onclick = () => goSkill(b.dataset.go));
@@ -264,12 +266,12 @@ function openSheet(id) {
     if (store.goals.includes(id)) { const n = document.querySelector('nav [data-nav=goals] svg'); n.classList.remove('beat'); void n.getBoundingClientRect(); n.classList.add('beat'); }
     openSheet(id);
   };
-  $('#close').onclick = closeSheet;
+  $('#close').onclick = () => closeSheet();
   sheet.querySelectorAll('[data-vid]').forEach(b => b.onclick = () => toast('Vidéo bientôt disponible'));
   applyHighlight();
   // En vue radiale, on ramène le nœud dans la partie visible au-dessus de la fiche.
   if (world && world.mode === 'region') requestAnimationFrame(() => {
-    const room = sheet.getBoundingClientRect().top;
+    const room = innerHeight - sheet.offsetHeight;
     if (room > 60) world.focusNode(id, room);
   });
 }
@@ -321,7 +323,49 @@ async function mount3d(id) {
   document.querySelectorAll('.mus').forEach(b => { b.onclick = ev => { ev.stopPropagation(); v3d?.focusMuscle(b.dataset.m); }; });
   try { v3d ||= await import('./viewer3d.js'); await v3d.show(host, id); } catch (e) { host.hidden = true; }
 }
-function closeSheet() { v3d?.stop(); sheet.classList.remove('open'); sheet.style.transform = ''; document.body.classList.remove('has-stage'); selected = null; applyHighlight(); }
+// ---------- La fiche s'ouvre depuis le rond touché, et s'y referme ----------
+let originBox = null, flyer = null;
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Cadre à l'écran de la figure d'un skill sur la carte, s'il est visible.
+function nodeBox(id) {
+  const n = document.querySelector(`.world .rad:not(.other) .node[data-skill="${id}"]`); if (!n || n.style.display === 'none') return null;
+  const b = n.querySelector('.pic').getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+  return b.width > 4 && x > 0 && x < innerWidth && y > 0 && y < innerHeight ? b : null;
+}
+const stageBox = () => { const h = innerHeight - sheet.offsetHeight, w = Math.min(h * .98, innerWidth * .82), s = $('#scrim').getBoundingClientRect(); return { left: s.left + (s.width - w) / 2, top: (h - w) / 2 + 6, width: w, height: w }; };
+const EASE = 'cubic-bezier(.25, .9, .3, 1)';
+// Le fond de la scène s'ouvre (ou se referme) en cercle autour du rond.
+function iris(box, open) {
+  const s = $('#scrim'), r = s.getBoundingClientRect(), at = `at ${box.left + box.width / 2 - r.left}px ${box.top + box.height / 2 - r.top}px`;
+  const small = { clipPath: `circle(${box.width * .58}px ${at})`, opacity: 1 }, big = { clipPath: `circle(${Math.hypot(r.width, r.height)}px ${at})`, opacity: 1 };
+  s.getAnimations().forEach(a => a instanceof CSSTransition || a.cancel());
+  s.animate(open ? [small, big] : [big, small], { duration: open ? 480 : 340, easing: open ? 'cubic-bezier(.4, 0, .3, 1)' : 'cubic-bezier(.2, .7, .3, 1)' });
+}
+function fly(id, a, b, ms) {
+  flyer?.remove();
+  const el = flyer = document.createElement('img'); el.className = 'flyer'; el.alt = ''; el.src = `./assets/muscle/icons/${id}.webp`;
+  Object.assign(el.style, { left: b.left + 'px', top: b.top + 'px', width: b.width + 'px', height: b.height + 'px' });
+  document.body.append(el);
+  el.done = el.animate([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width})` }, { transform: 'none' }], { duration: ms, easing: EASE }).finished.catch(() => {});
+  return el;
+}
+const dropFlyer = el => { if (!el) return; if (flyer === el) flyer = null; el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).finished.then(() => el.remove()); };
+// La figure du rond grandit jusqu'à la scène et y reste tant que le modèle 3D charge.
+function flyIn(id, from) {
+  flyer?.remove(); flyer = null;
+  const host = $('#v3d'); if (!from || !host || calm()) return;
+  const el = fly(id, from, stageBox(), 460); iris(from, true); host.classList.add('posed');
+  const ready = new Promise(ok => { const o = new MutationObserver(() => { if (!host.classList.contains('loading') || host.hidden) { o.disconnect(); ok(); } }); o.observe(host, { attributes: true, attributeFilter: ['class', 'hidden'] }); });
+  Promise.all([el.done, ready]).then(() => { host.classList.remove('posed'); if (flyer === el) dropFlyer(el); });
+}
+function closeSheet(plain = false) {
+  if (!plain && selected && sheet.classList.contains('open') && $('#v3d') && !calm()) {
+    const to = nodeBox(selected);
+    if (to) { const el = fly(selected, stageBox(), to, 340); iris(to, false); el.done.then(() => flyer === el && dropFlyer(el)); } else { flyer?.remove(); flyer = null; }
+  } else { flyer?.remove(); flyer = null; }
+  hideSheet();
+}
+function hideSheet() { v3d?.stop(); sheet.classList.remove('open'); sheet.style.transform = ''; document.body.classList.remove('has-stage'); selected = null; applyHighlight(); }
 function refresh(id) {
   // Redessine l'écran courant en gardant la fiche ouverte.
   if (world) {

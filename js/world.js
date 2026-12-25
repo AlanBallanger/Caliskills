@@ -122,12 +122,12 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
     apply();
   }
 
-  function tween(to, ms, done) {
+  function tween(to, ms, done, curve = ease) {
     cancelAnimationFrame(anim);
     const from = { k: st.k, x: st.x, y: st.y }, t0 = performance.now();
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const step = now => {
-      const u = reduce ? 1 : Math.min(1, (now - t0) / ms), e = ease(u);
+      const u = reduce ? 1 : Math.min(1, (now - t0) / ms), e = curve(u);
       // Le zoom est exponentiel pour une vitesse perçue régulière ; la translation suit le même rythme.
       const k = from.k * Math.pow(to.k / from.k, e);
       const f = from.k === to.k ? e : (k - from.k) / (to.k - from.k);
@@ -184,7 +184,6 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
       const wx = (W / 2 - st.x) / st.k, wy = (H * .5 - st.y) / st.k;
       let best = 1e9;
       radialRegions().forEach(r => { const [ax, ay] = anchor(r), d = Math.hypot(ax - wx, ay - wy); if (d < best) { best = d; rid = r; } });
-      if (best > 100 * hs) rid = null;
     }
     const mode = rid ? 'region' : 'hub';
     if (mode !== st.mode || rid !== st.rid) { st.mode = mode; st.rid = rid; if (!rid) { st.sel = null; highlight(null); } onMode(rid); }
@@ -227,12 +226,24 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
   let wt = 0; const ptrs = new Map(); let moved = 0, pinch = 0;
   const kMin = 1, kMax = () => ZOOM * 10;   // assez pour lire les plus petites compétences des grandes régions
   const clamp = () => {   // on ne s'éloigne pas de la carte
-    const mx = W * .35, my = H * .35;
-    st.x = Math.max(W - st.k * W - mx, Math.min(mx, st.x)); st.y = Math.max(H - st.k * H - my, Math.min(my, st.y));
+    Object.assign(st, inside(st));
   };
-  const zoomAt = (sx, sy, f) => {
-    const nk = Math.max(kMin, Math.min(kMax(), st.k * f)), r = nk / st.k;
-    st.x = sx - (sx - st.x) * r; st.y = sy - (sy - st.y) * r; st.k = nk; clamp(); schedule();
+  // Position autorisée la plus proche : une marge autour de la carte, qui s'annule à l'accueil pour que la roue revienne au centre.
+  const inside = ({ k, x, y }) => {
+    const m = .35 * Math.max(0, Math.min(1, (k - 1) / .5)), fit = (v, size) => Math.max(size - k * size - size * m, Math.min(size * m, v));
+    return { k, x: fit(x, W), y: fit(y, H) };
+  };
+  // Bord élastique : au-delà de la limite le doigt entraîne de moins en moins la carte ; au relâcher, elle revient.
+  const pull = (v, d, lim, size) => { const over = v - lim; return over * d > 0 ? d * .5 * Math.max(0, 1 - Math.abs(over) / (size * .4)) : d; };
+  const spring = () => {
+    const k = Math.max(kMin, Math.min(kMax(), st.k)), r = k / st.k, to = inside({ k, x: W / 2 - (W / 2 - st.x) * r, y: H / 2 - (H / 2 - st.y) * r });
+    if (Math.abs(to.x - st.x) + Math.abs(to.y - st.y) < .5 && Math.abs(r - 1) < .001) return false;
+    tween(to, 380, settle, u => 1 - Math.pow(1 - u, 3)); return true;
+  };
+  const zoomAt = (sx, sy, f, soft = false) => {
+    if (soft && (f < 1 ? st.k <= kMin : st.k >= kMax())) f = Math.pow(f, .3);
+    const nk = Math.max(soft ? kMin * .8 : kMin, Math.min(kMax() * (soft ? 1.25 : 1), st.k * f)), r = nk / st.k;
+    st.x = sx - (sx - st.x) * r; st.y = sy - (sy - st.y) * r; st.k = nk; if (!soft) clamp(); schedule();
   };
   const active = () => { if (anim) { cancelAnimationFrame(anim); anim = 0; } return true; };
   // Mode édition : un nœud se glisse où l'on veut ; à la dépose, la position est enregistrée et les contours des sous-sections se recalculent.
@@ -256,11 +267,11 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
     const p = ptrs.get(e.pointerId); if (!p || !active()) return;
     if (ptrs.size === 1) {
       const dx = e.clientX - p.x, dy = e.clientY - p.y; moved += Math.abs(dx) + Math.abs(dy);
-      st.x += dx; st.y += dy; p.x = e.clientX; p.y = e.clientY; clamp(); schedule();
+      const lim = inside(st); st.x += pull(st.x, dx, lim.x, W); st.y += pull(st.y, dy, lim.y, H); p.x = e.clientX; p.y = e.clientY; schedule();
     } else if (ptrs.size === 2) {
       p.x = e.clientX; p.y = e.clientY; const [a, b] = [...ptrs.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
       const r = svg.getBoundingClientRect();
-      if (pinch) zoomAt((a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top, d / pinch);
+      if (pinch) zoomAt((a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top, d / pinch, true);
       pinch = d; moved = 99;
     }
   });
@@ -280,6 +291,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
     }
     const had = ptrs.has(e.pointerId); ptrs.delete(e.pointerId); pinch = 0;
     if (!had || ptrs.size) return;
+    const back = spring();
     if (e.type === 'pointerup' && moved < 8) {
       const hit = document.elementFromPoint(e.clientX, e.clientY);
       const el = hit?.closest('[data-skill]'), rg = hit?.closest('[data-region]');
@@ -290,7 +302,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
       else if (rg && st.k < ZOOM * .75) onRegion(rg.dataset.region);
       else if (st.k < ZOOM * .75 && nearestRegion(e.clientX, e.clientY)) onRegion(nearestRegion(e.clientX, e.clientY));
       else onSelect(null);
-    } else settle();
+    } else if (!back) settle();
   };
   svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
   svg.addEventListener('wheel', e => {
