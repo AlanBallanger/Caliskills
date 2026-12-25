@@ -9,7 +9,7 @@ const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
 export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit, insets = () => ({ top: 90, bottom: 0 }) }) {
-  host.innerHTML = `<svg class="world" id="world" role="group" aria-label="Carte des compétences"><defs><filter id="sgblur" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="1.6"/></filter></defs><g id="cam"><g id="hub-layer" class="hub"></g><g id="reg-layer"></g></g></svg>`;
+  host.innerHTML = `<svg class="world" id="world" role="group" aria-label="Carte des compétences"><g id="cam"><g id="hub-layer" class="hub"></g><g id="reg-layer"></g></g></svg>`;
   const svg = host.querySelector('#world'), cam = svg.querySelector('#cam');
   const hubL = svg.querySelector('#hub-layer'), regL = svg.querySelector('#reg-layer');
   let W = 0, H = 0, hs = 1, ox = 0, oy = 0, wheel = 1;
@@ -18,7 +18,9 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
 
   const anchor = rid => [ox + SPOTS[rid].x * hs, oy + SPOTS[rid].y * hs];
   const localScale = () => RAD_HUB * hs / FIT_RADIUS;
-  const regionCam = rid => { const [ax, ay] = anchor(rid); return { k: ZOOM, x: W / 2 - ZOOM * ax, y: H * .5 - ZOOM * ay }; };
+  // zoom auquel une région tient dans l'écran, entre l'en-tête et la barre du bas
+  const fitOf = rid => { const b = regionSize(rid); return Math.min(W * .97 / (b.w * hs), (H - 90) / (b.h * hs)); };
+  const regionCam = rid => { const [ax, ay] = anchor(rid), k = fitOf(rid); return { k, x: W / 2 - k * ax, y: (H + 70) / 2 - k * ay }; };
 
   // Éléments à niveau de détail : mis en cache une fois, positions monde recalculées à chaque mise en page.
   let lodEls = [], rings = [], rads = [];
@@ -26,7 +28,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
     const byNode = {};
     lodEls = [...regL.querySelectorAll('[data-lod]')].map(el => {
       const e = { el, thr: +el.dataset.lod, key: el.dataset.key === '1', x: +el.dataset.x, y: +el.dataset.y, rad: +el.dataset.r, sc: +el.dataset.sc || 1,
-        cls: el.classList.contains('big') ? 'big' : el.classList.contains('small') ? 'small' : 'mid', skill: el.dataset.skill, rid: el.closest('.rad')?.dataset.rid, a: el.dataset.a, b: el.dataset.b, o: -1, g: -1, vis: null, wx: 0, wy: 0 };
+        cls: el.classList.contains('big') ? 'big' : el.classList.contains('small') ? 'small' : 'mid', skill: el.dataset.skill, pill: +el.dataset.pill || 0, pw: +el.dataset.w, ph: +el.dataset.h, poly: el.dataset.poly?.split(' ').map(q => q.split(',').map(Number)), rid: el.closest('.rad')?.dataset.rid, a: el.dataset.a, b: el.dataset.b, o: -1, g: -1, vis: null, wx: 0, wy: 0 };
       if (e.skill) { byNode[e.rid + ':' + e.skill] = e; e.tag = el.closest('.rad').querySelector(`[data-tag="${e.skill}"]`); }
       return e;
     });
@@ -36,6 +38,36 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
   };
   // position monde (coordonnées de la caméra) de chaque nœud
   const place = () => { const ls = localScale(); lodEls.forEach(e => { if (!e.skill || !e.rid) return; const [ax, ay] = anchor(e.rid); e.wx = ax + ls * e.x; e.wy = ay + ls * e.y; }); };
+  // Étiquette « collante » : dès que sa place sort de l'écran, elle glisse vers la partie visible de son îlot.
+  const spans = (P, y) => { const xs = []; P.forEach((p, i) => { const q = P[(i + 1) % P.length]; if ((p[1] > y) !== (q[1] > y)) xs.push(p[0] + (y - p[1]) / (q[1] - p[1]) * (q[0] - p[0])); }); return xs.sort((a, b) => a - b); };
+  const placePill = (e, g, sk) => {
+    const [ax, ay] = anchor(e.rid), X = st.x + st.k * ax, Y = st.y + st.k * ay, w = e.pw * g * sk, h = e.ph * g * sk;
+    const hx = X + sk * (e.x + e.pw * (1 - g) / 2), hy = Y + sk * (e.y + e.ph * (1 - g) / 2), L = 8, R = W - 8, T = topPx() + 6, B = H - 8;   // sa place, et la fenêtre utile
+    let x = hx, y = hy;
+    if (e.rid === st.rid && (hx < L || hx + w > R || hy < T || hy + h > B)) {
+      const P = e.poly.map(q => [X + sk * q[0], Y + sk * q[1]]), px = P.map(q => q[0]), py = P.map(q => q[1]);
+      if (Math.min(...px) < R - 26 && Math.max(...px) > L + 26 && Math.min(...py) < B - 20 && Math.max(...py) > T + 20) {
+        let best = null; const y0 = Math.max(T, Math.min(B - h, hy)), try1 = yy => {
+          const a = spans(P, yy + 2), b = spans(P, yy + h - 2);
+          for (let i = 0; i + 1 < a.length; i += 2) for (let j = 0; j + 1 < b.length; j += 2) {
+            const lo = Math.max(L, Math.max(a[i], b[j]) + 5), hi = Math.min(R, Math.min(a[i + 1], b[j + 1]) - 5); if (hi - lo < 16) continue;
+            const miss = Math.max(0, w - (hi - lo)), xx = miss ? Math.max(L, Math.min(R - w, (lo + hi - w) / 2)) : Math.max(lo, Math.min(hi - w, hx)), c = Math.abs(xx - hx) * .3 + Math.abs(yy - hy) + miss * 5;
+            if (!best || c < best.c) best = { c, x: xx, y: yy, lo, hi, miss };
+          }
+        };
+        for (let yy = y0; yy <= B - h; yy += 8) try1(yy); for (let yy = y0 - 8; yy >= T; yy -= 8) try1(yy);
+        if (best) {
+          x = best.x; y = best.y;
+          if (best.miss) { const s = Math.max(.6, 1 - best.miss / w); g = Math.round(g * s * 100) / 100; x = Math.max(L, Math.min(R - w * s, (best.lo + best.hi - w * s) / 2)); }   // petit bout d'îlot : étiquette réduite
+        }
+      }
+    }
+    // position dans l'îlot ; un grand saut (l'îlot visible change de forme) se fait en glissant
+    let lx = (x - X) / sk, ly = (y - Y) / sk;
+    if (e.px != null && e.pk && Math.hypot(lx - e.px, ly - e.py) * sk > 30 && e.o > .1) { lx = e.px + (lx - e.px) * .25; ly = e.py + (ly - e.py) * .25; schedule(); }
+    e.pk = 1; if (lx !== e.px || ly !== e.py || g !== e.g) { e.px = lx; e.py = ly; e.g = g; e.el.setAttribute('transform', `translate(${lx.toFixed(2)} ${ly.toFixed(2)}) scale(${g})`); }
+  };
+  let topH = 0; const topPx = () => topH || (topH = (document.querySelector('.top')?.offsetHeight || 78));
   let hubCache = null; const hubParts = () => hubCache || (hubCache = [...hubL.children].filter(e => !e.matches('.center, defs')));
   let lastHub = -1, lastRing = -1, lastFs = '', lastZoom = '', lastFar = '';
   // Outil de debug : affiche le taux de zoom (Réglages → « Afficher le taux de zoom »).
@@ -75,6 +107,8 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
       if (e.skill) continue;
       const o = smooth((k - e.thr) / Math.max(.3, e.thr * .18)), v = o >= .02 && (!e.na || e.na.on || (e.nb && e.nb.on));
       show(e, v); if (!v) continue;
+      // étiquette d'îlot : elle suit le zoom, mais reste entre 9,5 et 21 px à l'écran
+      if (e.pill) { const px = e.pill * sk, g = Math.round(Math.max(9.5, Math.min(21, px)) / px * 100) / 100; placePill(e, g, sk); }
       const oq = Math.round(o * 50) / 50;
       if (oq !== e.o) { e.o = oq; e.el.style.setProperty('--lod', oq); e.el.classList.toggle('off', oq < .12); }
     }
@@ -111,7 +145,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
     ox = W / 2 - HUB_C.x * hs; oy = ins.top + free / 2 - HUB_C.y * hs; wheel = rpx / WHEEL_R / hs;
     hubL.querySelector('.wheel')?.setAttribute('transform', `translate(${HUB_C.x} ${HUB_C.y}) scale(${wheel.toFixed(4)})`);
     // à ce zoom, chaque région (boîte de ses compétences, avec étiquettes) tient dans l'écran
-    ZOOM = Math.min(...radialRegions().map(rid => { const b = regionSize(rid); return Math.min(W * .97 / ((b.w + 10) * hs), H * .95 / ((b.h + 30) * hs)); }));
+    ZOOM = Math.min(...radialRegions().map(fitOf));
     hubL.setAttribute('transform', `translate(${ox} ${oy}) scale(${hs})`);
     regL.querySelectorAll('[data-rid]').forEach(g => {
       const [ax, ay] = anchor(g.dataset.rid);

@@ -4,6 +4,7 @@ import { REGION, byId, kids, closure, level, status, regionOf, idsOf } from './s
 import { pictogram, hasPictogram } from './figures.js';
 import { icon, wrap, esc } from './ui.js';
 import { FAMILIES, familyIndex } from './families.js';
+import { member, pillSpot, shapes, outline, PILL_F } from './islands.js';
 
 // { id, tier, angle en degrés (0 = droite, -90 = haut) }
 const CURATED = {
@@ -72,7 +73,7 @@ const THR = [0, .5, .56, .62, .68, .74];
 const jit = id => { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 997; return h / 997; };
 export const lodOf = (rid, id) => {   // seuil en zoom brut k (celui affiché par l'outil de debug)
   const c = sizeClass(rid, id), j = jit(id);
-  if (isKey(rid, id) || c === 'big') return 2 + .2 * j;
+  if (isKey(rid, id) || c === 'big') return 1.3 + .1 * j;
   if (c === 'small') return 7 + 1.2 * j;
   return 3.5 + .6 * j;
 };
@@ -144,7 +145,7 @@ function separate(all) {
   }
 }
 // Positions placées à la main (glisser-déposer) : brouillon local par-dessus le fichier data/layout.json livré avec l'appli.
-const LS_LAYOUT = 'caliskills.layout', SHIPPED = {};
+const LS_LAYOUT = 'caliskills.layout-ilots', SHIPPED = {};
 let LOCAL = {};
 try { LOCAL = JSON.parse(localStorage.getItem(LS_LAYOUT) || '{}') || {}; } catch (e) { LOCAL = {}; }
 const ovr = id => LOCAL[id] || SHIPPED[id];
@@ -194,7 +195,6 @@ export function smoothPath(v) {
   }
   return d + 'Z';
 }
-export const blobPath = rid => { hubLayout(rid); return smoothPath(BLOB[rid]); };
 function gridLayout(rid) {
   const out = {}, rows = {}, DIR = rad(CELL_DIR[rid]);
   CURATED[rid].forEach(([id, t, a]) => (rows[t] ||= []).push([id, a]));
@@ -358,7 +358,7 @@ function globalTree() {
     const rOut = Math.max(...ids.map(id => { const q = PS(id) || out[rid][id]; return Math.hypot(q.x - HUB_C.x, q.y - HUB_C.y) + sizeOf0(rid, id, f) * NODE_X; })) + 7;
     polys[rid] = sectorPoly((a0 + a1) / 2, half, r0, rOut);
     const nb = ids.map(id => { const q = PS(id) || out[rid][id], rr = (sizeOf0(rid, id, f) + 4); return [q.x - rr, q.y - rr * EY, q.x + rr, q.y + rr * EY]; });
-    boxes[rid] = { x0: Math.min(...nb.map(b => b[0])) - 8, y0: Math.min(...nb.map(b => b[1])) - 8, x1: Math.max(...nb.map(b => b[2])) + 8, y1: Math.max(...nb.map(b => b[3])) + 22 };
+    boxes[rid] = { x0: Math.min(...nb.map(b => b[0])) - 9, y0: Math.min(...nb.map(b => b[1])) - 20, x1: Math.max(...nb.map(b => b[2])) + 9, y1: Math.max(...nb.map(b => b[3])) + 12 };
   });
   return (GLOBAL = { out, polys, boxes, f, ok });
 }
@@ -406,90 +406,56 @@ function progressArc(r, l) {
 const DIFF_COLOR = ['', '#4fd67f', '#ffd84a', '#ff9b3d', '#ff5a5a', '#b07bff'];
 const CHECK = '<path class="check" d="M-3.4 .2l2.2 2.3 4.4-4.6"/>';
 
+// Couleur d'un îlot : la famille phare porte celle de la région, les autres piochent dans une palette courte, jamais la même que leurs voisines.
+const HUES = ['#6fc3f5', '#f58b80', '#f2c063', '#5fd3a6', '#a99af7', '#ee94c8'], FIRST = { push: 0, pull: 5, core: 3, legs: 4 };
+const ISL = {};
+function islands(rid) {
+  const hp = hubLayout(rid), ids = curatedIds(rid), key = ids.map(id => hp[id].x.toFixed(1) + hp[id].y.toFixed(1)).join();
+  if (ISL[rid]?.key === key) return ISL[rid].list;
+  const list = FAMILIES[rid].map(([name], fi) => {
+    const mem = ids.filter(id => familyIndex(rid, id) === fi); if (!mem.length) return null;
+    const ms = mem.map(id => member(id, hp[id].x, hp[id].y, sizeOf(rid, id) * NODE_X / L(), sizeClass(rid, id), wrap(byId[id].name, 13).slice(0, 2)));
+    const pill = pillSpot(ms, name); return { name, ids: mem, pill, h: outline(shapes(ms, pill)), icon: mem.find(id => sizeClass(rid, id) === 'big') || mem.slice().sort((a, b) => byId[a].tier - byId[b].tier)[0] };
+  }).filter(Boolean);
+  // points les plus proches entre deux contours
+  const gap = (A, B) => { let b = { d: 1e9 }; A.h.forEach(p => B.h.forEach(q => { const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < b.d) b = { d, p, q }; })); return b; };
+  const G = list.map(A => list.map(B => A === B ? { d: 1e9 } : gap(A, B)));
+  const lead = list.reduce((b, g, i) => list[b].ids.length >= g.ids.length ? b : i, 0);
+  list.map((_, i) => i).sort((a, b) => (b === lead) - (a === lead) || list[b].ids.length - list[a].ids.length).forEach(i => {
+    const cost = HUES.map((_, k) => i === lead ? (k === FIRST[rid] ? 0 : 1) : list.reduce((t, g, j) => t + (g.k === k ? 1 + 4000 / (20 + G[i][j].d) ** 2 : 0), 0));
+    list[i].k = cost.indexOf(Math.min(...cost)); list[i].col = HUES[list[i].k];
+  });
+  // passerelles : un îlot est relié à celui dont viennent le plus de ses prérequis
+  const of = {}; list.forEach((g, i) => g.ids.forEach(id => { of[id] = i; })); const bridges = {};
+  list.forEach((g, i) => {
+    const n = {}; g.ids.forEach(id => byId[id].prerequisites.forEach(p => { if (of[p] != null && of[p] !== i) n[of[p]] = (n[of[p]] || 0) + 1; }));
+    const j = Object.keys(n).sort((a, b) => n[b] - n[a] || G[i][a].d - G[i][b].d)[0]; if (j != null) bridges[[i, +j].sort((a, b) => a - b).join()] = G[i][j];
+  });
+  list.bridges = Object.values(bridges);
+  ISL[rid] = { key, list }; return list;
+}
+
 export function radialMarkup(rid) {
   buildCurated();
   const meta = REGION[rid], col = meta.color, f = v => v.toFixed(1);
   const ids = curatedIds(rid), { links, orbit } = structure(rid);
   const pos = Object.fromEntries(ids.map(id => [id, radialPos(rid, id)]));
+  const list = islands(rid), colOf = {}; list.forEach(g => g.ids.forEach(id => { colOf[id] = g.col; }));
 
   // Liens entre compétences principales : des droites, du prérequis vers la suite (pointillés quand des étapes intermédiaires sont masquées).
   const edgeSvg = links.map(([a, b, direct]) => {
     const A = pos[a], B = pos[b], dx = B.x - A.x, dy = B.y - A.y, n = Math.hypot(dx, dy) || 1, ga = 0, gb = 0;   // d'un centre à l'autre : les ronds, dessinés par-dessus, couvrent les extrémités
     const d = `M${f(A.x + dx / n * ga)} ${f(A.y + dy / n * ga)}L${f(B.x - dx / n * gb)} ${f(B.y - dy / n * gb)}`;
-    return `<g class="edge" data-lod="${Math.max(1.2, lodOf(rid, a), lodOf(rid, b)).toFixed(2)}" data-a="${a}" data-b="${b}"><path class="case" d="${d}"/><path class="line" d="${d}"/></g>`;
+    return `<g class="edge" data-lod="${Math.max(1.2, lodOf(rid, a), lodOf(rid, b)).toFixed(2)}" data-a="${a}" data-b="${b}" style="--rc:${colOf[a]}"><path class="case" d="${d}"/><path class="line" d="${d}"/></g>`;
   }).join('');
 
-  // Contour de la cellule et orbites des variations.
-  hubLayout(rid);
-  const blobLocal = BLOB[rid].map(([x, y]) => { const q = toLocal(rid, { x, y }); return [q.x, q.y]; });
-  const rings = `<path class="rhex ring" style="--dim:${meta.dim};--mid:${meta.mid}" d="${smoothPath(blobLocal)}"/><clipPath id="zc-${rid}"><path d="${smoothPath(blobLocal)}"/></clipPath>`;
-
-  // Sous-groupes : une fine bordure arrondie autour de chaque compétence principale et de ses variations.
-  const circ = (c, r) => Array.from({ length: 14 }, (_, i) => [c.x + r * Math.cos(i * Math.PI / 7), c.y + r * Math.sin(i * Math.PI / 7)]);
-  // secteurs de famille : une zone arrondie par famille (portion de couronne), avec son nom
-  const geo = GEO[rid], ctr = geo ? toLocal(rid, { x: geo.cx, y: geo.cy }) : null;
-  const polar = (r, a) => [ctr.x + r * Math.cos(a), ctr.y + EY * r * Math.sin(a)];
-  // Une zone par famille : enveloppe convexe de ses skills (taille réelle d'affichage + marge), puis découpée pour ne jamais empiéter sur une famille voisine ; le nom se place là où il y a le plus de vide.
-  const clipHalf = (poly, nx, ny, c) => {   // garde les points avec nx·x + ny·y <= c
-    const out = [];
-    poly.forEach((p, i) => {
-      const q = poly[(i + 1) % poly.length], dp = nx * p[0] + ny * p[1] - c, dq = nx * q[0] + ny * q[1] - c;
-      if (dp <= 0) out.push(p);
-      if ((dp < 0 && dq > 0) || (dp > 0 && dq < 0)) { const s = dp / (dp - dq); out.push([p[0] + s * (q[0] - p[0]), p[1] + s * (q[1] - p[1])]); }
-    });
-    return out;
-  };
-  const gs = (rid === 'prep' || !geo) ? [] : geo.groups.map(g => {
-    const mem = g.ids.map(id => ({ id, p: pos[id], r: sizeOf(rid, id) * NODE_X })).filter(m => m.p);
-    const pts0 = [];
-    mem.forEach(m => { const r = m.r + 9; for (let k = 0; k < 12; k++) { const t = k * Math.PI / 6; pts0.push([m.p.x + r * Math.cos(t), m.p.y + r * Math.sin(t)]); } });
-    return { g, mem, h: convexHull(pts0) };
-  });
-  for (let i = 0; i < gs.length; i++) for (let j = i + 1; j < gs.length; j++) {
-    const A = gs[i], B = gs[j]; let best = null;
-    for (let k = 0; k < 36; k++) {   // meilleure droite séparatrice parmi 36 orientations
-      const th = k * Math.PI / 36, nx = Math.cos(th), ny = Math.sin(th);
-      for (const sg of [1, -1]) {
-        const ax = Math.max(...A.mem.map(m => sg * (nx * m.p.x + ny * m.p.y) + m.r)), bn = Math.min(...B.mem.map(m => sg * (nx * m.p.x + ny * m.p.y) - m.r)), gap = bn - ax;
-        if (!best || gap > best.gap) best = { gap, nx: sg * nx, ny: sg * ny, c: (ax + bn) / 2 };
-      }
-    }
-    // séparables : la ligne passe au milieu du vide ; sinon on ne découpe pas (familles imbriquées)
-    if (best && best.gap > -2) {
-      const ha = clipHalf(A.h, best.nx, best.ny, best.c - 1.5), hb = clipHalf(B.h, -best.nx, -best.ny, -best.c - 1.5);
-      if (ha.length > 2) A.h = ha; if (hb.length > 2) B.h = hb;
-    }
-  }
-  const hslOf = hex => { const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; let h = 0; if (d) { h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; } return [h, d ? d / (1 - Math.abs(2 * l - 1)) : 0, l]; };
-  const [rh, rs, rl] = hslOf(col);
-  // Une seule couleur par région, en nuances : deux sous-zones qui se touchent n'ont jamais la même clarté.
-  const SHADES = [[0, .37], [4, .46], [-6, .29], [6, .415], [-3, .33]];
-  const near = gs.map(A => gs.map(B => A !== B && Math.min(...A.h.map(p => Math.min(...B.h.map(q => Math.hypot(p[0] - q[0], p[1] - q[1]))))) < 26));
-  const shade = [];
-  gs.map((_, i) => i).sort((a, b) => near[b].filter(Boolean).length - near[a].filter(Boolean).length).forEach(i => {
-    const cost = SHADES.map((s, k) => shade.reduce((t, v, j) => t + (near[i][j] ? (v === k ? 100 : Math.max(0, .1 - Math.abs(SHADES[v][1] - s[1])) * 60) : v === k ? .5 : 0), 0) + k * .1);
-    shade[i] = cost.indexOf(Math.min(...cost));
-  });
-  const placed = [], names = [];
-  const groups = gs.map(({ g, mem, h }, gi) => {
-    const [dh, li] = SHADES[shade[gi]], tint = `hsl(${((rh + dh + 360) % 360).toFixed(0)} ${Math.round(Math.min(.5, rs * .5) * 100)}% ${(li * 100).toFixed(1)}%)`;
-    for (let it = 0; it < 2; it++) h = h.flatMap((p, i) => { const q = h[(i + 1) % h.length]; return [[.75 * p[0] + .25 * q[0], .75 * p[1] + .25 * q[1]], [.25 * p[0] + .75 * q[0], .25 * p[1] + .75 * q[1]]]; });
-    // nom : dans sa zone, loin des skills, sans toucher ni les autres noms ni le bord de la région (mesuré à la taille vue de loin)
-    const xs = h.map(q => q[0]), ys = h.map(q => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), cxm = (x0 + x1) / 2, cym = (y0 + y1) / 2;
-    const near2 = ids.map(id => ({ p: pos[id], r: sizeOf(rid, id) * NODE_X })).filter(m => m.p), hwid = g.name.length * 5.6 + 6;
-    let mid = [cxm, cym], bs = -1e9;
-    for (let x = x0; x <= x1; x += 4) for (let y = y0; y <= y1; y += 4) {
-      if (!inPoly([x, y], h)) continue;
-      const clr = Math.min(...near2.map(m => Math.hypot(m.p.x - x, m.p.y - y) - m.r));
-      const hit = placed.reduce((s, q) => s + Math.max(0, hwid + q.w - Math.abs(q.x - x)) * Math.max(0, 27 - Math.abs(q.y - y)), 0);
-      const out = [[-hwid, -8], [hwid, -8], [-hwid, 8], [hwid, 8]].filter(([a, b]) => !inPoly([x + a, y + b], blobLocal)).length;
-      const sc = Math.min(clr, 30) - .05 * Math.hypot(x - cxm, y - cym) - hit * .2 - out * 14;
-      if (sc > bs) { bs = sc; mid = [x, y]; }
-    }
-    placed.push({ x: mid[0], y: mid[1], w: hwid });
-    names[gi] = `<text class="famlab" x="${f(mid[0])}" y="${f(mid[1] + 4)}" text-anchor="middle" data-lod="1.2">${esc(g.name)}</text>`;
-    const d = smoothPath(h);
-    return `<path class="sgrp" data-lod="1.2" d="${d}" style="fill:${tint};stroke:none;filter:url(#sgblur)"/>`;
+  // Îlots : fond teinté, contour vif, étiquette pleine ; en dessous, les passerelles en pointillé.
+  const loc = ([x, y]) => { const q = toLocal(rid, { x, y }); return [q.x, q.y]; }, k = L();
+  const groups = list.map(g => `<path class="isle" data-lod="1.2" d="${smoothPath(g.h.map(loc))}" style="--c:${g.col}"/>`).join('');
+  const bridges = list.bridges.map(({ p, q }) => { const [a, b] = [loc(p), loc(q)]; return `<path class="bridge" data-lod="1.2" d="M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}"/>`; }).join('');
+  const names = list.map(g => {
+    const [x, y] = loc([g.pill.x, g.pill.y]), w = g.pill.w * k, h = g.pill.h * k, s = h * .92;
+    return `<g class="pill" data-lod="1.2" data-pill="${PILL_F * k}" data-w="${f(w)}" data-h="${f(h)}" data-poly="${g.h.map(loc).map(q => q.map(f).join()).join(' ')}" data-x="${f(x)}" data-y="${f(y)}" transform="translate(${f(x)} ${f(y)})" style="--c:${g.col}"><rect width="${f(w)}" height="${f(h)}" rx="${f(h / 2)}"/><g class="sil" transform="translate(${f(h * .28)} ${f((h - s) / 2)})">${hasPictogram(g.icon) ? pictogram(g.icon, s) : ''}</g><text x="${f(h * 1.3)}" y="${f(h * .5)}" dy=".35em" font-size="${f(PILL_F * k)}">${esc(g.name)}</text></g>`;
   }).join('');
 
   // Bulle « bouton » : socle décalé pour le relief, disque, pictogramme, anneau de progression, badge d'état.
@@ -501,7 +467,7 @@ export function radialMarkup(rid) {
     // le nom vit dans un calque au-dessus de tous les ronds : un voisin ne le cache jamais
     tags.push(`<g class="node tag st-${st}${main || rid === 'prep' ? ' main' : ''} ${cls}" data-tag="${id}" transform="translate(${f(p.x)} ${f(p.y)}) scale(${sc.toFixed(3)})" style="display:none;--lf:${main ? 24 : cls === 'mid' ? 16 : 11.5}px"><text class="label" y="${r + gap + 1}" dy=".78em" text-anchor="middle">${lines.map((t, i) => `<tspan x="0"${i ? ' dy="1.1em"' : ''}>${esc(t)}</tspan>`).join('')}</text></g>`);
     const badge = st === 'mastered' ? `<g class="badge ok" transform="translate(${f(r * .72)} ${f(-r * .72)})"><circle r="${f(Math.max(5, r * .25))}"/>${CHECK}</g>` : '';
-    return `<g class="node st-${st}${main ? ' landmark main' : rid === 'prep' ? ' main' : ' sat'} ${cls}" data-skill="${id}" data-lod="${lodOf(rid, id).toFixed(2)}" data-key="${isKey(rid, id) ? 1 : 0}" data-r="${f(r * sc)}" data-sc="${sc.toFixed(3)}" data-x="${f(p.x)}" data-y="${f(p.y)}" transform="translate(${f(p.x)} ${f(p.y)}) scale(${sc.toFixed(3)})" style="--c:${col};--mid:${meta.mid};--dim:${meta.dim};--sc:${sc.toFixed(3)};--lf:${main ? 24 : cls === 'mid' ? 16 : 11.5}px" role="button" aria-label="${esc(s.name)}">
+    return `<g class="node st-${st}${main ? ' landmark main' : rid === 'prep' ? ' main' : ' sat'} ${cls}" data-skill="${id}" data-lod="${lodOf(rid, id).toFixed(2)}" data-key="${isKey(rid, id) ? 1 : 0}" data-r="${f(r * sc)}" data-sc="${sc.toFixed(3)}" data-x="${f(p.x)}" data-y="${f(p.y)}" transform="translate(${f(p.x)} ${f(p.y)}) scale(${sc.toFixed(3)})" style="--c:${colOf[id] || col};--sc:${sc.toFixed(3)};--lf:${main ? 24 : cls === 'mid' ? 16 : 11.5}px" role="button" aria-label="${esc(s.name)}">
       <circle class="body" r="${r}"/>
       <circle class="rim" r="${r - 1.5}"/>
       <g class="pic" transform="translate(${-picSize / 2} ${-picSize / 2})">${hasPictogram(id) ? pictogram(id, picSize) : icon(rid, picSize * .62, `x="${picSize * .19}" y="${picSize * .19}"`)}</g>
@@ -511,5 +477,5 @@ export function radialMarkup(rid) {
     </g>`;
   }).join('');
 
-  return `<g class="rad" style="--rc:${col};--sc:${rid === 'prep' ? 1 : (SC[rid] || 1).toFixed(3)}" data-rid="${rid}" data-sc="${rid === 'prep' ? 1 : (SC[rid] || 1).toFixed(3)}">${rings}<g class="groups" clip-path="url(#zc-${rid})">${groups}</g><g class="edges">${edgeSvg}</g><g class="names">${names.join('')}</g><g class="nodes">${nodes}</g><g class="tags">${tags.join('')}</g></g>`;
+  return `<g class="rad" style="--rc:${col};--sc:${rid === 'prep' ? 1 : (SC[rid] || 1).toFixed(3)}" data-rid="${rid}" data-sc="${rid === 'prep' ? 1 : (SC[rid] || 1).toFixed(3)}"><g class="bridges">${bridges}</g><g class="groups">${groups}</g><g class="edges">${edgeSvg}</g><g class="nodes">${nodes}</g><g class="tags">${tags.join('')}</g><g class="names">${names}</g></g>`;
 }

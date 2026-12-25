@@ -8,7 +8,7 @@ export const FAMILIES = {
     ['Pompes en équilibre', /(handstand|headstand)-push-up/],
     ['Presses', /press|-to-handstand|handstand-lower|kip-to-handstand/],
     ['Elbow lever', /elbow-lever/],
-    ['Appuis sur la tête et frog stand', /headstand|forearm-stand|frog/],
+    ['Headstand et frog stand', /headstand|forearm-stand|frog/],
     ['Handstand', /./],
   ],
   pull: [

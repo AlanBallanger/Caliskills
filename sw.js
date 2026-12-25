@@ -1,8 +1,8 @@
 // Hors ligne : l'enveloppe de l'app et les données sont mises en cache à l'installation.
 // Changer VERSION à chaque livraison pour renouveler le cache.
-const VERSION = 'caliskills-v141';
+const VERSION = 'caliskills-v142';
 const SHELL = ['./', './index.html', './styles.css', './manifest.webmanifest',
-  './js/app.js', './js/state.js', './js/hub.js', './js/region.js', './js/layout.js', './js/ui.js', './js/world.js', './js/radial.js', './js/figures.js',
+  './js/app.js', './js/state.js', './js/hub.js', './js/region.js', './js/layout.js', './js/ui.js', './js/world.js', './js/radial.js', './js/islands.js', './js/figures.js',
   './js/viewer3d.js', './js/muscles.js', './js/guides.js', './js/gear.js', './js/descriptions.js', './js/families.js', './js/guide-bases.js', './vendor/jsm/loaders/GLTFLoader.js', './vendor/jsm/utils/BufferGeometryUtils.js', './vendor/jsm/libs/meshopt_decoder.module.js',
 
   './data/skills.json', './assets/fonts/archivo.woff2', './assets/muscle/hero/push.webp', './assets/muscle/hero/pull.webp', './assets/muscle/hero/legs.webp', './assets/muscle/hero/core.webp', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
