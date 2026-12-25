@@ -1,18 +1,18 @@
 // Monde continu : l'accueil et la vue radiale d'une région partagent le même écran.
 // Aller dans une région = zoomer à l'intérieur de sa bulle ; en sortir = dézoomer.
-import { closure, level } from './state.js';
-import { SPOTS, hubMarkup } from './hub.js';
-import { NODE_X, radialMarkup, radialPos, radialRegions, regionSize, FIT_RADIUS, RAD_HUB, setNodePos } from './radial.js';
+import { closure, level, totalStats } from './state.js';
+import { SPOTS, hubMarkup, shown, WHEEL_R, CORE_R } from './hub.js';
+import { HUB_C, NODE_X, radialMarkup, radialPos, radialRegions, regionSize, FIT_RADIUS, RAD_HUB, setNodePos } from './radial.js';
 
 let ZOOM = 2.5;
 const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
-export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit }) {
+export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit, insets = () => ({ top: 90, bottom: 0 }) }) {
   host.innerHTML = `<svg class="world" id="world" role="group" aria-label="Carte des compétences"><defs><filter id="sgblur" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="1.6"/></filter></defs><g id="cam"><g id="hub-layer" class="hub"></g><g id="reg-layer"></g></g></svg>`;
   const svg = host.querySelector('#world'), cam = svg.querySelector('#cam');
   const hubL = svg.querySelector('#hub-layer'), regL = svg.querySelector('#reg-layer');
-  let W = 0, H = 0, hs = 1, ox = 0, oy = 0;
+  let W = 0, H = 0, hs = 1, ox = 0, oy = 0, wheel = 1;
   const st = { mode: 'hub', rid: null, k: 1, x: 0, y: 0, sel: null };
   let anim = 0;
 
@@ -50,6 +50,8 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit 
     const hubOp = 1 - smooth((r - .5) / .3), ringOp = smooth((r - .5) / .35);
     // le grand cercle central reste toujours là ; le reste de l'accueil s'efface
     if (Math.abs(hubOp - lastHub) > .005) { lastHub = hubOp; hubParts().forEach(e => { e.style.opacity = hubOp; e.style.display = hubOp < .01 ? 'none' : ''; }); }
+    // disque central : à la taille de la roue sur l'accueil, à celle de la carte ensuite
+    hubL.querySelector('.center')?.setAttribute('transform', `translate(${HUB_C.x} ${HUB_C.y}) scale(${(wheel * hubOp + 31 / CORE_R * (1 - hubOp)).toFixed(3)})`);
     hubL.style.pointerEvents = hubOp > .5 ? '' : 'none';
     if (Math.abs(ringOp - lastRing) > .01) { lastRing = ringOp; rings.forEach(e => { e.style.opacity = ringOp; }); }
     // fenêtre visible en coordonnées monde (avec une marge) : ce qui est dehors n'est pas dessiné du tout
@@ -103,7 +105,11 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit 
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     // la vue d'ensemble s'adapte à l'étendue réelle des catégories
     const bs = radialRegions().map(regionSize), x0 = Math.min(...bs.map(b => b.x - b.w / 2)), x1 = Math.max(...bs.map(b => b.x + b.w / 2)), y0 = Math.min(...bs.map(b => b.y - b.h / 2)), y1 = Math.max(...bs.map(b => b.y + b.h / 2));
-    hs = Math.min(W * .95 / (x1 - x0), (H - 150) / (y1 - y0), W / 400, H / 800 * 1.15); ox = W / 2 - (x0 + x1) / 2 * hs; oy = (H - 30) / 2 - (y0 + y1) / 2 * hs;
+    hs = Math.min(W * .95 / (x1 - x0), (H - 150) / (y1 - y0), W / 400, H / 800 * 1.15); 
+    // la roue est centrée entre l'en-tête et la carte « prochain palier »
+    const ins = insets(), free = Math.max(160, H - ins.top - ins.bottom), rpx = Math.min(W * .45, free / 2 - 6, 230);
+    ox = W / 2 - HUB_C.x * hs; oy = ins.top + free / 2 - HUB_C.y * hs; wheel = rpx / WHEEL_R / hs;
+    hubL.querySelector('.wheel')?.setAttribute('transform', `translate(${HUB_C.x} ${HUB_C.y}) scale(${wheel.toFixed(4)})`);
     // à ce zoom, chaque région (boîte de ses compétences, avec étiquettes) tient dans l'écran
     ZOOM = Math.min(...radialRegions().map(rid => { const b = regionSize(rid); return Math.min(W * .97 / ((b.w + 10) * hs), H * .95 / ((b.h + 30) * hs)); }));
     hubL.setAttribute('transform', `translate(${ox} ${oy}) scale(${hs})`);
@@ -142,7 +148,33 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit 
   }
   function goHub(animate = true) {
     st.mode = 'hub'; st.sel = null; st.rid = null; highlight(null);
-    if (!animate) { Object.assign(st, { k: 1, x: 0, y: 0 }); apply(); } else tween({ k: 1, x: 0, y: 0 }, 600);
+    if (!animate) { Object.assign(st, { k: 1, x: 0, y: 0 }); apply(); roll(); } else tween({ k: 1, x: 0, y: 0 }, 600, roll);
+  }
+  // Le total du centre défile vers sa nouvelle valeur, puis bat une fois.
+  let rolling = 0;
+  function roll() {
+    const to = totalStats().done, from = shown.n ?? to, el = () => hubL.querySelector('.c-num');
+    cancelAnimationFrame(rolling); if (from === to) return;
+    const t0 = performance.now(), ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 700;
+    const step = now => {
+      const u = ms ? Math.min(1, (now - t0) / ms) : 1; shown.n = Math.round(from + (to - from) * (1 - Math.pow(1 - u, 3)));
+      const n = el(); if (n) n.textContent = shown.n;
+      if (u < 1) rolling = requestAnimationFrame(step); else n?.classList.add('beat');
+    };
+    rolling = requestAnimationFrame(step);
+  }
+  // Montre un skill qui vient de s'ouvrir : on cadre les deux ronds, le chemin se trace, le nouveau s'allume.
+  function reveal(from, to) {
+    const e = lodEls.find(x => x.skill === to && x.rid === st.rid), f = lodEls.find(x => x.skill === from && x.rid === st.rid) || e;
+    if (!e) return;
+    const d = Math.hypot(e.wx - f.wx, e.wy - f.wy), k = Math.min(kMax(), 16, Math.max(e.thr * 1.3, f.thr * 1.3, Math.min(W, H) * .42 / Math.max(d, 1)));
+    const line = regL.querySelector(`.edge[data-a="${from}"][data-b="${to}"]`), path = line?.querySelector('.line');
+    highlight(to); st.sel = null; e.el.classList.remove('sel');
+    e.el.classList.add('fresh-wait'); if (path) { path.setAttribute('pathLength', '1'); line.classList.add('fresh-wait'); }
+    tween({ k, x: W / 2 - k * (e.wx + f.wx) / 2, y: H * .52 - k * (e.wy + f.wy) / 2 }, 700, () => {
+      e.el.classList.replace('fresh-wait', 'fresh'); line?.classList.replace('fresh-wait', 'fresh');
+      setTimeout(() => { e.el.classList.remove('fresh'); line?.classList.remove('fresh'); path?.removeAttribute('pathLength'); if (!st.sel) highlight(null); }, 2600);
+    });
   }
   // Après un geste : la région au centre de l'écran (si on est assez zoomé) devient la région courante.
   function settle() {
@@ -277,7 +309,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit 
   hubL.innerHTML = hubMarkup(); buildAll(); layout(true);
 
   return {
-    goRegion, goHub, update, highlight, focusNode, setDebug,
+    goRegion, goHub, update, reveal, highlight, relayout: () => layout(), focusNode, setDebug,
     setEdit: on => { edit = !!on; svg.classList.toggle('editing', edit); },
     zoomBy: f => { active(); const a = { k: st.k }; tween((() => { const nk = Math.max(kMin, Math.min(kMax(), st.k * f)), r = nk / st.k; return { k: nk, x: W / 2 - (W / 2 - st.x) * r, y: H / 2 - (H / 2 - st.y) * r }; })(), 280, settle); },
     get mode() { return st.mode; }, get rid() { return st.rid; },

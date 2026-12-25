@@ -19,6 +19,10 @@ const isWorldRoute = r => r.name === 'hub' || (r.name === 'region' && radialHas(
 
 const meta = rid => rid === 'fond' ? FOND : REGION[rid];
 const unitLabel = s => s.unit === 'seconds' ? 's' : 'reps';
+// Un mot composé (« push-up ») ne se coupe pas en fin de ligne.
+const solid = n => esc(n).replace(/\S*-\S*/g, '<span>$&</span>');
+// « 5 reps », « 1 rep », « 10 s », avec « par côté » si besoin.
+const amount = (s, i) => `${s.levels[i]} ${s.unit === 'seconds' ? 's' : s.levels[i] > 1 ? 'reps' : 'rep'}${s.per_side ? ' par côté' : ''}`;
 const regionName = id => REGION[regionOf[id]].name;
 
 // ---------- Routage par hash ----------
@@ -63,14 +67,16 @@ function renderWorldRoute(hadWorld) {
   const inRegion = route.name === 'region';
   if (!world) {
     view.innerHTML = `<div class="world-wrap" id="world-host"></div>
-      <div class="count-pill" id="count-pill"><b id="pill-n"></b><span>skills</span></div>
+      <div class="next" id="next"></div>
       <div class="edit-bar" id="edit-bar" hidden><b id="edit-n"></b><button class="btn" id="ed-export">Exporter</button><label class="btn ghost file">Importer<input type="file" id="ed-import" accept="application/json" hidden></label><button class="btn ghost" id="ed-undo">Annuler tout</button><button class="btn ghost" id="ed-done">Terminer</button></div>`;
+    paintNext();
     world = createWorld($('#world-host'), {
       onRegion: rid => go('#/r/' + rid),
       onSkill: id => openSheet(id),
       onSelect: id => (id ? openSheet(id) : closeSheet()),
       onMode: rid => syncMode(rid),
       onEdit: () => editChrome(),
+      insets: () => ({ top: 92, bottom: ($('#next')?.offsetHeight || 0) + 26 }),
     });
     world.setEdit(editOn());
     editChrome();
@@ -83,7 +89,7 @@ function renderWorldRoute(hadWorld) {
     $('#ed-undo').onclick = () => { if (confirm('Annuler tous mes déplacements ?')) { clearLayout(); location.reload(); } };
     $('#ed-done').onclick = () => { localStorage.removeItem('caliskills.edit'); world.setEdit(false); editChrome(); };
   }
-  worldChrome(inRegion ? route.rid : null);
+  worldChrome(inRegion ? route.rid : null); paintNext(); world.relayout();
   if (inRegion) world.goRegion(route.rid, hadWorld); else world.goHub(hadWorld);
   if (inRegion && route.focus && byId[route.focus]) openSheet(route.focus);
 }
@@ -93,29 +99,40 @@ function editChrome() {
   const bar = $('#edit-bar'); if (!bar) return;
   bar.hidden = !editOn(); const n = movedCount(); $('#edit-n').textContent = `Édition · ${n} déplacée${n > 1 ? 's' : ''}`;
 }
-// En-tête et pastilles selon la région au centre de l'écran (ou l'accueil).
+// En-tête selon la région au centre de l'écran (ou l'accueil).
+const backIcon = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
 function worldChrome(rid) {
-  const inRegion = !!rid;
-  title.textContent = 'Caliskills';
-  headRight.innerHTML = `<button class="icon-btn" id="search-btn" aria-label="Rechercher une compétence">${searchIcon}</button>`;
+  title.innerHTML = rid ? `<button class="icon-btn" id="back" aria-label="Retour à l'accueil">${backIcon}</button><span>${meta(rid).name}</span>` : '<span>Caliskills<small>Choisis une zone à explorer</small></span>';
+  headRight.innerHTML = `${rid ? '<span class="cnt" id="cnt"></span>' : ''}<button class="icon-btn" id="search-btn" aria-label="Rechercher une compétence">${searchIcon}</button>`;
   $('#search-btn').onclick = openSearch;
-  document.body.dataset.mode = inRegion ? 'region' : 'hub';
+  if (rid) $('#back').onclick = () => go('#/');
+  document.body.dataset.mode = rid ? 'region' : 'hub';
   pill(rid);
 }
-// Pastille en bas à gauche : compteur de la catégorie zoomée, dans sa couleur.
-// Sans région : total des compétences maîtrisées, en or.
+// Compteur de la région, dans l'en-tête.
 function pill(rid) {
+  const el = $('#cnt'); if (!el || !rid) return;
   // seules les compétences affichées sur la carte comptent (les autres arrivent par lots)
-  const shown = rid && radialHas(rid) ? curatedIds(rid) : null;
-  const st = shown ? { done: shown.filter(i => S.level(i) >= S.MASTER_LEVEL).length, total: shown.length } : rid ? S.regionStats(rid) : S.totalStats();
-  $('#pill-n').textContent = `${st.done} / ${st.total}`;
-  $('#count-pill').style.setProperty('--c', rid ? meta(rid).color : 'var(--gold)');
+  const shown = radialHas(rid) ? curatedIds(rid) : null;
+  const st = shown ? { done: shown.filter(i => S.level(i) >= S.MASTER_LEVEL).length, total: shown.length } : S.regionStats(rid);
+  el.innerHTML = `<b>${st.done}</b> / ${st.total}`;
+}
+// Carte « prochain palier » de l'accueil.
+function paintNext() {
+  const host = $('#next'); if (!host) return;
+  const id = S.nextSkill();
+  if (!id) { host.innerHTML = '<p class="nx-all">Tout est maîtrisé. Chapeau.</p>'; return; }
+  const l = level(id), s = byId[id];
+  host.style.setProperty('--c', REGION[regionOf[id]].color);
+  host.innerHTML = `<button class="nx-main"><span class="nx-t"><small>${l ? 'Ton prochain palier' : 'Par où commencer'}</small><b>${solid(s.name)}</b><small>${l ? `Niveau ${l} sur 3` : `Premier palier : ${amount(s, 0)}`}</small></span>${pictogram(id, 116)}</button>
+    <div class="nx-bar"><i style="width:${l / 3 * 100}%"></i></div><button class="btn nx-go">${l ? 'Continuer' : 'Commencer'}</button>`;
+  host.querySelectorAll('button').forEach(b => b.onclick = () => go('#/r/' + regionOf[id] + '/' + id));
 }
 // Le geste a changé la région courante : on met à jour l'écran et l'adresse sans relancer l'animation.
 function syncMode(rid) {
   route = rid ? { name: 'region', rid } : { name: 'hub' };
   history.replaceState(null, '', rid ? '#/r/' + rid : '#/');
-  if (!rid) closeSheet();
+  if (!rid) { closeSheet(); paintNext(); }
   worldChrome(rid);
 }
 
@@ -143,23 +160,18 @@ function applyHighlight() { if (world) world.highlight(selected); else map?.high
 
 // ---------- Fiche de compétence ----------
 const link = id => `<button data-go="${id}" style="--c:${REGION[regionOf[id]].color}">${esc(byId[id].name)}${(map && !map.has(id)) || (world && route.name === 'region' && regionOf[id] !== route.rid) ? ` <small>· ${regionName(id)}</small>` : ''}</button>`;
-const accOpen = new Set(['lv']);
 // Plus facile / plus dur : les prérequis à gauche, ce que la compétence débloque à droite.
 const thumb = id => hasPictogram(id) ? `<span class="th">${pictogram(id, 30)}</span>` : '';
-// Symboles vert (plus simple) et rouge (plus difficile) de part et d'autre du modèle 3D : un toucher ou un glissement mène à un mouvement au hasard.
-const stepBtn = (cls, label, n, d) => n ? `<button class="step-btn ${cls}" data-step="${cls}" aria-label="${label}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg></button>` : '';
-const stepBtns = id => stepBtn('easy', 'Un peu plus simple', byId[id].prerequisites.length, 'M15 5l-7 7 7 7') + stepBtn('hard', 'Plus difficile', kids[id].length, 'M9 5l7 7-7 7');
 const critOf = s => { const c = G.guideOf(s).count.split(/\s*[.;]\s+|\.$/).map(x => x.trim()).filter(Boolean); return c.length ? c : [G.guideOf(s).count]; };
 const trainBody = (s, id) => {
-  const [a, b, c] = s.levels, sec = s.unit === 'seconds', u = sec ? 's' : 'reps';
-  const tile = (ic, big, small) => `<div class="tl2"><span>${ic}</span><b>${big}</b><small>${small}</small></div>`;
-  const g = G.guideOf(s), tips = (g.train || []).filter(Boolean);
-  return `<div class="tiles">${tile('<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>', '3-5', sec ? 'tenues' : 'séries')}${tile('<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 00-14-4L4 9M4 4v5h5M4 13a8 8 0 0014 4l2-2M20 20v-5h-5"/></svg>', `${a}–${b}`, u + (s.per_side ? ' / côté' : ''))}${tile('<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 3h6"/></svg>', sec ? '1,5–2 min' : '2 min', 'repos')}${tile('<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>', '2-3', 'séances / sem.')}</div>
-  <div class="rir"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/></svg></i>1–2 ${sec ? 'secondes' : 'reps'} en réserve</div>
-  <div class="pcard"><i><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.4 6.8 19.2l1-5.9L3.5 9.2l5.9-.8z" fill="currentColor"/></svg></i><p><b>Progression :</b> ${sec ? `ajoute quelques secondes par semaine pour viser ${b} s, puis ${c} s.` : `passe au palier suivant à ${b} reps propres, puis vise ${c}.`}</p></div>
-  ${tips.map(x => `<div class="pcard"><i><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></i><p>${esc(x)}</p></div>`).join('')}
-  <div class="pcard rest"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18V6M3 14h18v4M3 11h8a3 3 0 013 3"/></svg></i><p>Au moins <b>1 jour de repos</b> entre deux séances.</p></div>
-  ${s.prerequisites.length ? `<p class="note">Bloqué ? Reviens à <button class="inl" data-go="${s.prerequisites[0]}">${esc(byId[s.prerequisites[0]].name)}</button> et consolide-le.</p>` : ''}`;
+  const [a, b, c] = s.levels, sec = s.unit === 'seconds', u = (sec ? 'secondes' : 'reps') + (s.per_side ? ' par côté' : '');
+  const tile = (big, small) => `<div class="tile"><b>${big}</b><small>${small}</small></div>`;
+  const tips = (G.guideOf(s).train || []).filter(Boolean), pre = s.prerequisites[0];
+  return `<div class="tiles">${tile('3 à 5', sec ? 'tenues' : 'séries')}${tile(`${a} à ${b}`, u)}${tile(sec ? '1,5 à 2 min' : '2 min', 'de repos')}${tile('2 à 3', 'séances par semaine')}</div>
+  <ul class="tips"><li>Garde 1 à 2 ${sec ? 'secondes' : 'reps'} en réserve à chaque série.</li>
+  <li>${sec ? `Ajoute quelques secondes par semaine pour viser ${b} s, puis ${c} s.` : `Passe au palier suivant à ${b} reps propres, puis vise ${c}.`}</li>
+  ${tips.map(x => `<li>${esc(x)}</li>`).join('')}<li>Au moins 1 jour de repos entre deux séances.</li>
+  ${pre ? `<li>Bloqué ? Reviens à <button class="inl" data-go="${pre}">${esc(byId[pre].name)}</button> et consolide-le.</li>` : ''}</ul>`;
 };
 const DIFFC = ['', '#4fd67f', '#ffd84a', '#ff9b3d', '#ff5a5a', '#b07bff'];
 // Bandeau d'étapes : prérequis · mouvement courant · suites. Bordure = couleur de difficulté ; toucher une carte l'ouvre.
@@ -168,42 +180,75 @@ const navStrip = id => {
   return `<div class="nav-strip" id="navstrip">${byId[id].prerequisites.map(x => card(x)).join('')}${card(id, true)}${kids[id].map(x => card(x)).join('')}</div><div class="nav-dots" id="navdots">${Array.from({ length: byId[id].prerequisites.length + 1 + kids[id].length }, () => '<i></i>').join('')}</div>`;
 };
 const pickStep = (id, dir) => { const list = dir === 'easy' ? byId[id].prerequisites : kids[id]; return list.length ? list[Math.floor(Math.random() * list.length)] : null; };
-function ladder(id) {
-  // une seule ligne : « plus simple » (prérequis) et « plus difficile » (ce que ça débloque) ; le toucher déplie la liste dessous
-  const chev = '<svg class="cv" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
-  const sets = { easy: byId[id].prerequisites, hard: kids[id] };
-  const head = (cls, label) => `<button class="lad ${cls}${ladOpen === cls ? ' open' : ''}" data-lad="${cls}" ${sets[cls].length ? '' : 'disabled'}><b>${label}</b><small>${sets[cls].length || '–'}</small>${sets[cls].length ? chev : ''}</button>`;
-  const list = cls => `<div class="ll ${cls}"${ladOpen === cls ? '' : ' hidden'}>${sets[cls].map(x => `<button data-go="${x}" style="--c:${REGION[regionOf[x]].color}">${thumb(x)}<span>${esc(byId[x].name)}</span></button>`).join('')}</div>`;
-  return `<div class="ladder"><div class="lad-row">${head('easy', 'Un peu plus simple ?')}${head('hard', 'Plus difficile !')}</div>${list('easy')}${list('hard')}</div>`;
+const TICK = '<svg class="tick" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M5 12.500l5 5L19.500 7"/></svg>';
+const LOCK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.500"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>';
+const TABS = [['lv', 'Niveaux'], ['tech', 'Technique'], ['train', 'Séance'], ['gear', 'Matériel']];
+let redrawT = 0, tab = 'lv', won = null;   // onglet conservé d'une fiche à l'autre ; won : ce que la dernière validation a débloqué
+// Tuiles de niveau, skills débloqués et bouton principal. `fresh` : niveau tout juste validé (sa coche se dessine).
+function paintLevels(id, fresh = 0) {
+  const s = byId[id], l = level(id), ok = S.isUnlocked(id), miss = s.prerequisites.filter(p => level(p) < UNLOCK_LEVEL);
+  $('#levels').innerHTML = [1, 2, 3].map(i => `<button class="lvt${l >= i ? ' on' : ok && l === i - 1 ? ' now' : ''}${fresh === i ? ' fresh' : ''}" data-lv="${i}" aria-pressed="${l >= i}" aria-label="Niveau ${i} : ${amount(s, i - 1)}" ${ok ? '' : 'disabled'}>
+      <span class="lvs">${l >= i ? `<i>${TICK}</i>` : !ok ? LOCK : l === i - 1 ? 'À faire' : 'Ensuite'}</span><span class="lvn"><b>${s.levels[i - 1]}</b>${s.unit === 'seconds' ? 's' : s.levels[i - 1] > 1 ? 'reps' : 'rep'}</span></button>`).join('');
+  const rows = won?.id === id ? won.list : [];
+  $('#won').innerHTML = rows.slice(0, 3).map(x => `<button class="won" data-won="${x}">${pictogram(x, 58)}<span><b>${esc(byId[x].name)} débloqué</b><small>Le voir sur la carte</small></span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>`).join('') + (rows.length > 3 ? `<p class="note">Et ${rows.length - 3} autre${rows.length > 4 ? 's' : ''}.</p>` : '');
+  $('#cta').innerHTML = !ok ? `<button class="btn quiet" data-need="${miss[0]}">${LOCK}<span>D'abord : ${esc(byId[miss[0]].name)}</span></button>`
+    : l < 3 ? `<button class="btn" id="win">${s.unit === 'seconds' ? "J'ai tenu" : "J'ai réussi"} ${amount(s, l)}</button>`
+    : `<div class="mastered">${TICK}Skill maîtrisé</div>`;
+  const set = (n, up) => {
+    const before = new Set(kids[id].filter(S.isUnlocked));
+    setLevel(id, n);
+    won = up ? { id, list: kids[id].filter(x => S.isUnlocked(x) && !before.has(x)) } : null;
+    if (up) navigator.vibrate?.(n === 3 ? [18, 50, 30] : 18);
+    if (up && tab !== 'lv') pickTab('lv');
+    paintLevels(id, up ? n : 0);
+    if (won?.list.length) $('#won').scrollIntoView({ block: 'end', behavior: 'smooth' });
+    clearTimeout(redrawT); redrawT = setTimeout(() => refresh(id), 700);   // la carte se redessine après l'animation
+  };
+  $('#levels').querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { const i = +b.dataset.lv; i > l ? set(i, true) : set(l === i ? i - 1 : i, false); });
+  $('#win')?.addEventListener('click', () => set(l + 1, true));
+  $('#cta [data-need]')?.addEventListener('click', e => openSheet(e.currentTarget.dataset.need));
+  $('#won').querySelectorAll('[data-won]').forEach(b => b.onclick = () => showOnMap(id, b.dataset.won));
 }
-let ladOpen = null;
-// Section dépliable de la fiche (l'état ouvert/fermé est conservé d'une fiche à l'autre).
-const acc = (key, label, path, count, body) => `<details class="acc" data-acc="${key}" ${accOpen.has(key) ? 'open' : ''}><summary><span class="ai"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg></span><span class="at"><b>${label}</b>${['tech', 'train', 'gear', 'vid'].includes(key) ? '' : `<small>${esc(String(count))}</small>`}</span><span class="cv"><svg class="chev" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span></summary><div class="acc-body">${body}</div></details>`;
+// Ferme la fiche et montre sur la carte le skill qui vient de s'ouvrir.
+function showOnMap(from, to) {
+  const rid = regionOf[to], here = world && route.name === 'region' && route.rid === rid;
+  clearTimeout(redrawT); closeSheet();
+  if (here) { world.update(); world.reveal(from, to); return; }
+  go('#/r/' + rid); setTimeout(() => world?.reveal(from, to), 850);
+}
+function pickTab(k) {
+  tab = k; const i = TABS.findIndex(x => x[0] === k);
+  $('#tabs').style.setProperty('--i', i);
+  $('#tabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === k));
+  sheet.querySelectorAll('.panel').forEach(p => { p.hidden = p.dataset.panel !== k; });
+}
 function openSheet(id) {
   const prevScroll = $('#sheet-in')?.scrollTop || 0, prevId = selected;
-  selected = id;
-  const s = byId[id], r = REGION[regionOf[id]], ok = S.isUnlocked(id), l = level(id);
-  const isGoal = store.goals.includes(id);
-  sheet.style.setProperty('--c', r.color);
-  const steps = isGoal ? goalSteps(id).length : null;
+  selected = id; if (won && won.id !== id) won = null;
+  const s = byId[id], r = REGION[regionOf[id]], ok = S.isUnlocked(id), g = G.guideOf(s);
+  const isGoal = store.goals.includes(id), prim = (MUSCLES_OF[id]?.[0] || []).slice(0, 3).map(k => MUSCLE_LABEL[k].toLowerCase());
+  const sub = [TIER_NAMES[s.tier], prim.length > 1 ? prim.slice(0, -1).join(', ') + ' et ' + prim.at(-1) : prim[0]].filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1)).join(' · ');
+  for (const k of ['color', 'mid', 'dim']) { sheet.style.setProperty(k === 'color' ? '--c' : '--' + k, r[k]); $('#scrim').style.setProperty(k === 'color' ? '--c' : '--' + k, r[k]); }
   sheet.innerHTML = `
+    <button class="icon-btn sh-back" id="close" aria-label="Fermer la fiche">${backIcon}</button>
     ${V3D_IDS.has(id) ? '<div class="v3dbox" id="v3dbox"><div class="v3d loading" id="v3d" aria-label="Démonstration 3D du mouvement"></div>' + muscleChips(id) + '</div>' : ''}
     <div class="grab" id="grab"></div>
     <div class="sheet-in" id="sheet-in">
-    ${navStrip(id)}
-    <div class="desc-row">${describe(id) ? `<p class="desc">${esc(describe(id))}</p>` : '<p class="desc"></p>'}<button class="goal-mini${isGoal ? ' on' : ''}" id="goal" aria-label="${isGoal ? 'Retirer des objectifs' : 'Ajouter aux objectifs'}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${isGoal ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<path d="M12 5v14M5 12h14"/>'}</svg>Objectifs</button></div>
-    ${s.per_side ? '<div class="meta"><span class="pill alt">Par côté</span></div>' : ''}
-    ${acc('lv', 'Ma maîtrise', 'M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.4 6.8 19.2l1-5.9L3.5 9.2l5.9-.8z', `Niveau ${l} / 3`, `<div class="lvs">${[1, 2, 3].map(i => `<button class="lvc ${l >= i ? 'on' : ''}" data-lv="${i}" ${ok ? '' : 'disabled'}><span class="lvd">${ok ? (l >= i ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : i) : '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>'}</span><b>Niveau ${i}</b><small>${s.levels[i - 1]} ${unitLabel(s)}${s.per_side ? ' / côté' : ''}</small></button>`).join('')}</div>
-    <div class="lknote"><span class="ai">${ok ? '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 017.5-2"/></svg>' : '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>'}</span><p>${ok ? `Le niveau ${UNLOCK_LEVEL} débloque les compétences suivantes.` : `Atteignez le niveau ${UNLOCK_LEVEL} de tous les prérequis pour la débloquer.`}</p></div>
-    <div class="crit-t">Critères de validation</div><ul class="crit">${critOf(s).map(c => `<li><i><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>${esc(c)}</li>`).join('')}</ul>`)}
-    ${acc('tech', 'Technique', 'M4 6h16M4 12h16M4 18h10', 'Étapes et erreurs', `<ol class="tl">${G.guideOf(s).steps.map((x, i) => `<li><span class="n">${i + 1}</span><p>${esc(x)}</p></li>`).join('')}</ol><div class="errbox"><div class="et"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2 20h20L12 3z"/><path d="M12 10v5M12 17.5v.5"/></svg> Erreurs fréquentes</div><ul>${G.guideOf(s).mistakes.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`)}
-    ${acc('train', 'S\'entraîner', 'M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12', 'Séries, repos, rythme', trainBody(s, id))}
-    ${acc('gear', 'Matériel', 'M3 9h3v6H3zM18 9h3v6h-3zM6 12h12', 'Ce qu\'il te faut', `<div class="gear2">${G.equipmentOf(s).map(t => `<div class="gi-row">${gearIcon(t)}<span>${esc(t)}</span></div>`).join('')}</div>`)}
-    ${acc('vid', 'Vidéos', 'M5 4l14 8-14 8z', 'Bientôt', `<div class="vids2">${G.videosOf(s).map((v, i) => `<button class="vid2" data-vid><span class="vth"><span class="pl"></span>${i ? '<span class="vx">✕</span>' : ''}</span><b>${esc(v.t)}</b><em>${v.d}</em></button>`).join('')}</div>`)}
-    <div class="actions">
-      ${isGoal && !world ? '<button class="btn ghost" id="isolate">Voir le chemin</button>' : ''}
-      <button class="btn ghost" id="close">Fermer</button>
-    </div></div>`;
+      <div class="sh-head"><h2>${solid(s.name)}</h2><button class="goal-mini${isGoal ? ' on' : ''}" id="goal" aria-pressed="${isGoal}" aria-label="${isGoal ? 'Retirer des objectifs' : 'Ajouter aux objectifs'}">${isGoal ? TICK : '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'}Objectif</button></div>
+      <p class="sh-sub"><i style="background:${DIFFC[s.tier]}"></i>${esc(sub)}</p>
+      ${describe(id) ? `<p class="desc">${esc(describe(id))}</p>` : ''}
+      ${navStrip(id)}
+      <div class="tabs" id="tabs" role="tablist"><i></i>${TABS.map(([k, n]) => `<button role="tab" data-tab="${k}">${n}</button>`).join('')}</div>
+      <div class="panel" data-panel="lv"><div class="lvg" id="levels"></div><div id="won"></div>
+        ${ok ? `<div class="crit"><b>Pour que ça compte</b><ul>${critOf(s).map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>` : `<p class="note">Se débloque au niveau ${UNLOCK_LEVEL} de : ${s.prerequisites.map(p => `<button class="inl" data-go="${p}">${esc(byId[p].name)}</button>`).join(', ')}.</p>`}</div>
+      <div class="panel" data-panel="tech"><ol class="stepl">${g.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol><div class="errbox"><b>Erreurs fréquentes</b><ul>${g.mistakes.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>
+        <b class="h">Vidéos</b>${G.videosOf(s).map(v => `<button class="vid" data-vid><span class="pl"></span><b>${esc(v.t)}</b><small>Bientôt</small></button>`).join('')}</div>
+      <div class="panel" data-panel="train">${trainBody(s, id)}</div>
+      <div class="panel" data-panel="gear">${G.equipmentOf(s).map(x => `<div class="gi-row">${gearIcon(x)}<span>${esc(x)}</span></div>`).join('')}</div>
+    </div>
+    <div class="cta" id="cta"></div>`;
+  paintLevels(id); pickTab(tab);
+  $('#tabs').querySelectorAll('button').forEach(b => b.onclick = () => pickTab(b.dataset.tab));
   sheet.classList.add('open');
   { const ns = $('#navstrip'), cu = ns?.querySelector('.cur'); if (cu) ns.scrollLeft = cu.offsetLeft - (ns.clientWidth - cu.offsetWidth) / 2;
     const dots = [...$('#navdots')?.children || []], cards = [...ns?.children || []];
@@ -213,23 +258,18 @@ function openSheet(id) {
   mount3d(id);
   $('#sheet-in').scrollTop = prevId === id ? prevScroll : 0;
   sheet.querySelectorAll('[data-go]').forEach(b => b.onclick = () => goSkill(b.dataset.go));
-  sheet.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { const i = +b.dataset.lv; setLevel(id, l === i ? i - 1 : i); refresh(id); });
-  sheet.querySelectorAll('[data-step]').forEach(b => b.onclick = e => { e.stopPropagation(); const n = pickStep(id, b.dataset.step); if (n) openSheet(n); });
   sheetId = id;
-  $('#goal').onclick = () => { if (!toggleGoal(id)) toast(`Vous avez déjà ${MAX_GOALS} objectifs`); openSheet(id); };
-  $('#isolate')?.addEventListener('click', () => { focusGoal = id; selected = null; closeSheet(); if (route.name === 'region') { renderRegion(); } else go('#/r/' + regionOf[id] + '/' + id); });
+  $('#goal').onclick = () => {
+    if (!toggleGoal(id)) { toast(`Tu as déjà ${MAX_GOALS} objectifs`); return; }
+    if (store.goals.includes(id)) { const n = document.querySelector('nav [data-nav=goals] svg'); n.classList.remove('beat'); void n.getBoundingClientRect(); n.classList.add('beat'); }
+    openSheet(id);
+  };
   $('#close').onclick = closeSheet;
-  sheet.querySelectorAll('button.lad').forEach(b => b.onclick = () => {
-    ladOpen = ladOpen === b.dataset.lad ? null : b.dataset.lad;
-    sheet.querySelectorAll('button.lad').forEach(x => x.classList.toggle('open', x.dataset.lad === ladOpen));
-    sheet.querySelectorAll('.ll').forEach(x => { x.hidden = !x.classList.contains(ladOpen); });
-  });
   sheet.querySelectorAll('[data-vid]').forEach(b => b.onclick = () => toast('Vidéo bientôt disponible'));
-  sheet.querySelectorAll('details.acc').forEach(d => d.addEventListener('toggle', () => { d.open ? accOpen.add(d.dataset.acc) : accOpen.delete(d.dataset.acc); }));
   applyHighlight();
   // En vue radiale, on ramène le nœud dans la partie visible au-dessus de la fiche.
   if (world && world.mode === 'region') requestAnimationFrame(() => {
-    const room = view.getBoundingClientRect().height - sheet.getBoundingClientRect().height;
+    const room = sheet.getBoundingClientRect().top;
     if (room > 60) world.focusNode(id, room);
   });
 }
@@ -287,10 +327,10 @@ function refresh(id) {
   if (world) {
     world.update();
     pill(route.name === 'region' ? route.rid : null);
-    openSheet(id);
+    if (selected) applyHighlight();
   }
   else if (route.name === 'region') { const keep = selected; renderRegion(); selected = keep; openSheet(id); }
-  else if (route.name === 'goals') { renderGoals(); openSheet(id); }
+  else if (route.name === 'goals') renderGoals();
 }
 function goSkill(id) {
   const rid = regionOf[id];
@@ -301,9 +341,14 @@ function goSkill(id) {
 
 // ---------- Objectifs ----------
 function renderGoals() {
-  title.textContent = 'Objectifs'; headRight.innerHTML = `<span class="count">${store.goals.length} / ${MAX_GOALS}</span>`;
+  title.innerHTML = '<span>Objectifs</span>'; headRight.innerHTML = `<span class="cnt"><b>${store.goals.length}</b> / ${MAX_GOALS}</span>`;
   if (!store.goals.length) {
-    view.innerHTML = `<div class="page"><div class="empty"><h2>Aucun objectif</h2><p>Ouvrez une compétence et touchez « Ajouter aux objectifs » : l'app calcule alors toutes les étapes à franchir, dans l'ordre.</p><button class="btn" id="to-hub">Explorer la carte</button></div></div>`;
+    // trois figures connues, une par grande famille, pour démarrer sans chercher
+    const ideas = ['muscle-up', 'front-lever', 'handstand', 'pistol-squat', 'planche'].filter(i => byId[i] && level(i) < MASTER_LEVEL).slice(0, 3);
+    view.innerHTML = `<div class="page"><div class="empty"><h2>Quelle figure veux-tu réussir ?</h2><p>Choisis-en une : l'app calcule toutes les étapes à franchir, dans l'ordre.</p></div>
+      ${ideas.map(i => `<button class="idea" data-idea="${i}">${pictogram(i, 92)}<span><b>${esc(byId[i].name)}</b><small>${regionName(i)} · ${goalSteps(i).length} étapes</small></span><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>`).join('')}
+      <button class="btn quiet" id="to-hub">Chercher sur la carte</button></div>`;
+    view.querySelectorAll('[data-idea]').forEach(b => b.onclick = () => { toggleGoal(b.dataset.idea); renderGoals(); });
     $('#to-hub').onclick = () => go('#/'); return;
   }
   view.innerHTML = `<div class="page">${store.goals.map(g => {
@@ -316,35 +361,39 @@ function renderGoals() {
       <p class="sub2">${left ? `${left} étape${left > 1 ? 's' : ''} restante${left > 1 ? 's' : ''} sur ${total}` : 'Objectif atteint'}</p>
       ${next.length ? `<div class="sub">À travailler maintenant</div><div class="links">${next.slice(0, 6).map(i => `<button data-open="${i}" style="--c:${REGION[regionOf[i]].color}">${esc(byId[i].name)}</button>`).join('')}</div>` : ''}
       <details><summary>Toutes les étapes</summary><ol class="steps">${steps.map(i => `<li class="${S.isUnlocked(i) ? 'ready' : ''}"><button data-open="${i}" style="--c:${REGION[regionOf[i]].color}">${esc(byId[i].name)}</button><small>${regionName(i)} · ${S.isUnlocked(i) ? 'prête' : 'verrouillée'}</small></li>`).join('')}</ol></details>
-      <button class="btn ghost" data-map="${g}">Voir sur la carte</button>
+      <button class="btn quiet" data-map="${g}">Voir sur la carte</button>
     </section>`;
   }).join('')}</div>`;
-  view.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { toggleGoal(b.dataset.rm); renderGoals(); });
+  view.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
+    // la carte glisse, puis la liste se referme sur l'espace libéré
+    const c = b.closest('.goal'); c.style.height = c.offsetHeight + 'px'; void c.offsetHeight; c.classList.add('gone');
+    c.style.height = c.style.paddingBlock = '0px'; c.style.marginBottom = '-14px';
+    setTimeout(() => { toggleGoal(b.dataset.rm); renderGoals(); }, 290);
+  });
   view.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openSheet(b.dataset.open));
   view.querySelectorAll('[data-map]').forEach(b => b.onclick = () => { focusGoal = b.dataset.map; go('#/r/' + regionOf[b.dataset.map] + '/' + b.dataset.map); });
 }
 
 // ---------- Réglages ----------
 function renderSettings() {
-  title.textContent = 'Réglages'; headRight.innerHTML = '';
+  title.innerHTML = '<span>Réglages</span>'; headRight.innerHTML = '';
   const t = S.totalStats();
   view.innerHTML = `<div class="page">
     <section class="card"><h2>Ma progression</h2>
       <p>${t.done} compétences maîtrisées sur ${t.total}. Les données restent sur cet appareil, sans compte.</p>
       <label class="switch"><input type="checkbox" id="auto" ${store.auto ? 'checked' : ''}><span>Valider automatiquement les prérequis quand j'atteins le niveau ${UNLOCK_LEVEL}</span></label>
     </section>
-    <section class="card"><h2>Disposition de la carte</h2>
-      <p>Glisse les compétences où tu veux ; les contours des sous-sections suivent. Exporte ensuite la disposition pour la fixer dans l'appli.</p>
-      <button class="btn" id="edit-on">Éditer la carte</button>
-    </section>
-    <section class="card"><h2>Debug</h2>
-      <label class="switch"><input type="checkbox" id="dbg-zoom" ${localStorage.getItem('caliskills.dbg') === '1' ? 'checked' : ''}><span>Afficher le taux de zoom sur la carte</span></label>
-    </section>
     <section class="card"><h2>Sauvegarde</h2>
       <div class="actions"><button class="btn" id="export">Exporter</button><label class="btn ghost file">Importer<input type="file" id="import" accept="application/json" hidden></label></div>
     </section>
     <section class="card"><h2>Crédits</h2><p>Modèle anatomique 3D : human-muscle-rig © 2026 Robin Neubauer, licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Adapté de BodyParts3D, © The Database Center for Life Science, licence CC BY 4.0. Rendu avec three.js (MIT).</p></section>
-    <section class="card danger"><h2>Réinitialiser</h2><p>Efface tous les niveaux et objectifs de cet appareil.</p><button class="btn ghost" id="reset">Tout effacer</button></section>
+    <details class="card adv"><summary>Avancé</summary>
+      <h2>Disposition de la carte</h2>
+      <p>Glisse les compétences où tu veux ; les contours des sous-sections suivent. Exporte ensuite la disposition pour la fixer dans l'appli.</p>
+      <button class="btn quiet" id="edit-on">Éditer la carte</button>
+      <label class="switch"><input type="checkbox" id="dbg-zoom" ${localStorage.getItem('caliskills.dbg') === '1' ? 'checked' : ''}><span>Afficher le taux de zoom sur la carte</span></label>
+    </details>
+    <section class="card"><h2>Réinitialiser</h2><p>Efface tous les niveaux et objectifs de cet appareil.</p><button class="btn hold" id="reset"><span>Maintenir pour tout effacer</span></button></section>
   </div>`;
   $('#auto').onchange = e => S.setAuto(e.target.checked);
   $('#dbg-zoom').onchange = e => { localStorage.setItem('caliskills.dbg', e.target.checked ? '1' : '0'); world?.setDebug(e.target.checked); };
@@ -357,7 +406,17 @@ function renderSettings() {
     try { S.importData(JSON.parse(await e.target.files[0].text())); toast('Progression importée'); renderSettings(); }
     catch (err) { toast('Fichier invalide'); }
   };
-  $('#reset').onclick = () => { if (confirm('Effacer toute la progression ?')) { S.resetAll(); renderSettings(); } };
+  holdToRun($('#reset'), () => { S.resetAll(); toast('Progression effacée'); renderSettings(); });
+}
+
+// Appui long : le bouton se remplit en 1,5 s ; relâcher avant annule.
+function holdToRun(btn, run) {
+  let t = 0;
+  const stop = () => { clearTimeout(t); t = 0; btn.classList.remove('holding'); };
+  const start = () => { if (t) return; btn.classList.add('holding'); t = setTimeout(() => { stop(); run(); }, 1500); };
+  btn.addEventListener('pointerdown', start); ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach(n => btn.addEventListener(n, stop));
+  btn.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); start(); } }); btn.addEventListener('keyup', stop);
+  btn.addEventListener('contextmenu', e => e.preventDefault());
 }
 
 // ---------- Recherche ----------
@@ -367,7 +426,7 @@ function openSearch() {
   const show = () => {
     const q = input.value.trim().toLowerCase();
     const list = (q ? S.skills.filter(s => s.name.toLowerCase().includes(q)) : S.skills.filter(s => s.landmark)).slice(0, 40);
-    out.innerHTML = list.map(s => `<li><button data-id="${s.id}" style="--c:${REGION[regionOf[s.id]].color}"><span class="dot" style="background:${REGION[regionOf[s.id]].color}"></span>${esc(s.name)}<small>${regionName(s.id)} · ${TIER_NAMES[s.tier]}</small></button></li>`).join('') || '<li class="none">Aucune compétence trouvée</li>';
+    out.innerHTML = list.map(s => `<li><button data-id="${s.id}" style="--c:${REGION[regionOf[s.id]].color}">${pictogram(s.id, 52)}<span>${esc(s.name)}</span><small>${regionName(s.id)} · ${TIER_NAMES[s.tier]}</small></button></li>`).join('') || '<li class="none">Aucune compétence trouvée</li>';
   };
   input.value = ''; show(); input.focus(); input.oninput = show;
   out.onclick = e => { const b = e.target.closest('button'); if (!b) return; dlg.hidden = true; go('#/r/' + regionOf[b.dataset.id] + '/' + b.dataset.id); };

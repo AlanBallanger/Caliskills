@@ -7,13 +7,13 @@ export const TIER_NAMES = ['', 'Fondations', 'Débutant', 'Intermédiaire', 'Ava
 
 // Régions de l'accueil. quatre catégories, celles des données.
 export const REGIONS = [
-  { id: 'push',    name: 'Push',        color: '#4aa8ff', deep: '#1c5fbf' },
-  { id: 'pull',    name: 'Pull',        color: '#ff9b3d', deep: '#b8540f' },
-  { id: 'core',    name: 'Core',        color: '#4fd67f', deep: '#1f8a4a' },
-  { id: 'legs',    name: 'Jambes',      color: '#a97bff', deep: '#5d33b8' },
+  { id: 'push',    name: 'Push',        color: '#4aa8ff', mid: '#2f7fe0', dim: '#17375f' },
+  { id: 'pull',    name: 'Pull',        color: '#ff7fb0', mid: '#c2447a', dim: '#47213f' },
+  { id: 'core',    name: 'Core',        color: '#43d092', mid: '#1f9d6b', dim: '#143f3a' },
+  { id: 'legs',    name: 'Jambes',      color: '#ab8cff', mid: '#7a58d6', dim: '#2f2860' },
 ];
 export const REGION = Object.fromEntries(REGIONS.map(r => [r.id, r]));
-export const FOND = { id: 'fond', name: 'Fondations', color: '#f28c3c', deep: '#b8600f' };
+export const FOND = { id: 'fond', name: 'Fondations', color: '#8fb4ff', mid: '#3a5a8c', dim: '#1f3556' };
 
 export let skills = [], byId = {}, kids = {}, regionOf = {}, depthOf = {};
 const ancCache = new Map(), descCache = new Map();
@@ -70,6 +70,15 @@ export function status(id) {
   if (l >= MASTER_LEVEL) return 'mastered';
   if (l > 0) return 'progress';
   return isUnlocked(id) ? 'open' : 'locked';
+}
+
+// Prochain palier à proposer : d'abord les objectifs, puis ce qui est commencé, puis un mouvement ouvert qui mène loin.
+export function nextSkill() {
+  const open = id => level(id) < MASTER_LEVEL && isUnlocked(id);
+  for (const g of store.goals) { const s = goalSteps(g).find(open); if (s) return s; }
+  const best = (list, score) => list.reduce((a, s) => { const v = score(s); return !a || v > a.v ? { id: s.id, v } : a; }, null)?.id || null;
+  const lead = s => closure(s.id, 'next').size - 60 * (s.tier - 1);
+  return best(skills.filter(s => level(s.id) > 0 && open(s.id)), s => level(s.id) * 1000 + lead(s)) || best(skills.filter(s => open(s.id)), lead);
 }
 
 export function setLevel(id, l) {

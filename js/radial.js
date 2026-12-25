@@ -338,11 +338,11 @@ function globalTree() {
   const PS = id => { const o = ovr(id); return o ? { x: o[0], y: o[1] } : null; };
   const ang = {}; let RALL = 0;
   C.forEach(c => {
-    const pts = c.ids.map(id => PS(id) || out[c.rid][id]);
-    const rel = pts.map(q => ({ a: Math.atan2(q.y - HUB_C.y, q.x - HUB_C.x), r: Math.hypot(q.x - HUB_C.x, q.y - HUB_C.y) }));
+    const pts = c.ids.map(id => ({ ...(PS(id) || out[c.rid][id]), s: sizeOf0(c.rid, id, f) * NODE_X + 1.5 }));
+    const rel = pts.map(q => ({ a: Math.atan2(q.y - HUB_C.y, q.x - HUB_C.x), r: Math.hypot(q.x - HUB_C.x, q.y - HUB_C.y), s: q.s }));
     const m = Math.atan2(rel.reduce((s, q) => s + Math.sin(q.a), 0), rel.reduce((s, q) => s + Math.cos(q.a), 0));
-    const d = rel.map(q => { let x = q.a - m; while (x > Math.PI) x -= 2 * Math.PI; while (x < -Math.PI) x += 2 * Math.PI; return x + Math.asin(Math.min(.9, 10 / Math.max(40, q.r))) * Math.sign(x || 1); });
-    ang[c.rid] = { m, lo: Math.min(...d), hi: Math.max(...d) }; RALL = Math.max(RALL, ...rel.map(q => q.r + 12));
+    const d = rel.map(q => { let x = q.a - m; while (x > Math.PI) x -= 2 * Math.PI; while (x < -Math.PI) x += 2 * Math.PI; return { x, w: Math.asin(Math.min(.9, q.s / Math.max(40, q.r))) }; });
+    ang[c.rid] = { m, lo: Math.min(...d.map(q => q.x - q.w)), hi: Math.max(...d.map(q => q.x + q.w)) }; RALL = Math.max(RALL, ...rel.map(q => q.r + 12));
   });
   const order = C.map(c => c.rid).sort((p, q) => ang[p].m - ang[q].m), cyc = (x, ref) => { while (x < ref) x += 2 * Math.PI; while (x >= ref + 2 * Math.PI) x -= 2 * Math.PI; return x; };
   const edge = {};   // frontière entre une zone et la suivante (sens horaire)
@@ -422,7 +422,7 @@ export function radialMarkup(rid) {
   // Contour de la cellule et orbites des variations.
   hubLayout(rid);
   const blobLocal = BLOB[rid].map(([x, y]) => { const q = toLocal(rid, { x, y }); return [q.x, q.y]; });
-  const rings = `<path class="rhex ring" style="stroke:${col};fill:${col}" d="${smoothPath(blobLocal)}"/>`;
+  const rings = `<path class="rhex ring" style="fill:${meta.dim}" d="${smoothPath(blobLocal)}"/><clipPath id="zc-${rid}"><path d="${smoothPath(blobLocal)}"/></clipPath>`;
 
   // Sous-groupes : une fine bordure arrondie autour de chaque compétence principale et de ses variations.
   const circ = (c, r) => Array.from({ length: 14 }, (_, i) => [c.x + r * Math.cos(i * Math.PI / 7), c.y + r * Math.sin(i * Math.PI / 7)]);
@@ -462,21 +462,34 @@ export function radialMarkup(rid) {
   }
   const hslOf = hex => { const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; let h = 0; if (d) { h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; } return [h, d ? d / (1 - Math.abs(2 * l - 1)) : 0, l]; };
   const [rh, rs, rl] = hslOf(col);
+  // Une seule couleur par région, en nuances : deux sous-zones qui se touchent n'ont jamais la même clarté.
+  const SHADES = [[0, .29], [4, .4], [-6, .2], [6, .345], [-3, .245]];
+  const near = gs.map(A => gs.map(B => A !== B && Math.min(...A.h.map(p => Math.min(...B.h.map(q => Math.hypot(p[0] - q[0], p[1] - q[1]))))) < 26));
+  const shade = [];
+  gs.map((_, i) => i).sort((a, b) => near[b].filter(Boolean).length - near[a].filter(Boolean).length).forEach(i => {
+    const cost = SHADES.map((s, k) => shade.reduce((t, v, j) => t + (near[i][j] ? (v === k ? 100 : Math.max(0, .1 - Math.abs(SHADES[v][1] - s[1])) * 60) : v === k ? .5 : 0), 0) + k * .1);
+    shade[i] = cost.indexOf(Math.min(...cost));
+  });
+  const placed = [], names = [];
   const groups = gs.map(({ g, mem, h }, gi) => {
-    // teinte propre à la sous-zone : légèrement décalée en teinte et en clarté autour de la couleur de la région
-    const k = ((gi * 5) % 7 - 3) / 3, tint = a => `hsla(${(rh + k * 42 + 360) % 360},${Math.round(Math.min(1, rs * (.8 + (gi % 3) * .15)) * 100)}%,${Math.round(Math.min(.8, rl + ((gi * 2) % 3 - 1) * .12) * 100)}%,${a})`;
+    const [dh, li] = SHADES[shade[gi]], tint = `hsl(${((rh + dh + 360) % 360).toFixed(0)} ${Math.round(Math.min(.5, rs * .5) * 100)}% ${(li * 100).toFixed(1)}%)`;
     for (let it = 0; it < 2; it++) h = h.flatMap((p, i) => { const q = h[(i + 1) % h.length]; return [[.75 * p[0] + .25 * q[0], .75 * p[1] + .25 * q[1]], [.25 * p[0] + .75 * q[0], .25 * p[1] + .75 * q[1]]]; });
-    // nom : point de la zone le plus éloigné des skills (tous), proche du centre de gravité en cas d'égalité
+    // nom : dans sa zone, loin des skills, sans toucher ni les autres noms ni le bord de la région (mesuré à la taille vue de loin)
     const xs = h.map(q => q[0]), ys = h.map(q => q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), cxm = (x0 + x1) / 2, cym = (y0 + y1) / 2;
-    const all = ids.map(id => ({ p: pos[id], r: sizeOf(rid, id) * NODE_X })).filter(m => m.p);
+    const near2 = ids.map(id => ({ p: pos[id], r: sizeOf(rid, id) * NODE_X })).filter(m => m.p), hwid = g.name.length * 5.6 + 6;
     let mid = [cxm, cym], bs = -1e9;
-    for (let x = x0; x <= x1; x += 3) for (let y = y0; y <= y1; y += 3) {
+    for (let x = x0; x <= x1; x += 4) for (let y = y0; y <= y1; y += 4) {
       if (!inPoly([x, y], h)) continue;
-      const clr = Math.min(...all.map(m => Math.hypot(m.p.x - x, m.p.y - y) - m.r)), sc = Math.min(clr, 30) - .02 * Math.hypot(x - cxm, y - cym);
+      const clr = Math.min(...near2.map(m => Math.hypot(m.p.x - x, m.p.y - y) - m.r));
+      const hit = placed.reduce((s, q) => s + Math.max(0, hwid + q.w - Math.abs(q.x - x)) * Math.max(0, 27 - Math.abs(q.y - y)), 0);
+      const out = [[-hwid, -8], [hwid, -8], [-hwid, 8], [hwid, 8]].filter(([a, b]) => !inPoly([x + a, y + b], blobLocal)).length;
+      const sc = Math.min(clr, 30) - .05 * Math.hypot(x - cxm, y - cym) - hit * .2 - out * 14;
       if (sc > bs) { bs = sc; mid = [x, y]; }
     }
+    placed.push({ x: mid[0], y: mid[1], w: hwid });
+    names[gi] = `<text class="famlab" x="${f(mid[0])}" y="${f(mid[1] + 4)}" text-anchor="middle" data-lod="1.2">${esc(g.name)}</text>`;
     const d = smoothPath(h);
-    return `<path class="sgrp" data-lod="1.2" d="${d}" style="fill:${tint(.34)};stroke:none;filter:url(#sgblur)"/><text class="famlab" x="${f(mid[0])}" y="${f(mid[1] + 4)}" text-anchor="middle" data-lod="1.2">${esc(g.name)}</text>`;
+    return `<path class="sgrp" data-lod="1.2" d="${d}" style="fill:${tint};stroke:none;filter:url(#sgblur)"/>`;
   }).join('');
 
   // Bulle « bouton » : socle décalé pour le relief, disque, pictogramme, anneau de progression, badge d'état.
@@ -484,9 +497,8 @@ export function radialMarkup(rid) {
     const s = byId[id], p = pos[id], st = status(id), l = level(id);
     const sc = rid === 'prep' ? 1 : SC[rid] || 1, r = sizeOf(rid, id) / sc, cls = sizeClass(rid, id), main = cls === 'big', picSize = r * 1.7, gap = main ? 5 : cls === 'mid' ? 4 : 3;
     const lines = wrap(s.name, 13).slice(0, 2);
-    const badge = st === 'mastered' && main ? `<g class="badge ok" transform="translate(${f(r * .72)} ${f(-r * .72)})"><circle r="${f(Math.max(5, r * .25))}"/>${CHECK}</g>` : '';
-    return `<g class="node st-${st}${main ? ' landmark main' : rid === 'prep' ? ' main' : ' sat'} ${cls}" data-skill="${id}" data-lod="${lodOf(rid, id).toFixed(2)}" data-key="${isKey(rid, id) ? 1 : 0}" data-r="${f(r * sc)}" data-sc="${sc.toFixed(3)}" data-x="${f(p.x)}" data-y="${f(p.y)}" transform="translate(${f(p.x)} ${f(p.y)}) scale(${sc.toFixed(3)})" style="--c:${col};--d:${meta.deep};--sc:${sc.toFixed(3)};--lf:${main ? 24 : cls === 'mid' ? 16 : 11.5}px" role="button" aria-label="${esc(s.name)}">
-      <circle class="base" cy="${f(r * .08)}" r="${r}"/>
+    const badge = st === 'mastered' ? `<g class="badge ok" transform="translate(${f(r * .72)} ${f(-r * .72)})"><circle r="${f(Math.max(5, r * .25))}"/>${CHECK}</g>` : '';
+    return `<g class="node st-${st}${main ? ' landmark main' : rid === 'prep' ? ' main' : ' sat'} ${cls}" data-skill="${id}" data-lod="${lodOf(rid, id).toFixed(2)}" data-key="${isKey(rid, id) ? 1 : 0}" data-r="${f(r * sc)}" data-sc="${sc.toFixed(3)}" data-x="${f(p.x)}" data-y="${f(p.y)}" transform="translate(${f(p.x)} ${f(p.y)}) scale(${sc.toFixed(3)})" style="--c:${col};--mid:${meta.mid};--dim:${meta.dim};--sc:${sc.toFixed(3)};--lf:${main ? 24 : cls === 'mid' ? 16 : 11.5}px" role="button" aria-label="${esc(s.name)}">
       <circle class="body" r="${r}"/>
       <circle class="rim" r="${r - 1.5}"/>
       <g class="pic" transform="translate(${-picSize / 2} ${-picSize / 2})">${hasPictogram(id) ? pictogram(id, picSize) : icon(rid, picSize * .62, `x="${picSize * .19}" y="${picSize * .19}"`)}</g>
@@ -497,5 +509,5 @@ export function radialMarkup(rid) {
     </g>`;
   }).join('');
 
-  return `<g class="rad" style="--sc:${rid === 'prep' ? 1 : (SC[rid] || 1).toFixed(3)}" data-rid="${rid}" data-sc="${rid === 'prep' ? 1 : (SC[rid] || 1).toFixed(3)}">${rings}<g class="groups">${groups}</g><g class="edges">${edgeSvg}</g><g class="nodes">${nodes}</g></g>`;
+  return `<g class="rad" style="--rc:${col};--sc:${rid === 'prep' ? 1 : (SC[rid] || 1).toFixed(3)}" data-rid="${rid}" data-sc="${rid === 'prep' ? 1 : (SC[rid] || 1).toFixed(3)}">${rings}<g class="groups" clip-path="url(#zc-${rid})">${groups}</g><g class="edges">${edgeSvg}</g><g class="names">${names.join('')}</g><g class="nodes">${nodes}</g></g>`;
 }
