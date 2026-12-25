@@ -30,11 +30,13 @@ function oneMesh(model) {
   mesh.frustumCulled = false;
   return mesh;
 }
+const pause = () => new Promise(r => setTimeout(r));
 // Fibres : pour chaque muscle, un repère (long, travers, travers) tiré de son axe principal, au repos.
-function addFibres(mesh, vCell, muscles) {
+async function addFibres(mesh, vCell, muscles) {
   const n = vCell.length, P = new Float32Array(n * 3), F = new Float32Array(n * 4), by = new Map(), v = new THREE.Vector3();
   mesh.updateWorldMatrix(true, false); mesh.skeleton.update();
   for (let i = 0; i < n; i++) {
+    if (i % 6000 === 5999) await pause();   // par petits paquets : l'écran reste fluide pendant la préparation
     if (vCell[i] < muscles[0] || vCell[i] > muscles[1]) continue;
     mesh.getVertexPosition(i, v); v.applyMatrix4(mesh.matrixWorld).toArray(P, i * 3);
     if (!by.has(vCell[i])) by.set(vCell[i], []); by.get(vCell[i]).push(i);
@@ -138,7 +140,7 @@ async function init() {
     const camera = new THREE.PerspectiveCamera(35, 1, .1, 50);
     const uv = mesh.geometry.getAttribute('uv'), vCell = new Uint16Array(uv.count);
     for (let i = 0; i < uv.count; i++) vCell[i] = Math.min(P.cells - 1, Math.floor(uv.getX(i) * P.cells));
-    addFibres(mesh, vCell, meta.layers[0].cells);
+    await addFibres(mesh, vCell, meta.layers[0].cells);
     st = { rigL, scene, props, model, bones, meta, data, palette, renderer, camera, restRoot, mesh, vCell, yaw: 1, cur: null, t0: 0, raf: 0, host: null, zoom: 1, zoomT: 1, mf: null, roleCol: {} };
     return st;
   })();
@@ -317,12 +319,36 @@ export function focusMuscle(key) {
   S.touched = true; S.zoomT = 1.8;
   S.host.dispatchEvent(new CustomEvent('musclefocus', { detail: key }));
 }
+// Prépare tout avant la première fiche : modèle, textures et programmes de la carte graphique.
+export async function warm() {
+  const s = await init(); if (s.host) return;
+  await pause(); s.model.updateMatrixWorld(true);
+  await s.renderer.compileAsync(s.scene, s.camera).catch(() => {});
+  if (!s.host) { s.renderer.setSize(8, 8, false); s.camera.position.set(0, 1, 4); s.camera.lookAt(0, 1, 0); s.renderer.render(s.scene, s.camera); }
+}
+export const prefetch = id => { const c = MOVE3D[id]?.clip; if (c) loadClip(c).catch(() => {}); };
+// Copie de l'image affichée, avec la place qu'y occupe la figure (en fractions) : c'est elle qui vole entre le rond et la scène.
+export function snapshot() {
+  if (!st?.host || !st.cur) return null;
+  st.renderer.render(st.scene, st.camera);
+  const src = st.renderer.domElement, c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0);
+  const w = 96, h = Math.max(1, Math.round(96 * src.height / src.width)), m = document.createElement('canvas'); m.width = w; m.height = h;
+  const x = m.getContext('2d', { willReadFrequently: true }); x.drawImage(c, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (d[(j * w + i) * 4 + 3] > 40) { x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j); }
+  return { canvas: c, view: src, box: x1 < 0 ? [0, 0, 1, 1] : [x0 / w, y0 / h, (x1 + 1 - x0) / w, (y1 + 1 - y0) / h] };
+}
+// Le mouvement démarre en douceur une fois la figure arrivée.
+export const release = () => { if (st) st.hold = false; };
 const FOCUS_BONES = ['head', 'pelvis', 'hand_r', 'hand_l', 'foot_r', 'foot_l'];
 const PITCH = .17;
 function frame(now) {
   if (!st.host || !st.cur) return;
-  const m = st.cur, t = (now - st.t0) / 1000;
-  if (m.clipData) applyClip(st, m.clipData, t % m.clipData.duration);
+  // horloge propre à la scène : arrêtée pendant l'ouverture, puis elle accélère jusqu'à la vitesse normale
+  const dt = Math.min(.1, Math.max(0, (now - st.t0) / 1000)); st.t0 = now;
+  if (!st.hold) { st.rate = Math.min(1, st.rate + dt / .7); st.time += dt * st.rate; }
+  const m = st.cur, t = st.time;
+  if (m.clipData) applyClip(st, m.clipData, (t + m.clipData.duration * .45) % m.clipData.duration);   // même départ que l'icône
   st.model.updateMatrixWorld(true); followHands(st);
   // La caméra vise le centre du corps (tête, bassin, mains, pieds) ; légèrement amortie pour ne pas trembler.
   st.model.updateMatrixWorld(true);
@@ -370,7 +396,7 @@ function adapt(now) {
 export function stop() { if (st) { cancelAnimationFrame(st.raf); st.raf = 0; } }
 
 // Monte la visionneuse dans `host` pour la compétence `id`. Renvoie false si pas de version 3D.
-export async function show(host, id) {
+export async function show(host, id, hold = false) {
   const mv = MOVE3D[id]; if (!mv) return false;
   host.classList.add('loading');
   let s;
@@ -387,7 +413,6 @@ export async function show(host, id) {
   s.focus = null; s.cur = { clipData }; s.host = host; s.touched = false; s.yaw = mv.yaw ?? 1; s.pitch = PITCH;
   host.appendChild(s.renderer.domElement);
   s.renderer.domElement.className = 'v3d-canvas';
-  host.classList.remove('loading');
   resize();
   if (!host._bound) {
     host._bound = true;
@@ -397,7 +422,7 @@ export async function show(host, id) {
       ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); host.setPointerCapture(e.pointerId);
       if (ptr.size === 1) { moved = 0; gesture = 0; }
       if (ptr.size === 2) { const [a, b] = [...ptr.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); gesture = 1; }
-      if (!s.touched) { s.yaw += Math.sin((performance.now() - s.t0) / 1000 * .4) * .6; s.touched = true; }
+      if (!s.touched) { s.yaw += Math.sin(s.time * .4) * .6; s.touched = true; }
     });
     host.addEventListener('pointermove', e => {
       const p = ptr.get(e.pointerId); if (!p) return;
@@ -419,8 +444,9 @@ export async function show(host, id) {
     };
     host.addEventListener('pointerup', end); host.addEventListener('pointercancel', end);
   }
-  s.t0 = performance.now();
-  s.raf = requestAnimationFrame(frame);
+  s.hold = hold; s.time = 0; s.rate = hold ? 0 : .3; s.t0 = performance.now();
+  frame(s.t0);   // première image tout de suite
+  host.classList.remove('loading');
   return true;
 }
 // Image fixe (fond transparent) d'un mouvement à l'instant t : sert d'icône. Muscles non colorés.

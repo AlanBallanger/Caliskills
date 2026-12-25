@@ -263,8 +263,8 @@ function openSheet(id) {
     const upd = () => { const mid = ns.scrollLeft + ns.clientWidth / 2; let bi = 0, bd = 1e9; cards.forEach((c, i) => { const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid); if (d < bd) { bd = d; bi = i; } }); dots.forEach((d, i) => d.classList.toggle('on', i === bi)); };
     if (ns) { ns.addEventListener('scroll', upd, { passive: true }); upd(); } }
   document.body.classList.toggle('has-stage', V3D_IDS.has(id));
-  flyIn(id, from);
-  mount3d(id);
+  flyIn(id, from, mount3d(id, !!from && !calm()));
+  G3.near(id);
   $('#sheet-in').scrollTop = prevId === id ? prevScroll : 0;
   sheet.querySelectorAll('[data-go]').forEach(b => b.onclick = () => goSkill(b.dataset.go));
   sheetId = id;
@@ -323,12 +323,18 @@ function muscleChips(id) {
   sheet.addEventListener('touchend', end); sheet.addEventListener('touchcancel', end);
 })();
 let v3d = null;
-async function mount3d(id) {
-  const host = $('#v3d'); if (!host) { v3d?.stop(); return; }
+// La 3D se prépare dès que l'appli est au repos, et le mouvement d'un skill se charge dès qu'on pose le doigt dessus.
+const G3 = {
+  start: () => { if (!navigator.connection?.saveData) setTimeout(() => (window.requestIdleCallback || setTimeout)(async () => { try { v3d ||= await import('./viewer3d.js'); await v3d.warm(); } catch (e) { /* la fiche réessaiera */ } }), 700); },
+  near: id => setTimeout(() => sheet.querySelectorAll('.nv').forEach(b => v3d?.prefetch(b.dataset.go || b.dataset.id || '')), 600),
+};
+addEventListener('pointerdown', e => { const n = e.target.closest?.('[data-skill], [data-go]'); if (n) v3d?.prefetch(n.dataset.skill || n.dataset.go); }, { capture: true, passive: true });
+async function mount3d(id, hold = false) {
+  const host = $('#v3d'); if (!host) { v3d?.stop(); return false; }
   host.addEventListener('muscledetail', e => { $('#v3dbox')?.classList.toggle('detail', !!e.detail); });
   host.addEventListener('musclefocus', e => { document.querySelectorAll('.mus').forEach(b => b.classList.toggle('on', b.dataset.m === e.detail)); });
   document.querySelectorAll('.mus').forEach(b => { b.onclick = ev => { ev.stopPropagation(); v3d?.focusMuscle(b.dataset.m); }; });
-  try { v3d ||= await import('./viewer3d.js'); await v3d.show(host, id); } catch (e) { host.hidden = true; }
+  try { v3d ||= await import('./viewer3d.js'); return await v3d.show(host, id, hold); } catch (e) { host.hidden = true; return false; }
 }
 // ---------- La fiche s'ouvre depuis le rond touché, et s'y referme ----------
 let originBox = null, flyer = null;
@@ -348,30 +354,52 @@ function iris(box, open) {
   s.getAnimations().forEach(a => a instanceof CSSTransition || a.cancel());
   s.animate(open ? [small, big] : [big, small], { duration: open ? 480 : 340, easing: open ? 'cubic-bezier(.4, 0, .3, 1)' : 'cubic-bezier(.2, .7, .3, 1)' });
 }
-function fly(id, a, b, ms) {
-  flyer?.remove();
-  const el = flyer = document.createElement('img'); el.className = 'flyer'; el.alt = ''; el.src = `./assets/muscle/icons/${id}.webp`;
-  Object.assign(el.style, { left: b.left + 'px', top: b.top + 'px', width: b.width + 'px', height: b.height + 'px' });
+function launch(el, rest, start, ms, back) {
+  flyer?.remove(); flyer = el; el.classList.add('flyer');
+  Object.assign(el.style, { left: rest.left + 'px', top: rest.top + 'px', width: rest.width + 'px', height: rest.height + 'px' });
   document.body.append(el);
-  el.done = el.animate([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px) scale(${a.width / b.width})` }, { transform: 'none' }], { duration: ms, easing: EASE }).finished.catch(() => {});
+  const k = [{ transform: start }, { transform: 'none' }];
+  el.done = el.animate(back ? k.reverse() : k, { duration: ms, easing: EASE, fill: 'forwards' }).finished.catch(() => {});
   return el;
 }
-const dropFlyer = el => { if (!el) return; if (flyer === el) flyer = null; el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }).finished.then(() => el.remove()); };
-// La figure du rond grandit jusqu'à la scène et y reste tant que le modèle 3D charge.
-function flyIn(id, from) {
+// Vol de l'icône (secours, tant que la 3D n'est pas prête) ou de l'image même de la 3D, dont la figure se superpose à celle du rond.
+const flyIcon = (id, node, rest, ms, back) => { const el = document.createElement('img'); el.alt = ''; el.src = `./assets/muscle/icons/${id}.webp`; return launch(el, rest, `translate(${node.left - rest.left}px, ${node.top - rest.top}px) scale(${node.width / rest.width})`, ms, back); };
+const flyShot = (shot, node, rest, ms, back) => {
+  const [x, y, w, h] = shot.box, s = node.width * .92 / Math.max(w * rest.width, h * rest.height);
+  return launch(shot.canvas, rest, `translate(${node.left + node.width / 2 - rest.left - (x + w / 2) * rest.width * s}px, ${node.top + node.height / 2 - rest.top - (y + h / 2) * rest.height * s}px) scale(${s})`, ms, back);
+};
+const dropFlyer = el => { if (!el) return; if (flyer === el) flyer = null; el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).finished.then(() => el.remove()); };
+const sheetShift = () => new DOMMatrix(getComputedStyle(sheet).transform).m42;   // décalage de la fiche (ouverture en cours, ou tirée vers le bas)
+const pageBox = (r, dy = 0) => ({ left: r.left, top: r.top - dy, width: r.width, height: r.height });
+// La figure grandit du rond jusqu'à la scène ; le modèle 3D prend le relais sur la même image, puis se met à bouger.
+async function flyIn(id, from, shown) {
   flyer?.remove(); flyer = null;
-  const host = $('#v3d'); if (!from || !host || calm()) return;
-  const el = fly(id, from, stageBox(), 460); iris(from, true); host.classList.add('posed');
-  const ready = new Promise(ok => { const o = new MutationObserver(() => { if (!host.classList.contains('loading') || host.hidden) { o.disconnect(); ok(); } }); o.observe(host, { attributes: true, attributeFilter: ['class', 'hidden'] }); });
-  Promise.all([el.done, ready]).then(() => { host.classList.remove('posed'); if (flyer === el) dropFlyer(el); });
+  const host = $('#v3d'); if (!from || !host || calm()) { if (host) host.classList.add('soft'); return; }
+  host.classList.add('posed'); iris(from, true);
+  const quick = await Promise.race([shown, new Promise(r => setTimeout(r, 140, false))]);
+  if (!host.isConnected || selected !== id || !sheet.classList.contains('open')) return;
+  const shot = quick && v3d.snapshot();
+  if (shot) {
+    const el = flyShot(shot, from, pageBox(shot.view.getBoundingClientRect(), sheetShift()), 440); await el.done;
+    if (host.isConnected) { host.style.transition = 'none'; host.classList.remove('posed'); }
+    if (flyer === el) { flyer = null; requestAnimationFrame(() => el.remove()); }
+  } else {
+    const el = flyIcon(id, from, stageBox(), 440); await Promise.all([el.done, shown]);
+    host.classList.remove('posed'); if (flyer === el) dropFlyer(el);
+  }
+  if (selected === id) v3d?.release();
 }
 function closeSheet(plain = false) {
-  if (!plain && selected && sheet.classList.contains('open') && $('#v3d') && !calm()) {
-    const to = nodeBox(selected);
-    if (to) { // on part de l'endroit où le modèle se trouve vraiment : la fiche a pu être tirée vers le bas
-      const from = stageBox(); from.top += new DOMMatrix(getComputedStyle(sheet).transform).m42;
-      const el = fly(selected, from, to, 340); iris(to, false); el.done.then(() => flyer === el && dropFlyer(el)); } else { flyer?.remove(); flyer = null; }
-  } else { flyer?.remove(); flyer = null; }
+  const host = $('#v3d'), to = !plain && selected && host && sheet.classList.contains('open') && !calm() && nodeBox(selected);
+  flyer?.remove(); flyer = null;
+  if (to) {
+    // on part de l'endroit et de la pose où le modèle se trouve vraiment, même si la fiche a été tirée vers le bas
+    const shot = !host.classList.contains('loading') && v3d?.snapshot();
+    let el;
+    if (shot) el = flyShot(shot, to, pageBox(shot.view.getBoundingClientRect()), 340, true);
+    else { const rest = stageBox(); rest.top += sheetShift(); el = flyIcon(selected, to, rest, 340, true); }
+    iris(to, false); el.done.then(() => flyer === el && dropFlyer(el));
+  }
   hideSheet();
 }
 function hideSheet() { v3d?.stop(); sheet.classList.remove('open'); sheet.style.transform = ''; document.body.classList.remove('has-stage'); selected = null; applyHighlight(); }
@@ -491,7 +519,7 @@ function toast(msg) {
 }
 
 // ---------- Démarrage ----------
-S.loadData().then(async () => { try { const r = await fetch('./data/layout.json'); if (r.ok) loadShippedLayout(await r.json()); } catch (e) { /* pas de disposition livrée */ } render(); document.body.classList.add('ready'); }).catch(() => {
+S.loadData().then(async () => { try { const r = await fetch('./data/layout.json'); if (r.ok) loadShippedLayout(await r.json()); } catch (e) { /* pas de disposition livrée */ } render(); document.body.classList.add('ready'); G3.start(); }).catch(() => {
   view.innerHTML = '<div class="page"><div class="empty"><h2>Chargement impossible</h2><p>Les données n\'ont pas pu être lues. Vérifiez la connexion puis rechargez.</p></div></div>';
 });
 if ('serviceWorker' in navigator) {

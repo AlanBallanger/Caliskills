@@ -10,10 +10,10 @@ export const WHEEL_R = 176, CORE_R = 54;   // rayon de la roue et du disque cent
 // Quartier en haut à gauche, coins arrondis ; les trois autres en sont le reflet.
 const QUAD = 'M-17 -4L-163 -4A13 13 0 0 1 -176 -17A159 159 0 0 1 -17 -176A13 13 0 0 1 -4 -163L-4 -17A13 13 0 0 1 -17 -4Z';
 const SECTORS = [
-  { rid: 'push', sx: 1, sy: 1, img: [-158, -120, 150, 56] },
-  { rid: 'pull', sx: -1, sy: 1, img: [12, -140, 142, 75] },
-  { rid: 'legs', sx: 1, sy: -1, img: [-118, 62, 96, 103] },
-  { rid: 'core', sx: -1, sy: -1, img: [14, 58, 106, 103] },
+  { rid: 'push', sx: 1, sy: 1, img: [-134, -108, 122, 45] },
+  { rid: 'pull', sx: -1, sy: 1, img: [14, -126, 118, 63] },
+  { rid: 'legs', sx: 1, sy: -1, img: [-110, 50, 98, 105] },
+  { rid: 'core', sx: -1, sy: -1, img: [18, 52, 90, 87] },
 ];
 // Nombre affiché au centre : il défile vers le nouveau total quand on revient à l'accueil.
 export const shown = { n: null };
