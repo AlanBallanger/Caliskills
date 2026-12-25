@@ -149,6 +149,8 @@ async function init() {
 function buildProps() {
   const root = new THREE.Group();
   const wood = new THREE.MeshStandardMaterial({ color: 0x34496f, roughness: .6 });
+  // mur : translucide, pour ne jamais cacher le corps quand il passe devant la caméra
+  const glass = new THREE.MeshStandardMaterial({ color: 0x8fb0e6, roughness: .5, transparent: true, opacity: .2, depthWrite: false, side: THREE.DoubleSide });
   const metal = new THREE.MeshStandardMaterial({ color: 0x93a0b8, roughness: .26, metalness: 1 });
   for (const [name, parts] of Object.entries(PROPS)) {
     const g = new THREE.Group(); g.name = name; g.visible = false;
@@ -179,7 +181,7 @@ function buildProps() {
         const ax = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .3, 10), metal); ax.rotation.z = Math.PI / 2;
         m.add(w, ax); m.userData.wheel = true;
       }
-      else if (p[0] === 'box') { m = new THREE.Mesh(new THREE.BoxGeometry(...p[1]), wood); m.position.set(...p[2]); }
+      else if (p[0] === 'box') { m = new THREE.Mesh(new THREE.BoxGeometry(...p[1]), p[1][1] > 1.4 ? glass : wood); m.position.set(...p[2]); }
       else if (p[0] === 'bar') { m = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, p[3], 20), metal); m.rotation.x = Math.PI / 2; m.position.set(p[1], p[2], 0); }
       else { m = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, p[2], 12), metal); m.position.set(p[1], p[2] / 2, p[3]); }
       g.add(m);
@@ -435,7 +437,7 @@ export async function renderStill(id, t, yaw = 1.15, size = 256) {
   box.expandByScalar(.18); const c = box.getCenter(new THREE.Vector3()), d = box.getSize(new THREE.Vector3()).length();
   const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   r.setSize(size, size, false); r.setClearColor(0, 0);
-  const cam = new THREE.PerspectiveCamera(30, 1, .1, 50), dist = d * 1.55;
+  const cam = new THREE.PerspectiveCamera(30, 1, .1, 50), dist = d * 2;
   cam.position.set(c.x + Math.sin(yaw) * dist, c.y + d * .15, c.z + Math.cos(yaw) * dist); cam.lookAt(c);
   const floor = S.scene.children.filter(o => o.geometry && (o.geometry.type === 'CircleGeometry' || o.geometry.type === 'RingGeometry'));
   floor.forEach(o => { o.visible = false; });

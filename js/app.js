@@ -368,7 +368,9 @@ function flyIn(id, from) {
 function closeSheet(plain = false) {
   if (!plain && selected && sheet.classList.contains('open') && $('#v3d') && !calm()) {
     const to = nodeBox(selected);
-    if (to) { const el = fly(selected, stageBox(), to, 340); iris(to, false); el.done.then(() => flyer === el && dropFlyer(el)); } else { flyer?.remove(); flyer = null; }
+    if (to) { // on part de l'endroit où le modèle se trouve vraiment : la fiche a pu être tirée vers le bas
+      const from = stageBox(); from.top += new DOMMatrix(getComputedStyle(sheet).transform).m42;
+      const el = fly(selected, from, to, 340); iris(to, false); el.done.then(() => flyer === el && dropFlyer(el)); } else { flyer?.remove(); flyer = null; }
   } else { flyer?.remove(); flyer = null; }
   hideSheet();
 }
