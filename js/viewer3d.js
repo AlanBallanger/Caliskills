@@ -74,6 +74,41 @@ float fibre(vec3 p){ return fn(vec3(p.x*14., p.yz*230.))*.65 + fn(vec3(p.x*22.+9
   return mat;
 }
 
+// Creux entre les muscles : occultation précalculée par sommet (ao.bin, un octet par sommet du modèle complet) ; sans fichier adapté, aucune ombre.
+async function addShade(mesh) {
+  const n = mesh.geometry.getAttribute('position').count; let ao = null;
+  try { const b = new Uint8Array(await (await fetch('./assets/muscle/ao.bin')).arrayBuffer()); if (b.length === n) ao = b; } catch (e) { /* hors ligne */ }
+  mesh.geometry.setAttribute('ao1', new THREE.BufferAttribute(ao || new Uint8Array(n).fill(255), 1, true));
+}
+// Matière : fibres, vernis satiné, creux assombris dans la teinte du muscle, muscles actifs légèrement lumineux.
+function bodyMaterial(map) {
+  const mat = fibreMaterial(new THREE.MeshPhysicalMaterial({ map, roughness: .38, clearcoat: .5, clearcoatRoughness: .2, side: THREE.DoubleSide })), fibres = mat.onBeforeCompile;
+  mat.onBeforeCompile = s => {
+    fibres(s);
+    s.vertexShader = 'attribute float ao1; varying float vAo;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vAo = ao1;');
+    s.fragmentShader = 'varying float vAo;\n' + s.fragmentShader.replace('#include <aomap_fragment>', `float A = smoothstep(.12, .92, vAo); vec3 AC = mix(diffuseColor.rgb * .55, vec3(1.), A);
+ reflectedLight.indirectDiffuse *= AC; reflectedLight.indirectSpecular *= A; reflectedLight.directDiffuse *= mix(vec3(.3), vec3(1.), AC); reflectedLight.directSpecular *= A;
+#ifdef USE_CLEARCOAT
+ clearcoatSpecularIndirect *= A; clearcoatSpecularDirect *= A;
+#endif
+ float cMax = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), cMin = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+ totalEmissiveRadiance += diffuseColor.rgb * smoothstep(.85, .94, (cMax - cMin) / max(cMax, .01)) * .08;`);
+  };
+  return mat;
+}
+// Studio reflété par la matière : grands panneaux lumineux autour du modèle, dans le noir.
+function studio(renderer) {
+  const e = new THREE.Scene(); e.background = new THREE.Color(.05, .065, .1);
+  for (const [x, y, z, w, h, k, col] of [[-4, 3, 2.5, 3, 4, 9, 0xfff1e4], [4, 1.5, 1.5, 1.2, 5, 5, 0xcfe0ff], [2.5, 2, -4, 2, 4, 6, 0xc8d8ff], [-3, 1, -4, 1.2, 5, 7, 0xe6ecff], [0, 6, 0, 5, 5, 3.5, 0xffffff], [0, -5, 0, 8, 8, .3, 0x6f8fc8]]) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(k), side: THREE.DoubleSide }));
+    m.position.set(x, y, z); m.lookAt(0, 0, 0); e.add(m);
+  }
+  const g = new THREE.PMREMGenerator(renderer), tex = g.fromScene(e, .03).texture; g.dispose();
+  renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1;
+  return tex;
+}
+const aim = (S, yaw) => { S.rigL.rotation.y = yaw; S.scene.environmentRotation.set(0, yaw, 0); };
+
 async function init() {
   if (st) return st;
   if (loading) return loading;
@@ -86,12 +121,12 @@ async function init() {
     const palette = new THREE.DataTexture(data, P.width, P.height, THREE.RGBAFormat);
     palette.colorSpace = THREE.SRGBColorSpace; palette.flipY = false;
     palette.minFilter = palette.magFilter = THREE.LinearFilter; palette.generateMipmaps = false;
-    mesh.material = fibreMaterial(new THREE.MeshStandardMaterial({ map: palette, roughness: .52, metalness: 0, side: THREE.DoubleSide }));
+    mesh.material = bodyMaterial(palette); await addShade(mesh);
     const scene = new THREE.Scene();
     // Lumière de studio qui tourne avec la caméra : clé de côté pour creuser le relief, contre-jours pour détacher la silhouette.
     const rigL = new THREE.Group(); scene.add(rigL);
-    scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x1c2540, .75));
-    for (const [col, k, x, y, z] of [[0xfff1e2, 2.9, -2.6, 3.4, 1.7], [0xbfd2ff, .55, 3, .6, 2.4], [0x8fb4ff, 2.6, 2.4, 1.8, -3], [0xffc9a0, 1.1, -3, .8, -2.4]]) {
+    scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x1c2540, .14));
+    for (const [col, k, x, y, z] of [[0xfff1e2, 2, -2.6, 3.4, 1.7], [0xbfd2ff, .15, 3, .6, 2.4], [0x8fb4ff, 1.2, 2.4, 1.8, -3], [0xdfe8ff, .6, -3, .8, -2.4]]) {
       const l = new THREE.DirectionalLight(col, k); l.position.set(x, y, z); rigL.add(l, l.target);
     }
     scene.add(model);
@@ -99,6 +134,7 @@ async function init() {
     const restRoot = bones.root.position.clone();
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 3));
+    scene.environment = studio(renderer);
     const camera = new THREE.PerspectiveCamera(35, 1, .1, 50);
     const uv = mesh.geometry.getAttribute('uv'), vCell = new Uint16Array(uv.count);
     for (let i = 0; i < uv.count; i++) vCell[i] = Math.min(P.cells - 1, Math.floor(uv.getX(i) * P.cells));
@@ -112,8 +148,8 @@ async function init() {
 // Agrès : un groupe par type, affiché selon le mouvement.
 function buildProps() {
   const root = new THREE.Group();
-  const wood = new THREE.MeshStandardMaterial({ color: 0x4a4294, roughness: .85, transparent: true, opacity: .92 });
-  const metal = new THREE.MeshStandardMaterial({ color: 0xb9b6d8, roughness: .35, metalness: .6 });
+  const wood = new THREE.MeshStandardMaterial({ color: 0x34496f, roughness: .6 });
+  const metal = new THREE.MeshStandardMaterial({ color: 0x93a0b8, roughness: .26, metalness: 1 });
   for (const [name, parts] of Object.entries(PROPS)) {
     const g = new THREE.Group(); g.name = name; g.visible = false;
     for (const p of parts) {
@@ -164,7 +200,25 @@ function curlFingers(S) {
     const th = S.bones['thumb_01_' + side]; if (th) th.quaternion.setFromAxisAngle(_ax, .45);
   }
 }
+// Drapeaux : les deux bras se tendent vers le poteau, mains fermées dessus, l'une au-dessus de l'autre.
+const POLE = { x: -1.665, z: .12 }, _a = new THREE.Vector3(), _b = new THREE.Vector3(), _t = new THREE.Vector3(), _q = new THREE.Quaternion(), _p = new THREE.Quaternion();
+function pointBone(S, name, child, to) {   // tourne l'os pour que son enfant s'aligne vers `to`
+  const b = S.bones[name]; b.getWorldPosition(_a); S.bones[child].getWorldPosition(_b);
+  _q.setFromUnitVectors(_b.sub(_a).normalize(), _t.copy(to).sub(_a).normalize());
+  b.parent.getWorldQuaternion(_p); b.quaternion.premultiply(_p.clone().invert().multiply(_q).multiply(_p)); b.updateMatrixWorld(true);
+}
+function gripPole(S) {
+  const pole = S.props.children.find(o => o.visible && o.name.startsWith('pole_flag')); if (!pole) return;
+  const at = (n, v = new THREE.Vector3()) => S.bones[n].getWorldPosition(v), top = at('upper_arm_r').y > at('upper_arm_l').y ? 'r' : 'l';
+  for (const s of ['r', 'l']) {
+    const A = at('upper_arm_' + s), E = at('forearm_' + s), W = at('hand_' + s), K = at('middle_01_' + s), len = A.distanceTo(E) + E.distanceTo(W) + W.distanceTo(K) * .8;
+    const dx = POLE.x - A.x, dz = POLE.z - A.z, to = new THREE.Vector3(POLE.x, A.y + (s === top ? 1 : -1) * Math.sqrt(Math.max(.02, len * len - dx * dx - dz * dz)), POLE.z);
+    pointBone(S, 'upper_arm_' + s, 'forearm_' + s, to); pointBone(S, 'forearm_' + s, 'hand_' + s, to); pointBone(S, 'hand_' + s, 'middle_01_' + s, to);
+  }
+  curlFingers(S); S.model.updateMatrixWorld(true);
+}
 function followHands(S) {
+  gripPole(S);
   const wg = S.props.children.find(o => o.visible && o.name === 'wheelH');
   if (wg) { S.bones.hand_r.getWorldPosition(_hp); S.bones.hand_l.getWorldPosition(_hq); wg.position.set((_hp.x + _hq.x) / 2, .09, (_hp.z + _hq.z) / 2); }
   const g = S.props.children.find(o => o.visible && o.name === 'ringsH'); if (!g) return;
@@ -180,8 +234,8 @@ function followHands(S) {
 }
 
 // Réécrit la palette : gris neutre par couche, puis les muscles du mouvement en rouge (principaux) et orange (secondaires).
-const DEFAULT = { 0: [232, 226, 205], 1: [168, 164, 208], 2: [214, 219, 228], 3: [168, 164, 208] };
-const PRIM = [226, 62, 50], SEC = [240, 160, 50];
+const DEFAULT = { 0: [206, 218, 236], 1: [104, 130, 178], 2: [170, 190, 222], 3: [104, 130, 178] };
+const PRIM = [226, 40, 34], SEC = [242, 144, 40];
 function paintCell(S, cell, [r, g, b], shadeMin = S.meta.palette.shadeMin) {
   const { cellPixels, rows, width } = S.meta.palette;
   for (let row = 0; row < rows; row++) {
@@ -272,8 +326,10 @@ function frame(now) {
   st.model.updateMatrixWorld(true);
   const box = new THREE.Box3();
   for (const n of FOCUS_BONES) box.expandByPoint(st.bones[n].getWorldPosition(new THREE.Vector3()));
+  // l'os de la tête est à la base du crâne : on ajoute le crâne pour ne jamais le couper
+  const hd = st.bones.head.getWorldPosition(new THREE.Vector3()), up = hd.clone().sub(st.bones.neck_01.getWorldPosition(new THREE.Vector3())).normalize(); box.expandByPoint(hd.addScaledVector(up, .24));
   const pv = box.getCenter(new THREE.Vector3());
-  const span = box.max.y - box.min.y + .4;   // hauteur à cadrer (debout ou couché)
+  const span = box.max.y - box.min.y + .24;   // hauteur à cadrer (debout ou couché)
   if (!st.focus) { st.focus = pv.clone(); st.span = span; } else { st.focus.lerp(pv, .12); st.span += (span - st.span) * .12; }
   const fx = st.focus.x, fy = Math.max(.3, st.focus.y), fz = st.focus.z;
   let lx = fx, ly = fy, lz = fz;
@@ -290,9 +346,23 @@ function frame(now) {
   const el = Math.max(st.pitch, Math.asin(Math.max(-1, Math.min(0, (.08 - ly) / r))));
   st.camera.position.set(lx + Math.sin(a) * Math.cos(el) * r, ly + Math.sin(el) * r, lz + Math.cos(a) * Math.cos(el) * r);
   st.camera.lookAt(lx, ly, lz);
-  st.rigL.rotation.y = a;
+  aim(st, a);
   st.renderer.render(st.scene, st.camera);
   st.raf = requestAnimationFrame(frame);
+  adapt(now);
+}
+// Fluidité : si les images prennent trop de temps, on baisse la définition par paliers (3 → 2 → 1,5), puis on retire le vernis.
+let last = 0, slow = 0, seen = 0;
+function adapt(now) {
+  const dt = now - last; last = now; if (dt > 400) { slow = seen = 0; return; }
+  seen++; if (dt > 26) slow++;
+  if (seen < 60) return;
+  if (slow > 30) {
+    const r = st.renderer.getPixelRatio();
+    if (r > 1.5) { st.renderer.setPixelRatio(r > 2 ? 2 : 1.5); resize(); }
+    else if (st.mesh.material.clearcoat) { st.mesh.material.clearcoat = 0; st.mesh.material.needsUpdate = true; }
+  }
+  slow = seen = 0;
 }
 
 export function stop() { if (st) { cancelAnimationFrame(st.raf); st.raf = 0; } }
@@ -359,7 +429,7 @@ export async function renderStill(id, t, yaw = 1.15, size = 256) {
   S.bones.root.position.copy(S.restRoot);
   if (clip) applyClip(S, clip, t); else applyPose(S, S.meta.poses[mv.pose]);
   showProp(S, mv.prop);
-  paint(S, 'none', false);
+  paint(S, id, true);
   S.model.updateMatrixWorld(true); followHands(S);
   const box = new THREE.Box3(); S.bones.root.traverse(o => { if (o.isBone) box.expandByPoint(o.getWorldPosition(new THREE.Vector3())); });
   box.expandByScalar(.18); const c = box.getCenter(new THREE.Vector3()), d = box.getSize(new THREE.Vector3()).length();
@@ -369,8 +439,8 @@ export async function renderStill(id, t, yaw = 1.15, size = 256) {
   cam.position.set(c.x + Math.sin(yaw) * dist, c.y + d * .15, c.z + Math.cos(yaw) * dist); cam.lookAt(c);
   const floor = S.scene.children.filter(o => o.geometry && (o.geometry.type === 'CircleGeometry' || o.geometry.type === 'RingGeometry'));
   floor.forEach(o => { o.visible = false; });
-  S.rigL.rotation.y = yaw;
-  r.render(S.scene, cam);
+  const env = S.scene.environment; S.scene.environment = studio(r); aim(S, yaw);
+  r.render(S.scene, cam); S.scene.environment = env;
   floor.forEach(o => { o.visible = true; });
   const url = r.domElement.toDataURL('image/png'); r.dispose();
   return url;

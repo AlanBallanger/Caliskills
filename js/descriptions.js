@@ -145,7 +145,7 @@ const BASE = [
   [/^back-lever(-straddle|-one-leg)?$/, 'Corps tendu à l’horizontale, ventre vers le sol, en suspension à la barre ou aux anneaux, bras tendus derrière le corps.'],
   [/back-lever|hang-pull-to-back|handstand-lower|entrada|caruso|hefesto/, 'Variante ou transition du levier arrière (corps horizontal, ventre vers le sol) qui sollicite l’épaule et le biceps en position étirée.'],
   [/^(victorian|victorian-forearms|reverse-planche)$/, 'Levier tenu bras tendus vers l’arrière, corps à l’horizontale, souvent aux anneaux ou sur les avant-bras : exigence extrême de l’épaule.'],
-  [/flag/, 'Drapeau humain : on se tient à l’horizontale accroché à un poteau vertical, une main poussant et l’autre tirant.'],
+  [/^(?!.*dragon)(?!shoulder-).*flag/, 'Drapeau humain : on se tient à l’horizontale accroché à un poteau vertical, une main poussant et l’autre tirant.'],
   [/cross/, 'Élément d’anneaux : bras tendus en croix sur les côtés, corps vertical, très forte sollicitation des épaules et des pectoraux.'],
   // ----- Core
   [/^seated-pike-leg-lift$/, 'Assis jambes tendues devant, on soulève les jambes du sol en s’aidant des mains posées au sol.'],
