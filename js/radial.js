@@ -4,7 +4,7 @@ import { REGION, byId, kids, closure, level, status, regionOf, idsOf } from './s
 import { pictogram, hasPictogram } from './figures.js';
 import { icon, wrap, esc } from './ui.js';
 import { FAMILIES, familyIndex } from './families.js';
-import { member, pillSpot, shapes, outline, PILL_F } from './islands.js';
+import { regionIslands, PILL_F, PILL_H } from './islands.js';
 
 // { id, tier, angle en degrés (0 = droite, -90 = haut) }
 const CURATED = {
@@ -73,7 +73,7 @@ const THR = [0, .5, .56, .62, .68, .74];
 const jit = id => { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 997; return h / 997; };
 export const lodOf = (rid, id) => {   // seuil en zoom brut k (celui affiché par l'outil de debug)
   const c = sizeClass(rid, id), j = jit(id);
-  if (isKey(rid, id) || c === 'big') return 1.3 + .1 * j;
+  if (isKey(rid, id) || c === 'big') return 2 + .2 * j;
   if (c === 'small') return 7 + 1.2 * j;
   return 3.5 + .6 * j;
 };
@@ -145,7 +145,7 @@ function separate(all) {
   }
 }
 // Positions placées à la main (glisser-déposer) : brouillon local par-dessus le fichier data/layout.json livré avec l'appli.
-const LS_LAYOUT = 'caliskills.layout-ilots', SHIPPED = {};
+const LS_LAYOUT = 'caliskills.layout', SHIPPED = {};
 let LOCAL = {};
 try { LOCAL = JSON.parse(localStorage.getItem(LS_LAYOUT) || '{}') || {}; } catch (e) { LOCAL = {}; }
 const ovr = id => LOCAL[id] || SHIPPED[id];
@@ -358,7 +358,7 @@ function globalTree() {
     const rOut = Math.max(...ids.map(id => { const q = PS(id) || out[rid][id]; return Math.hypot(q.x - HUB_C.x, q.y - HUB_C.y) + sizeOf0(rid, id, f) * NODE_X; })) + 7;
     polys[rid] = sectorPoly((a0 + a1) / 2, half, r0, rOut);
     const nb = ids.map(id => { const q = PS(id) || out[rid][id], rr = (sizeOf0(rid, id, f) + 4); return [q.x - rr, q.y - rr * EY, q.x + rr, q.y + rr * EY]; });
-    boxes[rid] = { x0: Math.min(...nb.map(b => b[0])) - 9, y0: Math.min(...nb.map(b => b[1])) - 20, x1: Math.max(...nb.map(b => b[2])) + 9, y1: Math.max(...nb.map(b => b[3])) + 12 };
+    boxes[rid] = { x0: Math.min(...nb.map(b => b[0])) - 8, y0: Math.min(...nb.map(b => b[1])) - 8, x1: Math.max(...nb.map(b => b[2])) + 8, y1: Math.max(...nb.map(b => b[3])) + 22 };
   });
   return (GLOBAL = { out, polys, boxes, f, ok });
 }
@@ -406,33 +406,23 @@ function progressArc(r, l) {
 const DIFF_COLOR = ['', '#4fd67f', '#ffd84a', '#ff9b3d', '#ff5a5a', '#b07bff'];
 const CHECK = '<path class="check" d="M-3.4 .2l2.2 2.3 4.4-4.6"/>';
 
-// Couleur d'un îlot : la famille phare porte celle de la région, les autres piochent dans une palette courte, jamais la même que leurs voisines.
-const HUES = ['#6fc3f5', '#f58b80', '#f2c063', '#5fd3a6', '#a99af7', '#ee94c8'], FIRST = { push: 0, pull: 5, core: 3, legs: 4 };
-const ISL = {};
+// Îlots d'une région : formes livrées toutes prêtes (data/islands.json) ; recalculées, puis gardées, seulement si un skill a bougé.
+const ISL = {}, LS_ISL = 'caliskills.islands', r1 = v => Math.round(v * 10) / 10;
+let READY = {}, MINE = {};
+try { MINE = JSON.parse(localStorage.getItem(LS_ISL) || '{}') || {}; } catch (e) { MINE = {}; }
+export const loadShippedIslands = o => { READY = o || {}; };
+export const exportIslands = () => Object.fromEntries(Object.keys(CELL_DIR).map(rid => [rid, pack(rid)]));
+const pack = rid => ({ key: ISL[rid].key, list: ISL[rid].list.map(g => ({ name: g.name, icon: g.icon, area: Math.round(g.area), box: g.box.map(r1), loops: g.loops.map(l => l.map(p => p.map(r1))) })) });
+const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
 function islands(rid) {
-  const hp = hubLayout(rid), ids = curatedIds(rid), key = ids.map(id => hp[id].x.toFixed(1) + hp[id].y.toFixed(1)).join();
+  const hp = hubLayout(rid), ids = curatedIds(rid), key = hash(ids.map(id => id + hp[id].x.toFixed(1) + ',' + hp[id].y.toFixed(1)).join());
   if (ISL[rid]?.key === key) return ISL[rid].list;
-  const list = FAMILIES[rid].map(([name], fi) => {
-    const mem = ids.filter(id => familyIndex(rid, id) === fi); if (!mem.length) return null;
-    const ms = mem.map(id => member(id, hp[id].x, hp[id].y, sizeOf(rid, id) * NODE_X / L(), sizeClass(rid, id), wrap(byId[id].name, 13).slice(0, 2)));
-    const pill = pillSpot(ms, name); return { name, ids: mem, pill, h: outline(shapes(ms, pill)), icon: mem.find(id => sizeClass(rid, id) === 'big') || mem.slice().sort((a, b) => byId[a].tier - byId[b].tier)[0] };
-  }).filter(Boolean);
-  // points les plus proches entre deux contours
-  const gap = (A, B) => { let b = { d: 1e9 }; A.h.forEach(p => B.h.forEach(q => { const d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < b.d) b = { d, p, q }; })); return b; };
-  const G = list.map(A => list.map(B => A === B ? { d: 1e9 } : gap(A, B)));
-  const lead = list.reduce((b, g, i) => list[b].ids.length >= g.ids.length ? b : i, 0);
-  list.map((_, i) => i).sort((a, b) => (b === lead) - (a === lead) || list[b].ids.length - list[a].ids.length).forEach(i => {
-    const cost = HUES.map((_, k) => i === lead ? (k === FIRST[rid] ? 0 : 1) : list.reduce((t, g, j) => t + (g.k === k ? 1 + 4000 / (20 + G[i][j].d) ** 2 : 0), 0));
-    list[i].k = cost.indexOf(Math.min(...cost)); list[i].col = HUES[list[i].k];
-  });
-  // passerelles : un îlot est relié à celui dont viennent le plus de ses prérequis
-  const of = {}; list.forEach((g, i) => g.ids.forEach(id => { of[id] = i; })); const bridges = {};
-  list.forEach((g, i) => {
-    const n = {}; g.ids.forEach(id => byId[id].prerequisites.forEach(p => { if (of[p] != null && of[p] !== i) n[of[p]] = (n[of[p]] || 0) + 1; }));
-    const j = Object.keys(n).sort((a, b) => n[b] - n[a] || G[i][a].d - G[i][b].d)[0]; if (j != null) bridges[[i, +j].sort((a, b) => a - b).join()] = G[i][j];
-  });
-  list.bridges = Object.values(bridges);
-  ISL[rid] = { key, list }; return list;
+  const kept = [READY[rid], MINE[rid]].find(o => o?.key === key); if (kept) { ISL[rid] = kept; return kept.list; }
+  const groups = FAMILIES[rid].map(([name], fi) => ({ name, ids: ids.filter(id => familyIndex(rid, id) === fi) })).filter(g => g.ids.length);
+  groups.forEach(g => { g.ms = g.ids.map(id => ({ x: hp[id].x, y: hp[id].y, r: sizeOf(rid, id) * NODE_X / L(), big: sizeClass(rid, id) === 'big' })); g.icon = g.ids.find(id => sizeClass(rid, id) === 'big') || g.ids.slice().sort((a, b) => byId[a].tier - byId[b].tier)[0]; });
+  ISL[rid] = { key, list: regionIslands(groups, BLOB[rid]) };
+  try { MINE[rid] = pack(rid); localStorage.setItem(LS_ISL, JSON.stringify(MINE)); } catch (e) { /* stockage plein */ }
+  return ISL[rid].list;
 }
 
 export function radialMarkup(rid) {
@@ -440,22 +430,37 @@ export function radialMarkup(rid) {
   const meta = REGION[rid], col = meta.color, f = v => v.toFixed(1);
   const ids = curatedIds(rid), { links, orbit } = structure(rid);
   const pos = Object.fromEntries(ids.map(id => [id, radialPos(rid, id)]));
-  const list = islands(rid), colOf = {}; list.forEach(g => g.ids.forEach(id => { colOf[id] = g.col; }));
 
   // Liens entre compétences principales : des droites, du prérequis vers la suite (pointillés quand des étapes intermédiaires sont masquées).
   const edgeSvg = links.map(([a, b, direct]) => {
     const A = pos[a], B = pos[b], dx = B.x - A.x, dy = B.y - A.y, n = Math.hypot(dx, dy) || 1, ga = 0, gb = 0;   // d'un centre à l'autre : les ronds, dessinés par-dessus, couvrent les extrémités
     const d = `M${f(A.x + dx / n * ga)} ${f(A.y + dy / n * ga)}L${f(B.x - dx / n * gb)} ${f(B.y - dy / n * gb)}`;
-    return `<g class="edge" data-lod="${Math.max(1.2, lodOf(rid, a), lodOf(rid, b)).toFixed(2)}" data-a="${a}" data-b="${b}" style="--rc:${colOf[a]}"><path class="case" d="${d}"/><path class="line" d="${d}"/></g>`;
+    return `<g class="edge" data-lod="${Math.max(1.2, lodOf(rid, a), lodOf(rid, b)).toFixed(2)}" data-a="${a}" data-b="${b}"><path class="case" d="${d}"/><path class="line" d="${d}"/></g>`;
   }).join('');
 
-  // Îlots : fond teinté, contour vif, étiquette pleine ; en dessous, les passerelles en pointillé.
-  const loc = ([x, y]) => { const q = toLocal(rid, { x, y }); return [q.x, q.y]; }, k = L();
-  const groups = list.map(g => `<path class="isle" data-lod="1.2" d="${smoothPath(g.h.map(loc))}" style="--c:${g.col}"/>`).join('');
-  const bridges = list.bridges.map(({ p, q }) => { const [a, b] = [loc(p), loc(q)]; return `<path class="bridge" data-lod="1.2" d="M${f(a[0])} ${f(a[1])}L${f(b[0])} ${f(b[1])}"/>`; }).join('');
-  const names = list.map(g => {
-    const [x, y] = loc([g.pill.x, g.pill.y]), w = g.pill.w * k, h = g.pill.h * k, s = h * .92;
-    return `<g class="pill" data-lod="1.2" data-pill="${PILL_F * k}" data-w="${f(w)}" data-h="${f(h)}" data-poly="${g.h.map(loc).map(q => q.map(f).join()).join(' ')}" data-x="${f(x)}" data-y="${f(y)}" transform="translate(${f(x)} ${f(y)})" style="--c:${g.col}"><rect width="${f(w)}" height="${f(h)}" rx="${f(h / 2)}"/><g class="sil" transform="translate(${f(h * .28)} ${f((h - s) / 2)})">${hasPictogram(g.icon) ? pictogram(g.icon, s) : ''}</g><text x="${f(h * 1.3)}" y="${f(h * .5)}" dy=".35em" font-size="${f(PILL_F * k)}">${esc(g.name)}</text></g>`;
+  // Contour de la cellule et orbites des variations.
+  hubLayout(rid);
+  const blobLocal = BLOB[rid].map(([x, y]) => { const q = toLocal(rid, { x, y }); return [q.x, q.y]; });
+  const rings = `<path class="rhex ring" style="--dim:${meta.dim};--mid:${meta.mid}" d="${smoothPath(blobLocal)}"/>`;
+
+  // Sous-catégories : des îlots souples, dans des nuances proches de la couleur de la région.
+  const gs = rid === 'prep' ? [] : islands(rid), loc = ([x, y]) => { const q = toLocal(rid, { x, y }); return [q.x, q.y]; }, k = L();
+  const hslOf = hex => { const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn; let h = 0; if (d) { h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; if (h < 0) h += 360; } return [h, d ? d / (1 - Math.abs(2 * l - 1)) : 0, l]; };
+  const [rh, rs, rl] = hslOf(col);
+  // Une seule couleur par région, en nuances : deux sous-zones qui se touchent n'ont jamais la même clarté.
+  const SHADES = [[0, .37], [4, .46], [-6, .29], [6, .415], [-3, .33]];
+  const near = gs.map(A => gs.map(B => A !== B && A.loops.flat().some(p => B.loops.flat().some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < 8))));
+  const shade = [];
+  gs.map((_, i) => i).sort((a, b) => near[b].filter(Boolean).length - near[a].filter(Boolean).length).forEach(i => {
+    const cost = SHADES.map((s, k) => shade.reduce((t, v, j) => t + (near[i][j] ? (v === k ? 100 : Math.max(0, .1 - Math.abs(SHADES[v][1] - s[1])) * 60) : v === k ? .5 : 0), 0) + k * .1);
+    shade[i] = cost.indexOf(Math.min(...cost));
+  });
+  const names = [];
+  const groups = gs.map((g, gi) => {
+    const [dh, li] = SHADES[shade[gi]], hue = ((rh + dh + 360) % 360).toFixed(0), hsl = (s, l) => `hsl(${hue} ${Math.round(s * 100)}% ${(l * 100).toFixed(1)}%)`, sat = Math.min(.5, rs * .5);
+    const [x, y] = loc(g.box), w = (g.box[2] - g.box[0]) * k, h = PILL_H * k, s = h * .92;
+    names[gi] = `<g class="pill" data-lod="1.2" data-pill="${PILL_F * k}" data-x="${f(x)}" data-y="${f(y)}" data-w="${f(w)}" data-h="${f(h)}" data-poly="${g.loops.map(l => l.map(p => loc(p).map(f).join()).join(' ')).join('|')}" transform="translate(${f(x)} ${f(y)})"><rect width="${f(w)}" height="${f(h)}" rx="${f(h / 2)}" fill="${hsl(Math.min(.85, rs), .74 + (li - .37) * .5)}"/><g class="sil" transform="translate(${f(h * .28)} ${f((h - s) / 2)})">${hasPictogram(g.icon) ? pictogram(g.icon, s) : ''}</g><text x="${f(h * 1.3)}" y="${f(h * .5)}" dy=".35em" font-size="${f(PILL_F * k)}">${esc(g.name)}</text></g>`;
+    return `<path class="isle" data-lod="1.2" d="${g.loops.map(l => smoothPath(l.map(loc))).join('')}" style="fill:${hsl(sat, li)};stroke:${hsl(Math.min(.8, rs * .85), li + .27)}"/>`;
   }).join('');
 
   // Bulle « bouton » : socle décalé pour le relief, disque, pictogramme, anneau de progression, badge d'état.
@@ -467,7 +472,7 @@ export function radialMarkup(rid) {
     // le nom vit dans un calque au-dessus de tous les ronds : un voisin ne le cache jamais
     tags.push(`<g class="node tag st-${st}${main || rid === 'prep' ? ' main' : ''} ${cls}" data-tag="${id}" transform="translate(${f(p.x)} ${f(p.y)}) scale(${sc.toFixed(3)})" style="display:none;--lf:${main ? 24 : cls === 'mid' ? 16 : 11.5}px"><text class="label" y="${r + gap + 1}" dy=".78em" text-anchor="middle">${lines.map((t, i) => `<tspan x="0"${i ? ' dy="1.1em"' : ''}>${esc(t)}</tspan>`).join('')}</text></g>`);
     const badge = st === 'mastered' ? `<g class="badge ok" transform="translate(${f(r * .72)} ${f(-r * .72)})"><circle r="${f(Math.max(5, r * .25))}"/>${CHECK}</g>` : '';
-    return `<g class="node st-${st}${main ? ' landmark main' : rid === 'prep' ? ' main' : ' sat'} ${cls}" data-skill="${id}" data-lod="${lodOf(rid, id).toFixed(2)}" data-key="${isKey(rid, id) ? 1 : 0}" data-r="${f(r * sc)}" data-sc="${sc.toFixed(3)}" data-x="${f(p.x)}" data-y="${f(p.y)}" transform="translate(${f(p.x)} ${f(p.y)}) scale(${sc.toFixed(3)})" style="--c:${colOf[id] || col};--sc:${sc.toFixed(3)};--lf:${main ? 24 : cls === 'mid' ? 16 : 11.5}px" role="button" aria-label="${esc(s.name)}">
+    return `<g class="node st-${st}${main ? ' landmark main' : rid === 'prep' ? ' main' : ' sat'} ${cls}" data-skill="${id}" data-lod="${lodOf(rid, id).toFixed(2)}" data-key="${isKey(rid, id) ? 1 : 0}" data-r="${f(r * sc)}" data-sc="${sc.toFixed(3)}" data-x="${f(p.x)}" data-y="${f(p.y)}" transform="translate(${f(p.x)} ${f(p.y)}) scale(${sc.toFixed(3)})" style="--c:${col};--mid:${meta.mid};--dim:${meta.dim};--sc:${sc.toFixed(3)};--lf:${main ? 24 : cls === 'mid' ? 16 : 11.5}px" role="button" aria-label="${esc(s.name)}">
       <circle class="body" r="${r}"/>
       <circle class="rim" r="${r - 1.5}"/>
       <g class="pic" transform="translate(${-picSize / 2} ${-picSize / 2})">${hasPictogram(id) ? pictogram(id, picSize) : icon(rid, picSize * .62, `x="${picSize * .19}" y="${picSize * .19}"`)}</g>
@@ -477,5 +482,5 @@ export function radialMarkup(rid) {
     </g>`;
   }).join('');
 
-  return `<g class="rad" style="--rc:${col};--sc:${rid === 'prep' ? 1 : (SC[rid] || 1).toFixed(3)}" data-rid="${rid}" data-sc="${rid === 'prep' ? 1 : (SC[rid] || 1).toFixed(3)}"><g class="bridges">${bridges}</g><g class="groups">${groups}</g><g class="edges">${edgeSvg}</g><g class="nodes">${nodes}</g><g class="tags">${tags.join('')}</g><g class="names">${names}</g></g>`;
+  return `<g class="rad" style="--rc:${col};--sc:${rid === 'prep' ? 1 : (SC[rid] || 1).toFixed(3)}" data-rid="${rid}" data-sc="${rid === 'prep' ? 1 : (SC[rid] || 1).toFixed(3)}">${rings}<g class="groups">${groups}</g><g class="edges">${edgeSvg}</g><g class="nodes">${nodes}</g><g class="tags">${tags.join('')}</g><g class="names">${names.join('')}</g></g>`;
 }

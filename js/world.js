@@ -18,9 +18,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
 
   const anchor = rid => [ox + SPOTS[rid].x * hs, oy + SPOTS[rid].y * hs];
   const localScale = () => RAD_HUB * hs / FIT_RADIUS;
-  // zoom auquel une région tient dans l'écran, entre l'en-tête et la barre du bas
-  const fitOf = rid => { const b = regionSize(rid); return Math.min(W * .97 / (b.w * hs), (H - 90) / (b.h * hs)); };
-  const regionCam = rid => { const [ax, ay] = anchor(rid), k = fitOf(rid); return { k, x: W / 2 - k * ax, y: (H + 70) / 2 - k * ay }; };
+  const regionCam = rid => { const [ax, ay] = anchor(rid); return { k: ZOOM, x: W / 2 - ZOOM * ax, y: H * .5 - ZOOM * ay }; };
 
   // Éléments à niveau de détail : mis en cache une fois, positions monde recalculées à chaque mise en page.
   let lodEls = [], rings = [], rads = [];
@@ -28,7 +26,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
     const byNode = {};
     lodEls = [...regL.querySelectorAll('[data-lod]')].map(el => {
       const e = { el, thr: +el.dataset.lod, key: el.dataset.key === '1', x: +el.dataset.x, y: +el.dataset.y, rad: +el.dataset.r, sc: +el.dataset.sc || 1,
-        cls: el.classList.contains('big') ? 'big' : el.classList.contains('small') ? 'small' : 'mid', skill: el.dataset.skill, pill: +el.dataset.pill || 0, pw: +el.dataset.w, ph: +el.dataset.h, poly: el.dataset.poly?.split(' ').map(q => q.split(',').map(Number)), rid: el.closest('.rad')?.dataset.rid, a: el.dataset.a, b: el.dataset.b, o: -1, g: -1, vis: null, wx: 0, wy: 0 };
+        cls: el.classList.contains('big') ? 'big' : el.classList.contains('small') ? 'small' : 'mid', skill: el.dataset.skill, pill: +el.dataset.pill || 0, pw: +el.dataset.w, ph: +el.dataset.h, poly: el.dataset.poly?.split('|').map(l => l.split(' ').map(q => q.split(',').map(Number))), rid: el.closest('.rad')?.dataset.rid, a: el.dataset.a, b: el.dataset.b, o: -1, g: -1, vis: null, wx: 0, wy: 0 };
       if (e.skill) { byNode[e.rid + ':' + e.skill] = e; e.tag = el.closest('.rad').querySelector(`[data-tag="${e.skill}"]`); }
       return e;
     });
@@ -39,13 +37,13 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
   // position monde (coordonnées de la caméra) de chaque nœud
   const place = () => { const ls = localScale(); lodEls.forEach(e => { if (!e.skill || !e.rid) return; const [ax, ay] = anchor(e.rid); e.wx = ax + ls * e.x; e.wy = ay + ls * e.y; }); };
   // Étiquette « collante » : dès que sa place sort de l'écran, elle glisse vers la partie visible de son îlot.
-  const spans = (P, y) => { const xs = []; P.forEach((p, i) => { const q = P[(i + 1) % P.length]; if ((p[1] > y) !== (q[1] > y)) xs.push(p[0] + (y - p[1]) / (q[1] - p[1]) * (q[0] - p[0])); }); return xs.sort((a, b) => a - b); };
+  const spans = (Q, y) => { const xs = []; Q.forEach(P => P.forEach((p, i) => { const q = P[(i + 1) % P.length]; if ((p[1] > y) !== (q[1] > y)) xs.push(p[0] + (y - p[1]) / (q[1] - p[1]) * (q[0] - p[0])); })); return xs.sort((a, b) => a - b); };
   const placePill = (e, g, sk) => {
     const [ax, ay] = anchor(e.rid), X = st.x + st.k * ax, Y = st.y + st.k * ay, w = e.pw * g * sk, h = e.ph * g * sk;
     const hx = X + sk * (e.x + e.pw * (1 - g) / 2), hy = Y + sk * (e.y + e.ph * (1 - g) / 2), L = 8, R = W - 8, T = topPx() + 6, B = H - 8;   // sa place, et la fenêtre utile
     let x = hx, y = hy;
     if (e.rid === st.rid && (hx < L || hx + w > R || hy < T || hy + h > B)) {
-      const P = e.poly.map(q => [X + sk * q[0], Y + sk * q[1]]), px = P.map(q => q[0]), py = P.map(q => q[1]);
+      const P = e.poly.map(l => l.map(q => [X + sk * q[0], Y + sk * q[1]])), px = P.flat().map(q => q[0]), py = P.flat().map(q => q[1]);
       if (Math.min(...px) < R - 26 && Math.max(...px) > L + 26 && Math.min(...py) < B - 20 && Math.max(...py) > T + 20) {
         let best = null; const y0 = Math.max(T, Math.min(B - h, hy)), try1 = yy => {
           const a = spans(P, yy + 2), b = spans(P, yy + h - 2);
@@ -107,8 +105,8 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
       if (e.skill) continue;
       const o = smooth((k - e.thr) / Math.max(.3, e.thr * .18)), v = o >= .02 && (!e.na || e.na.on || (e.nb && e.nb.on));
       show(e, v); if (!v) continue;
-      // étiquette d'îlot : elle suit le zoom, mais reste entre 9,5 et 21 px à l'écran
-      if (e.pill) { const px = e.pill * sk, g = Math.round(Math.max(9.5, Math.min(21, px)) / px * 100) / 100; placePill(e, g, sk); }
+      // étiquette d'îlot : elle suit le zoom, mais reste entre 9,5 et 14,5 px à l'écran
+      if (e.pill) { const px = e.pill * sk, g = Math.round(Math.max(9.5, Math.min(14.5, px)) / px * 100) / 100; placePill(e, g, sk); }
       const oq = Math.round(o * 50) / 50;
       if (oq !== e.o) { e.o = oq; e.el.style.setProperty('--lod', oq); e.el.classList.toggle('off', oq < .12); }
     }
@@ -145,7 +143,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
     ox = W / 2 - HUB_C.x * hs; oy = ins.top + free / 2 - HUB_C.y * hs; wheel = rpx / WHEEL_R / hs;
     hubL.querySelector('.wheel')?.setAttribute('transform', `translate(${HUB_C.x} ${HUB_C.y}) scale(${wheel.toFixed(4)})`);
     // à ce zoom, chaque région (boîte de ses compétences, avec étiquettes) tient dans l'écran
-    ZOOM = Math.min(...radialRegions().map(fitOf));
+    ZOOM = Math.min(...radialRegions().map(rid => { const b = regionSize(rid); return Math.min(W * .97 / ((b.w + 10) * hs), H * .95 / ((b.h + 30) * hs)); }));
     hubL.setAttribute('transform', `translate(${ox} ${oy}) scale(${hs})`);
     regL.querySelectorAll('[data-rid]').forEach(g => {
       const [ax, ay] = anchor(g.dataset.rid);

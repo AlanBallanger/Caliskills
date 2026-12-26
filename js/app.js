@@ -4,7 +4,7 @@ import * as S from './state.js';
 import { REGION, FOND, TIER_NAMES, byId, kids, regionOf, store, level, status, setLevel, toggleGoal, goalSteps, closure, MASTER_LEVEL, UNLOCK_LEVEL, MAX_GOALS } from './state.js';
 import { mountRegion } from './region.js';
 import { createWorld } from './world.js';
-import { exportLayout, importLayout, clearLayout, movedCount, loadShippedLayout } from './radial.js';
+import { exportLayout, importLayout, clearLayout, movedCount, loadShippedLayout, loadShippedIslands } from './radial.js';
 import { radialHas, curatedIds } from './radial.js';
 import { esc, icon } from './ui.js';
 import * as G from './guides.js';
@@ -519,7 +519,7 @@ function toast(msg) {
 }
 
 // ---------- Démarrage ----------
-S.loadData().then(async () => { try { const r = await fetch('./data/layout.json'); if (r.ok) loadShippedLayout(await r.json()); } catch (e) { /* pas de disposition livrée */ } render(); document.body.classList.add('ready'); G3.start(); }).catch(() => {
+S.loadData().then(async () => { try { const [r, f] = await Promise.all([fetch('./data/layout.json'), fetch('./data/islands.json').catch(() => null)]); if (f?.ok) loadShippedIslands(await f.json().catch(() => null)); if (r.ok) loadShippedLayout(await r.json()); } catch (e) { /* pas de disposition livrée */ } render(); document.body.classList.add('ready'); G3.start(); }).catch(() => {
   view.innerHTML = '<div class="page"><div class="empty"><h2>Chargement impossible</h2><p>Les données n\'ont pas pu être lues. Vérifiez la connexion puis rechargez.</p></div></div>';
 });
 if ('serviceWorker' in navigator) {
