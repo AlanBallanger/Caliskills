@@ -407,19 +407,21 @@ const DIFF_COLOR = ['', '#4fd67f', '#ffd84a', '#ff9b3d', '#ff5a5a', '#b07bff'];
 const CHECK = '<path class="check" d="M-3.4 .2l2.2 2.3 4.4-4.6"/>';
 
 // Îlots d'une région : formes livrées toutes prêtes (data/islands.json) ; recalculées, puis gardées, seulement si un skill a bougé.
+// encombrement du nom affiché sous le rond (unités accueil)
+const nameSize = (rid, id) => { const c = sizeClass(rid, id), e = (c === 'big' ? 24 : c === 'mid' ? 16 : 11.5) * (SC[rid] || 1) * NODE_X / L(), l = wrap(byId[id].name, 13).slice(0, 2); return { w: Math.max(...l.map(s => s.length)) * e * .55, h: e * (l.length * 1.1 + .3) }; };
 const ISL = {}, LS_ISL = 'caliskills.islands', r1 = v => Math.round(v * 10) / 10;
 let READY = {}, MINE = {};
 try { MINE = JSON.parse(localStorage.getItem(LS_ISL) || '{}') || {}; } catch (e) { MINE = {}; }
 export const loadShippedIslands = o => { READY = o || {}; };
 export const exportIslands = () => Object.fromEntries(Object.keys(CELL_DIR).map(rid => [rid, pack(rid)]));
-const pack = rid => ({ key: ISL[rid].key, list: ISL[rid].list.map(g => ({ name: g.name, icon: g.icon, area: Math.round(g.area), box: g.box.map(r1), loops: g.loops.map(l => l.map(p => p.map(r1))) })) });
+const pack = rid => ({ key: ISL[rid].key, list: ISL[rid].list.map(g => ({ name: g.name, ids: g.ids, icon: g.icon, area: Math.round(g.area), box: g.box.map(r1), loops: g.loops.map(l => l.map(p => p.map(r1))) })) });
 const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
 function islands(rid) {
-  const hp = hubLayout(rid), ids = curatedIds(rid), key = hash(ids.map(id => id + hp[id].x.toFixed(1) + ',' + hp[id].y.toFixed(1)).join());
+  const hp = hubLayout(rid), ids = curatedIds(rid), key = hash('v3' + ids.map(id => id + hp[id].x.toFixed(1) + ',' + hp[id].y.toFixed(1)).join());
   if (ISL[rid]?.key === key) return ISL[rid].list;
   const kept = [READY[rid], MINE[rid]].find(o => o?.key === key); if (kept) { ISL[rid] = kept; return kept.list; }
   const groups = FAMILIES[rid].map(([name], fi) => ({ name, ids: ids.filter(id => familyIndex(rid, id) === fi) })).filter(g => g.ids.length);
-  groups.forEach(g => { g.ms = g.ids.map(id => ({ x: hp[id].x, y: hp[id].y, r: sizeOf(rid, id) * NODE_X / L(), big: sizeClass(rid, id) === 'big' })); g.icon = g.ids.find(id => sizeClass(rid, id) === 'big') || g.ids.slice().sort((a, b) => byId[a].tier - byId[b].tier)[0]; });
+  groups.forEach(g => { g.ms = g.ids.map(id => ({ x: hp[id].x, y: hp[id].y, r: sizeOf(rid, id) * NODE_X / L(), big: sizeClass(rid, id) === 'big', ...nameSize(rid, id) })); g.icon = g.ids.find(id => sizeClass(rid, id) === 'big') || g.ids.slice().sort((a, b) => byId[a].tier - byId[b].tier)[0]; });
   ISL[rid] = { key, list: regionIslands(groups, BLOB[rid]) };
   try { MINE[rid] = pack(rid); localStorage.setItem(LS_ISL, JSON.stringify(MINE)); } catch (e) { /* stockage plein */ }
   return ISL[rid].list;
@@ -455,11 +457,12 @@ export function radialMarkup(rid) {
     const cost = SHADES.map((s, k) => shade.reduce((t, v, j) => t + (near[i][j] ? (v === k ? 100 : Math.max(0, .1 - Math.abs(SHADES[v][1] - s[1])) * 60) : v === k ? .5 : 0), 0) + k * .1);
     shade[i] = cost.indexOf(Math.min(...cost));
   });
-  const names = [];
+  const names = [], look = {};   // look : fond et bordure des ronds, accordés à leur îlot
   const groups = gs.map((g, gi) => {
     const [dh, li] = SHADES[shade[gi]], hue = ((rh + dh + 360) % 360).toFixed(0), hsl = (s, l) => `hsl(${hue} ${Math.round(s * 100)}% ${(l * 100).toFixed(1)}%)`, sat = Math.min(.5, rs * .5);
     const [x, y] = loc(g.box), w = (g.box[2] - g.box[0]) * k, h = PILL_H * k, s = h * .92;
     names[gi] = `<g class="pill" data-lod="1.2" data-pill="${PILL_F * k}" data-x="${f(x)}" data-y="${f(y)}" data-w="${f(w)}" data-h="${f(h)}" data-poly="${g.loops.map(l => l.map(p => loc(p).map(f).join()).join(' ')).join('|')}" transform="translate(${f(x)} ${f(y)})"><rect width="${f(w)}" height="${f(h)}" rx="${f(h / 2)}" fill="${hsl(Math.min(.85, rs), .74 + (li - .37) * .5)}"/><g class="sil" transform="translate(${f(h * .28)} ${f((h - s) / 2)})">${hasPictogram(g.icon) ? pictogram(g.icon, s) : ''}</g><text x="${f(h * 1.3)}" y="${f(h * .5)}" dy=".35em" font-size="${f(PILL_F * k)}">${esc(g.name)}</text></g>`;
+    g.ids.forEach(id => { look[id] = `--c:${hsl(Math.min(.9, rs), li + .33)};--dim:${hsl(sat, li * .42)};`; });
     return `<path class="isle" data-lod="1.2" d="${g.loops.map(l => smoothPath(l.map(loc))).join('')}" style="fill:${hsl(sat, li)};stroke:${hsl(Math.min(.8, rs * .85), li + .27)}"/>`;
   }).join('');
 
@@ -472,7 +475,7 @@ export function radialMarkup(rid) {
     // le nom vit dans un calque au-dessus de tous les ronds : un voisin ne le cache jamais
     tags.push(`<g class="node tag st-${st}${main || rid === 'prep' ? ' main' : ''} ${cls}" data-tag="${id}" transform="translate(${f(p.x)} ${f(p.y)}) scale(${sc.toFixed(3)})" style="display:none;--lf:${main ? 24 : cls === 'mid' ? 16 : 11.5}px"><text class="label" y="${r + gap + 1}" dy=".78em" text-anchor="middle">${lines.map((t, i) => `<tspan x="0"${i ? ' dy="1.1em"' : ''}>${esc(t)}</tspan>`).join('')}</text></g>`);
     const badge = st === 'mastered' ? `<g class="badge ok" transform="translate(${f(r * .72)} ${f(-r * .72)})"><circle r="${f(Math.max(5, r * .25))}"/>${CHECK}</g>` : '';
-    return `<g class="node st-${st}${main ? ' landmark main' : rid === 'prep' ? ' main' : ' sat'} ${cls}" data-skill="${id}" data-lod="${lodOf(rid, id).toFixed(2)}" data-key="${isKey(rid, id) ? 1 : 0}" data-r="${f(r * sc)}" data-sc="${sc.toFixed(3)}" data-x="${f(p.x)}" data-y="${f(p.y)}" transform="translate(${f(p.x)} ${f(p.y)}) scale(${sc.toFixed(3)})" style="--c:${col};--mid:${meta.mid};--dim:${meta.dim};--sc:${sc.toFixed(3)};--lf:${main ? 24 : cls === 'mid' ? 16 : 11.5}px" role="button" aria-label="${esc(s.name)}">
+    return `<g class="node st-${st}${main ? ' landmark main' : rid === 'prep' ? ' main' : ' sat'} ${cls}" data-skill="${id}" data-lod="${lodOf(rid, id).toFixed(2)}" data-key="${isKey(rid, id) ? 1 : 0}" data-r="${f(r * sc)}" data-sc="${sc.toFixed(3)}" data-x="${f(p.x)}" data-y="${f(p.y)}" transform="translate(${f(p.x)} ${f(p.y)}) scale(${sc.toFixed(3)})" style="${look[id] || `--c:${col};--dim:${meta.dim};`}--mid:${meta.mid};--sc:${sc.toFixed(3)};--lf:${main ? 24 : cls === 'mid' ? 16 : 11.5}px" role="button" aria-label="${esc(s.name)}">
       <circle class="body" r="${r}"/>
       <circle class="rim" r="${r - 1.5}"/>
       <g class="pic" transform="translate(${-picSize / 2} ${-picSize / 2})">${hasPictogram(id) ? pictogram(id, picSize) : icon(rid, picSize * .62, `x="${picSize * .19}" y="${picSize * .19}"`)}</g>

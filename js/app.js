@@ -138,7 +138,7 @@ function paintNext() {
 function syncMode(rid) {
   route = rid ? { name: 'region', rid } : { name: 'hub' };
   history.replaceState(null, '', rid ? '#/r/' + rid : '#/');
-  if (!rid) { closeSheet(); paintNext(); }
+  if (!rid) { closeSheet(true); paintNext(); }
   worldChrome(rid);
 }
 
@@ -188,11 +188,11 @@ const navStrip = id => {
 const pickStep = (id, dir) => { const list = dir === 'easy' ? byId[id].prerequisites : kids[id]; return list.length ? list[Math.floor(Math.random() * list.length)] : null; };
 const TICK = '<svg class="tick" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M5 12.500l5 5L19.500 7"/></svg>';
 const LOCK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.500"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>';
-const TABS = [   // clé, nom, icône : marches, liste, chronomètre, haltère, lecture
+const TABS = [   // clé, nom, icône : marches, figure en position, chronomètre, parallettes, lecture
   ['lv', 'Niveaux', '<path d="M5 20v-5M12 20v-10M19 20V4"/>'],
-  ['tech', 'Technique', '<path d="M4 6.500l1.500 1.500L8 5M4 16.500l1.500 1.500L8 15M12 6.500h8M12 16.500h8"/>'],
+  ['tech', 'Technique', '<circle cx="14.5" cy="4.2" r="2.2"/><path d="M12.8 9L8 14.2l6.5 1.8-2 5.5M12.8 9l6.7 2.2"/>'],
   ['train', 'Séance', '<circle cx="12" cy="13.500" r="7.500"/><path d="M12 9.500v4l2.500 2M9.500 2.500h5"/>'],
-  ['gear', 'Matériel', '<path d="M7 6.500v11M17 6.500v11M3.500 9.500v5M20.500 9.500v5M7 12h10"/>'],
+  ['gear', 'Matériel', '<path d="M2.5 11.5h14M5 11.5v8M14 11.5v8M3 19.5h4M12 19.5h4M8 5h13.5M19 5v9"/>'],
   ['vid', 'Vidéos', '<rect x="3" y="5" width="18" height="14" rx="4"/><path d="M10.500 9.500v5l4-2.500z" fill="currentColor"/>'],
 ];
 let redrawT = 0, tab = 'lv', won = null;   // onglet conservé d'une fiche à l'autre ; won : ce que la dernière validation a débloqué
@@ -239,16 +239,13 @@ function openSheet(id) {
   const prevScroll = $('#sheet-in')?.scrollTop || 0, prevId = selected;
   selected = id; if (won && won.id !== id) won = null;
   const s = byId[id], r = REGION[regionOf[id]], ok = S.isUnlocked(id), g = G.guideOf(s);
-  const isGoal = store.goals.includes(id), prim = (MUSCLES_OF[id]?.[0] || []).slice(0, 3).map(k => MUSCLE_LABEL[k].toLowerCase());
-  const sub = [TIER_NAMES[s.tier], prim.length > 1 ? prim.slice(0, -1).join(', ') + ' et ' + prim.at(-1) : prim[0]].filter(Boolean).map(x => x[0].toUpperCase() + x.slice(1)).join(' · ');
+  const isGoal = store.goals.includes(id);
   for (const k of ['color', 'mid', 'dim']) { sheet.style.setProperty(k === 'color' ? '--c' : '--' + k, r[k]); $('#scrim').style.setProperty(k === 'color' ? '--c' : '--' + k, r[k]); }
   sheet.innerHTML = `
-    <button class="icon-btn sh-back" id="close" aria-label="Fermer la fiche">${backIcon}</button>
     ${V3D_IDS.has(id) ? '<div class="v3dbox" id="v3dbox"><div class="v3d loading" id="v3d" aria-label="Démonstration 3D du mouvement"></div>' + muscleChips(id) + '</div>' : ''}
-    <div class="grab" id="grab"></div>
+    <button class="grab" id="grab" aria-label="Fermer la fiche"></button>
     <div class="sheet-in" id="sheet-in">
       <div class="sh-head"><h2>${solid(s.name)}</h2><button class="goal-mini${isGoal ? ' on' : ''}" id="goal" aria-pressed="${isGoal}" aria-label="${isGoal ? 'Retirer des objectifs' : 'Ajouter aux objectifs'}">${isGoal ? TICK : '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'}Objectif</button></div>
-      <p class="sh-sub"><i style="background:${DIFFC[s.tier]}"></i>${esc(sub)}</p>
       ${describe(id) ? `<p class="desc">${esc(describe(id))}</p>` : ''}
       ${navStrip(id)}
       <div class="tabs" id="tabs" role="tablist"><i></i>${TABS.map(([k, n, d]) => `<button role="tab" data-tab="${k}" aria-label="${n}"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg><span>${n}</span></button>`).join('')}</div>
@@ -269,6 +266,8 @@ function openSheet(id) {
     const upd = () => { const mid = ns.scrollLeft + ns.clientWidth / 2; let bi = 0, bd = 1e9; cards.forEach((c, i) => { const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid); if (d < bd) { bd = d; bi = i; } }); dots.forEach((d, i) => d.classList.toggle('on', i === bi)); };
     if (ns) { ns.addEventListener('scroll', upd, { passive: true }); upd(); } }
   document.body.classList.toggle('has-stage', V3D_IDS.has(id));
+  $('#grab').onclick = () => closeSheet();
+  if (!guard) { guard = true; history.pushState({ sheet: 1 }, '', location.href); }
   flyIn(id, from, mount3d(id, !!from && !calm()));
   G3.near(id);
   $('#sheet-in').scrollTop = prevId === id ? prevScroll : 0;
@@ -279,7 +278,6 @@ function openSheet(id) {
     if (store.goals.includes(id)) { const n = document.querySelector('nav [data-nav=goals] svg'); n.classList.remove('beat'); void n.getBoundingClientRect(); n.classList.add('beat'); }
     openSheet(id);
   };
-  $('#close').onclick = () => closeSheet();
   sheet.querySelectorAll('[data-vid]').forEach(b => b.onclick = () => toast('Vidéo bientôt disponible'));
   applyHighlight();
   // En vue radiale, on ramène le nœud dans la partie visible au-dessus de la fiche.
@@ -304,7 +302,7 @@ const V3D_IDS = new Set(Object.keys(MOVE3D));
 function muscleChips(id) {
   const m = MUSCLES_OF[id]; if (!m) return '';
   const chip = (k, c) => `<button type="button" class="mus ${c}" data-m="${k}">${MUSCLE_LABEL[k]}</button>`;
-  return `<div class="muscles">${m[0].length ? '<b>Principaux</b>' : ''}${m[0].map(k => chip(k, 'p')).join('')}${m[1].length ? '<b>Secondaires</b>' : ''}${m[1].map(k => chip(k, 's')).join('')}</div>`;
+  return `<button type="button" class="mbtn" id="mbtn" aria-pressed="false" aria-label="Voir les muscles"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M7.2 2.6c1.500-.7 3.600-.6 4.500.3.700.8.500 2.100-.300 2.800-.700.600-1.600.700-2.300.500l-.500 5.200c1.600-1.700 3.900-2.500 6.300-2.100 3.700.600 6.400 3.500 6.400 6.900 0 3.300-3.200 5.300-8.300 5.300-3.900 0-7.300-.900-9.300-2.400-.700-.500-.900-1.200-.800-2C3.500 12.400 4.600 7.500 5.700 4.200c.300-.800.800-1.300 1.500-1.600z"/></svg><span>Muscles</span></button><div class="muscles${m[0].length + m[1].length > 6 ? " many" : ""}">${m[0].length ? '<b>Principaux</b>' : ''}${m[0].map(k => chip(k, 'p')).join('')}${m[1].length ? '<b>Secondaires</b>' : ''}${m[1].map(k => chip(k, 's')).join('')}</div>`;
 }
 // Glisser la fiche vers le bas (depuis la poignée, ou depuis le haut du texte) pour revenir au graphe.
 (() => {
@@ -335,9 +333,16 @@ const G3 = {
   near: id => setTimeout(() => sheet.querySelectorAll('.nv').forEach(b => v3d?.prefetch(b.dataset.go || b.dataset.id || '')), 600),
 };
 addEventListener('pointerdown', e => { const n = e.target.closest?.('[data-skill], [data-go]'); if (n) v3d?.prefetch(n.dataset.skill || n.dataset.go); }, { capture: true, passive: true });
+// Noms des muscles affichés : le modèle garde sa taille et glisse au milieu de la place restante, sans sortir de l'écran.
+function shiftFor(host) {
+  const s = v3d?.snapshot(), list = $('.muscles'); if (!s || !list) return 0;
+  const W = host.clientWidth, x0 = s.box[0] * W, w = s.box[2] * W, from = 18 + list.offsetWidth + 10;
+  return Math.round(Math.max(0, Math.min(from + Math.max(0, W - from - w) / 2 - x0, W - 6 - x0 - w)));
+}
 async function mount3d(id, hold = false) {
   const host = $('#v3d'); if (!host) { v3d?.stop(); return false; }
-  host.addEventListener('muscledetail', e => { $('#v3dbox')?.classList.toggle('detail', !!e.detail); });
+  host.addEventListener('muscledetail', e => { const box = $('#v3dbox'); if (e.detail) box?.style.setProperty('--shift', shiftFor(host) + 'px'); box?.classList.toggle('detail', !!e.detail); $('#mbtn')?.setAttribute('aria-pressed', !!e.detail); });
+  if ($('#mbtn')) $('#mbtn').onclick = () => v3d?.togglePanel?.();
   host.addEventListener('musclefocus', e => { document.querySelectorAll('.mus').forEach(b => b.classList.toggle('on', b.dataset.m === e.detail)); });
   document.querySelectorAll('.mus').forEach(b => { b.onclick = ev => { ev.stopPropagation(); v3d?.focusMuscle(b.dataset.m); }; });
   try { v3d ||= await import('./viewer3d.js'); return await v3d.show(host, id, hold); } catch (e) { host.hidden = true; return false; }
@@ -395,7 +400,12 @@ async function flyIn(id, from, shown) {
   }
   if (selected === id) v3d?.release();
 }
+// Le retour du téléphone (ou Échap) ferme la fiche : elle occupe une étape d'historique tant qu'elle est ouverte.
+let guard = false;
+addEventListener('popstate', () => { if (guard) { guard = false; closeSheet(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && sheet.classList.contains('open')) closeSheet(); });
 function closeSheet(plain = false) {
+  if (guard) { guard = false; if (!plain) history.back(); }
   const host = $('#v3d'), to = !plain && selected && host && sheet.classList.contains('open') && !calm() && nodeBox(selected);
   flyer?.remove(); flyer = null;
   if (to) {

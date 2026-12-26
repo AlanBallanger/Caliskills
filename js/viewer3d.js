@@ -196,7 +196,7 @@ const showProp = (S, name) => { const on = new Set(String(name || '').split('+')
 // anneaux « aux mains » : chaque anneau se pose autour de la main, sa sangle monte jusqu'au plafond
 const _hp = new THREE.Vector3(), _hq = new THREE.Vector3();
 // Mains fermées sur les anneaux : les doigts se replient en poing (les os des doigts reviennent à zéro à chaque image).
-const CURL = [['index', 1.25, 1.55, 1.2], ['middle', 1.3, 1.6, 1.2], ['ring', 1.35, 1.6, 1.2]], _ax = new THREE.Vector3();
+const CURL = [['index', 1.25, 1.55, 1.2], ['middle', 1.3, 1.6, 1.2], ['ring', 1.35, 1.6, 1.2], ['little', 1.4, 1.6, 1.2]], _ax = new THREE.Vector3();
 function curlFingers(S) {
   for (const side of ['r', 'l']) {
     _ax.set(0, 0, side === 'r' ? -1 : 1);
@@ -396,6 +396,12 @@ function adapt(now) {
 export function stop() { if (st) { cancelAnimationFrame(st.raf); st.raf = 0; } }
 
 // Monte la visionneuse dans `host` pour la compétence `id`. Renvoie false si pas de version 3D.
+// Affiche ou cache les noms des muscles : toucher sur le modèle, ou bouton « Muscles » de la fiche.
+export function togglePanel() {
+  const s = st; if (!s?.host || !s.cur) return;
+  s.panel = !s.panel; s.host.dispatchEvent(new CustomEvent('muscledetail', { detail: s.panel }));
+  if (!s.panel) { if (s.mf) focusMuscle(null); paint(s, s.id, true); }
+}
 export async function show(host, id, hold = false) {
   const mv = MOVE3D[id]; if (!mv) return false;
   host.classList.add('loading');
@@ -437,9 +443,7 @@ export async function show(host, id, hold = false) {
     const end = e => {
       const had = ptr.has(e.pointerId); ptr.delete(e.pointerId); if (ptr.size < 2) pinch = 0;
       if (had && !ptr.size && e.type === 'pointerup' && moved < 8 && !gesture) {
-        s.panel = !s.panel; host.dispatchEvent(new CustomEvent('muscledetail', { detail: s.panel }));
-        if (!s.panel && s.mf) focusMuscle(null);
-        if (!s.panel) paint(s, s.id, true);
+        togglePanel();
       }
     };
     host.addEventListener('pointerup', end); host.addEventListener('pointercancel', end);

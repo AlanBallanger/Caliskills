@@ -38,6 +38,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
   const place = () => { const ls = localScale(); lodEls.forEach(e => { if (!e.skill || !e.rid) return; const [ax, ay] = anchor(e.rid); e.wx = ax + ls * e.x; e.wy = ay + ls * e.y; }); };
   // Étiquette « collante » : dès que sa place sort de l'écran, elle glisse vers la partie visible de son îlot.
   const spans = (Q, y) => { const xs = []; Q.forEach(P => P.forEach((p, i) => { const q = P[(i + 1) % P.length]; if ((p[1] > y) !== (q[1] > y)) xs.push(p[0] + (y - p[1]) / (q[1] - p[1]) * (q[0] - p[0])); })); return xs.sort((a, b) => a - b); };
+  let pills = [];   // étiquettes déjà posées dans cette image : la suivante les évite
   const placePill = (e, g, sk) => {
     const [ax, ay] = anchor(e.rid), X = st.x + st.k * ax, Y = st.y + st.k * ay, w = e.pw * g * sk, h = e.ph * g * sk;
     const hx = X + sk * (e.x + e.pw * (1 - g) / 2), hy = Y + sk * (e.y + e.ph * (1 - g) / 2), L = 8, R = W - 8, T = topPx() + 6, B = H - 8;   // sa place, et la fenêtre utile
@@ -49,7 +50,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
           const a = spans(P, yy + 2), b = spans(P, yy + h - 2);
           for (let i = 0; i + 1 < a.length; i += 2) for (let j = 0; j + 1 < b.length; j += 2) {
             const lo = Math.max(L, Math.max(a[i], b[j]) + 5), hi = Math.min(R, Math.min(a[i + 1], b[j + 1]) - 5); if (hi - lo < 16) continue;
-            const miss = Math.max(0, w - (hi - lo)), xx = miss ? Math.max(L, Math.min(R - w, (lo + hi - w) / 2)) : Math.max(lo, Math.min(hi - w, hx)), c = Math.abs(xx - hx) * .3 + Math.abs(yy - hy) + miss * 5;
+            const miss = Math.max(0, w - (hi - lo)), xx = miss ? Math.max(L, Math.min(R - w, (lo + hi - w) / 2)) : Math.max(lo, Math.min(hi - w, hx)), c = Math.abs(xx - hx) * .3 + Math.abs(yy - hy) + miss * 5 + pills.reduce((t, p) => t + (xx < p[2] + 4 && xx + w > p[0] - 4 && yy < p[3] + 4 && yy + h > p[1] - 4 ? 400 : 0), 0);
             if (!best || c < best.c) best = { c, x: xx, y: yy, lo, hi, miss };
           }
         };
@@ -60,6 +61,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
         }
       }
     }
+    if (e.rid === st.rid) pills.push([x, y, x + e.pw * g * sk, y + e.ph * g * sk]);
     // position dans l'îlot ; un grand saut (l'îlot visible change de forme) se fait en glissant
     let lx = (x - X) / sk, ly = (y - Y) / sk;
     if (e.px != null && e.pk && Math.hypot(lx - e.px, ly - e.py) * sk > 30 && e.o > .1) { lx = e.px + (lx - e.px) * .25; ly = e.py + (ly - e.py) * .25; schedule(); }
@@ -101,6 +103,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
       const g = Math.round(Math.max(1, 5 / (e.rad * NODE_X * sk)) * NODE_X * e.sc * 1000) / 1000;
       if (g !== e.g) { e.g = g; const tf = `translate(${e.x} ${e.y}) scale(${g})`; e.el.setAttribute('transform', tf); e.tag?.setAttribute('transform', tf); }
     }
+    pills = [];
     for (const e of lodEls) {
       if (e.skill) continue;
       const o = smooth((k - e.thr) / Math.max(.3, e.thr * .18)), v = o >= .02 && (!e.na || e.na.on || (e.nb && e.nb.on));
