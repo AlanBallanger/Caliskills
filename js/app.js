@@ -117,16 +117,22 @@ function pill(rid) {
   const st = shown ? { done: shown.filter(i => S.level(i) >= S.MASTER_LEVEL).length, total: shown.length } : S.regionStats(rid);
   el.innerHTML = `<b>${st.done}</b> / ${st.total}`;
 }
-// Carte « prochain palier » de l'accueil.
+// Carte « prochain palier » de l'accueil ; on peut la fermer, elle se remet depuis Réglages.
+const LS_NEXT = 'caliskills.next', nextOff = () => localStorage.getItem(LS_NEXT) === '0';
 function paintNext() {
   const host = $('#next'); if (!host) return;
+  host.hidden = nextOff(); if (host.hidden) { host.innerHTML = ''; return; }
   const id = S.nextSkill();
   if (!id) { host.innerHTML = '<p class="nx-all">Tout est maîtrisé. Chapeau.</p>'; return; }
   const l = level(id), s = byId[id];
   host.style.setProperty('--c', REGION[regionOf[id]].color);
   host.innerHTML = `<button class="nx-main"><span class="nx-t"><small>${l ? 'Ton prochain palier' : 'Par où commencer'}</small><b>${solid(s.name)}</b><small>${l ? `Niveau ${l} sur 3` : `Premier palier : ${amount(s, 0)}`}</small></span>${pictogram(id, 116)}</button>
-    <div class="nx-bar"><i style="width:${l / 3 * 100}%"></i></div><button class="btn nx-go">${l ? 'Continuer' : 'Commencer'}</button>`;
-  host.querySelectorAll('button').forEach(b => b.onclick = () => { originBox = host.querySelector('svg').getBoundingClientRect(); go('#/r/' + regionOf[id] + '/' + id); });
+    <div class="nx-bar"><i style="width:${l / 3 * 100}%"></i></div><button class="btn nx-go">${l ? 'Continuer' : 'Commencer'}</button><button class="nx-x" aria-label="Fermer"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg></button>`;
+  host.querySelector('.nx-x').onclick = () => {
+    localStorage.setItem(LS_NEXT, '0'); host.classList.add('bye');
+    setTimeout(() => { host.classList.remove('bye'); paintNext(); world?.relayout(); }, 260);
+  };
+  host.querySelectorAll('.nx-main, .nx-go').forEach(b => b.onclick = () => { originBox = host.querySelector('svg').getBoundingClientRect(); go('#/r/' + regionOf[id] + '/' + id); });
 }
 // Le geste a changé la région courante : on met à jour l'écran et l'adresse sans relancer l'animation.
 function syncMode(rid) {
@@ -464,6 +470,7 @@ function renderSettings() {
       <p>${t.done} compétences maîtrisées sur ${t.total}. Les données restent sur cet appareil, sans compte.</p>
       <label class="switch"><input type="checkbox" id="auto" ${store.auto ? 'checked' : ''}><span>Valider automatiquement les prérequis quand j'atteins le niveau ${UNLOCK_LEVEL}</span></label>
     </section>
+    <section class="card"><h2>Accueil</h2><label class="switch"><input type="checkbox" id="next-on" ${nextOff() ? '' : 'checked'}><span>Afficher le prochain palier</span></label></section>
     <section class="card"><h2>Sauvegarde</h2>
       <div class="actions"><button class="btn" id="export">Exporter</button><label class="btn ghost file">Importer<input type="file" id="import" accept="application/json" hidden></label></div>
     </section>
@@ -477,6 +484,7 @@ function renderSettings() {
     <section class="card"><h2>Réinitialiser</h2><p>Efface tous les niveaux et objectifs de cet appareil.</p><button class="btn hold" id="reset"><span>Maintenir pour tout effacer</span></button></section>
   </div>`;
   $('#auto').onchange = e => S.setAuto(e.target.checked);
+  $('#next-on').onchange = e => { localStorage.setItem(LS_NEXT, e.target.checked ? '1' : '0'); paintNext(); };
   $('#dbg-zoom').onchange = e => { localStorage.setItem('caliskills.dbg', e.target.checked ? '1' : '0'); world?.setDebug(e.target.checked); };
   $('#edit-on').onclick = () => { localStorage.setItem('caliskills.edit', '1'); location.hash = '#/'; world?.setEdit(true); };
   $('#export').onclick = () => {

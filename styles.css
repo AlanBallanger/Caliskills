@@ -51,8 +51,11 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .beat { animation: beat .45s ease-out; }
 .next { position: absolute; left: 14px; right: 14px; bottom: 10px; padding: 16px; border-radius: var(--r-card); background: var(--panel); transition: transform .35s cubic-bezier(.2, .9, .3, 1), opacity .25s; }
 [data-mode=region] .next { transform: translateY(110%); opacity: 0; pointer-events: none; visibility: hidden; transition: transform .35s, opacity .25s, visibility 0s .35s; }
+.next.bye { transform: translateY(110%); opacity: 0; pointer-events: none; }
+.next[hidden] { display: none; }
+.nx-x { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; border: 0; padding: 0; background: none; color: var(--muted); display: grid; place-items: center; }
 .nx-main { width: 100%; border: 0; background: none; padding: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; }
-.nx-main svg { flex: none; margin: -14px 0 -10px; }
+.nx-main svg { flex: none; margin: -14px 26px -10px 0; }
 .nx-t { display: flex; flex-direction: column; gap: 4px; min-width: 0; } .nx-t small { font-size: 14px; color: var(--muted); }
 .next .nx-t b { font-size: 23px; line-height: 26px; overflow-wrap: break-word; }
 .nx-bar { height: 6px; border-radius: 3px; background: var(--bg); margin: 12px 0 14px; overflow: hidden; } .nx-bar i { display: block; height: 100%; border-radius: 3px; background: var(--c); transition: width .6s; }
