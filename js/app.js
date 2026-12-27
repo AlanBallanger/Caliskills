@@ -234,7 +234,7 @@ function paintLevels(id, fresh = 0) {
   const host = $('#levels'); host.classList.toggle('shut', !ok); host.classList.toggle('full', l >= 3);
   host.style.gridTemplateColumns = [0, 1, 2].map(i => ok && i === l ? '1.45fr' : '1fr').join(' ');   // le palier à valider est le plus large
   host.innerHTML = [1, 2, 3].map(i => { const st = l >= i ? 'on' : ok && l === i - 1 ? 'now' : 'later', n = s.levels[i - 1];
-    return `<button class="lvt ${st}${fresh === i ? ' fresh' : ''}${fresh && st === 'now' ? ' wake' : ''}" data-lv="${i}" aria-pressed="${l >= i}" aria-label="${st === 'on' ? 'Retirer' : 'Valider'} le niveau ${i} : ${amount(s, i - 1)}" ${ok ? '' : 'disabled'}>
+    return `<button class="lvt ${st}${fresh === i ? ' fresh' : ''}${fresh && st === 'now' ? ' wake' : ''}" data-lv="${i}" aria-pressed="${l >= i}" aria-label="${st === 'on' ? 'Retirer' : 'Valider'} le niveau ${i} : ${amount(s, i - 1)}">
       <span class="lvn${n > 99 ? ' long' : ''}"><b>${n}</b>${s.unit === 'seconds' ? 's' : n > 1 ? 'reps' : 'rep'}</span>
       ${st === 'now' ? `<span class="lvgo"><i></i>Valider</span>` : `<span class="lvs">${ok || l >= i ? TICK : LOCK}</span>`}</button>`; }).join('');
   const rows = won?.id === id ? won.list : [];
@@ -250,8 +250,23 @@ function paintLevels(id, fresh = 0) {
     if (won?.list.length) $('#won').scrollIntoView({ block: 'end', behavior: 'smooth' });
     clearTimeout(redrawT); redraw = () => { redraw = null; clearTimeout(redrawT); refresh(id); }; redrawT = setTimeout(() => redraw?.(), up ? n === 3 ? 4000 : 1900 : 500);   // la carte se redessine après l'animation, ou à la fermeture
   };
-  $('#levels').querySelectorAll('[data-lv]').forEach(b => b.onclick = e => { const i = +b.dataset.lv; i > l ? set(i, true, e) : set(l === i ? i - 1 : i, false); });
+  $('#levels').querySelectorAll('[data-lv]').forEach(b => b.onclick = e => { const i = +b.dataset.lv; if (i > l && !ok) return gate(id, miss, () => { S.openPath(id); set(i, true); }); i > l ? set(i, true, e) : set(l === i ? i - 1 : i, false); });
   $('#won').querySelectorAll('[data-won]').forEach(b => b.onclick = () => showOnMap(id, b.dataset.won));
+}
+// Étape verrouillée : on montre quoi réussir d'abord, avec un accès direct ; qui sait déjà le faire peut passer outre.
+const ungate = () => { const g = $('#gate'); if (!g) return false; g.id = ''; g.classList.add('bye'); setTimeout(() => g.remove(), 180); return true; };
+function gate(id, miss, already) {
+  ungate(); haptic('snap');
+  const g = document.createElement('div'); g.id = 'gate'; g.className = 'gate'; for (const k of ['color', 'mid', 'dim']) g.style.setProperty(k === 'color' ? '--c' : '--' + k, REGION[regionOf[id]][k]);
+  g.innerHTML = `<div class="gate-in" role="dialog" aria-modal="true" aria-labelledby="gate-t"><span class="gate-l">${LOCK}</span><h3 id="gate-t">À réussir d’abord</h3>
+    ${miss.map(p => `<button class="gate-go" data-p="${p}">${pictogram(p, 64)}<span><b>${esc(byId[p].name)}</b><small>${amount(byId[p], UNLOCK_LEVEL - 1)}</small></span><em>Y aller</em></button>`).join('')}
+    <button class="gate-ok">Je sais déjà faire ce skill</button></div>`;
+  document.body.append(g);
+  g.onclick = e => {
+    const p = e.target.closest('[data-p]')?.dataset.p;
+    if (p) { ungate(); goSkill(p); } else if (e.target.closest('.gate-ok')) { ungate(); already(); } else if (e.target === g) ungate();
+  };
+  g.querySelector('.gate-go')?.focus({ preventScroll: true });
 }
 // Palier réussi : la carte se remplit depuis le doigt, éclats et onde. Skill maîtrisé : la figure est fêtée aussi.
 function cheer(n, at) {
@@ -298,7 +313,7 @@ function openSheet(id) {
       ${navStrip(id)}
       <div class="tabs" id="tabs" role="tablist"><i></i>${TABS.map(([k, n, d]) => `<button role="tab" data-tab="${k}" aria-label="${n}"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg><span>${n}</span></button>`).join('')}</div>
       <div class="panel" data-panel="lv"><div class="lvg" id="levels"></div><div id="won"></div>
-        ${ok ? `<div class="crit"><b>Pour que ça compte</b><ul>${critOf(s).map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>` : `<p class="note">Se débloque au niveau ${UNLOCK_LEVEL} de ${s.prerequisites.map(p => `<button class="inl" data-go="${p}">${esc(byId[p].name)}</button>`).join(', ')}.</p>`}</div>
+        <div class="crit"><b>Pour que ça compte</b><ul>${critOf(s).map(c => `<li>${esc(c)}</li>`).join('')}</ul></div></div>
       <div class="panel" data-panel="tech"><ol class="stepl">${g.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol><div class="errbox"><b>Erreurs fréquentes</b><ul>${g.mistakes.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></div>
       <div class="panel" data-panel="vid">${G.videosOf(s).map(v => `<button class="vid" data-vid><span class="pl"></span><b>${esc(v.t)}</b><small>Bientôt</small></button>`).join('')}</div>
       <div class="panel" data-panel="train">${trainBody(s, id)}</div>
@@ -542,10 +557,10 @@ async function flyIn(id, from, shown) {
 }
 // Le retour du téléphone (ou Échap) ferme la fiche : elle occupe une étape d'historique tant qu'elle est ouverte.
 let guard = false;
-addEventListener('popstate', () => { if (guard) { guard = false; closeSheet(); } });
-addEventListener('keydown', e => { if (e.key === 'Escape' && sheet.classList.contains('open')) closeSheet(); });
+addEventListener('popstate', () => { if (guard && ungate()) { history.pushState(history.state, ''); return; } if (guard) { guard = false; closeSheet(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && ungate()) return; if (e.key === 'Escape' && sheet.classList.contains('open')) closeSheet(); });
 function closeSheet(plain = false) {
-  redraw?.(); hush(); v3d?.home();
+  ungate(); redraw?.(); hush(); v3d?.home();
   if (guard) { guard = false; if (!plain) history.back(); }
   const host = $('#v3d'), to = !plain && selected && host && sheet.classList.contains('open') && !calm() && nodeBox(selected);
   flyer?.remove(); flyer = null; if (!to) rim.clear();

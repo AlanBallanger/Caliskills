@@ -94,6 +94,9 @@ export function setLevel(id, l) {
   persist();
 }
 
+// « Je sais déjà le faire » : tout ce qui précède est au moins au niveau qui débloque la suite.
+export function openPath(id) { closure(id, 'pre').forEach(a => { if (level(a) < UNLOCK_LEVEL) store.levels[a] = UNLOCK_LEVEL; }); persist(); }
+
 export function toggleGoal(id) {
   const i = store.goals.indexOf(id);
   if (i >= 0) store.goals.splice(i, 1);
