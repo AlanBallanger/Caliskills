@@ -382,15 +382,15 @@ function setWide(on) {
 const dropWide = () => { if (!sheet.classList.contains('big')) return; sheet.classList.remove('wide', 'big'); document.body.classList.remove('wide3d'); v3d?.shrink(); };
 // Glisser la fiche vers le bas (depuis la poignée, ou depuis le haut du texte) pour revenir au graphe.
 (() => {
-  let y0 = null, x0 = 0, dy = 0, on = false, up = false, armed = false, strip = false, slid = 0;   // armed : assez tirée pour se fermer si on lâche
+  let y0 = null, x0 = 0, dy = 0, on = false, up = false, armed = false, strip = false, slid = 0, grab = false;   // armed : assez tirée pour se fermer si on lâche
   sheet.addEventListener('scroll', e => { if (e.target.id === 'navstrip') slid = performance.now(); }, { capture: true, passive: true });
   const inner = () => $('#sheet-in');
   sheet.addEventListener('touchstart', e => {
     if (e.touches.length !== 1 || e.target.closest('#v3dbox')) { y0 = null; return; }   // sur la 3D, le doigt tourne le modèle
-    const onGrab = e.target.closest('#band'), top = (inner()?.scrollTop || 0) <= 0;
+    grab = !!e.target.closest('#band'); const top = (inner()?.scrollTop || 0) <= 0;
     strip = !!e.target.closest('#navstrip');
     if (strip && performance.now() - slid < 300) { y0 = null; return; }   // les cartes défilent encore : ce geste les concerne
-    y0 = onGrab || top ? e.touches[0].clientY : null; x0 = e.touches[0].clientX; dy = 0; on = up = armed = false;
+    y0 = grab || top ? e.touches[0].clientY : null; x0 = e.touches[0].clientX; dy = 0; on = up = armed = false;
   }, { passive: true });
   sheet.addEventListener('touchmove', e => {
     if (y0 == null) return;
@@ -399,7 +399,8 @@ const dropWide = () => { if (!sheet.classList.contains('big')) return; sheet.cla
     // le sens se décide au début du geste et ne change plus : parti sur le côté, il ne peut plus réduire la fiche
     if (!on && dx > 6 && dx * (strip ? 1.6 : 1) > Math.abs(d)) { y0 = null; return; }
     if (Math.abs(d - dy) > 1) up = d < dy; dy = d;
-    if (!on && dy > 6 && (inner()?.scrollTop || 0) <= 0) { on = true; pull.start(); }
+    if (!on && grab && dy > 2 && e.cancelable) e.preventDefault();   // depuis le bandeau du nom, tirer vers le bas ferme toujours, même texte défilé
+    if (!on && dy > 6 && (grab || (inner()?.scrollTop || 0) <= 0)) { on = true; pull.start(); }
     if (on) { e.preventDefault(); pull.to(Math.max(0, dy)); if (armed !== dy > 90) { armed = !armed; haptic(armed ? 'snap' : 'tick'); } }   // la fiche suit le doigt dans les deux sens
     else if (dy < 0) y0 = null;
   }, { passive: false });

@@ -170,10 +170,10 @@ function buildProps() {
     for (const p of parts) {
       let m;
       if (p[0] === 'hbar') { // barre fixe : p = [type, hauteur, profondeur]
-        m = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, 1.3, 20), metal); m.rotation.z = Math.PI / 2; m.position.set(0, p[1], p[2]);
+        m = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, 1.3, 20), metal); m.rotation.z = Math.PI / 2; m.userData.bar = .65; m.position.set(0, p[1], p[2]);
         for (const sx of [-.65, .65]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, p[1], 12), metal); post.position.set(sx, p[1] / 2, p[2]); g.add(post); }
       } else if (p[0] === 'pole') { // poteau vertical (drapeau) : p = [type, x, profondeur]
-        m = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 2.5, 16), metal); m.position.set(p[1], 1.25, p[2]);
+        m = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 2.5, 16), metal); m.userData.bar = 1.25; m.position.set(p[1], 1.25, p[2]);
       }
       else if (p[0] === 'ring') { // anneau de gymnastique : p = [type, x, hauteur du centre, profondeur, hauteur de la sangle]
         m = new THREE.Mesh(new THREE.TorusGeometry(.104, .014, 12, 40), wood); m.rotation.y = Math.PI / 2; m.position.set(p[1], p[2], p[3]);
@@ -208,7 +208,7 @@ function buildProps() {
         m = new THREE.Mesh(new THREE.BoxGeometry(...p[1]), wood); m.position.set(...p[2]); m.rotation.x = p[3];
       }
       else if (p[0] === 'box') { m = new THREE.Mesh(new THREE.BoxGeometry(...p[1]), p[1][1] > 1.4 ? glass : wood); m.position.set(...p[2]); }
-      else if (p[0] === 'bar') { m = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, p[3], 20), metal); m.rotation.x = Math.PI / 2; m.position.set(p[1], p[2], 0); }
+      else if (p[0] === 'bar') { m = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, p[3], 20), metal); m.rotation.x = Math.PI / 2; m.position.set(p[1], p[2], 0); m.userData.bar = p[3] / 2; }
       else { m = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, p[2], 12), metal); m.position.set(p[1], p[2] / 2, p[3]); }
       g.add(m);
     }
@@ -217,20 +217,90 @@ function buildProps() {
   return root;
 }
 const fadeProps = (S, o) => S.props.userData.fade.forEach(([m, full]) => { m.opacity = full * o; });
-const showProp = (S, name) => { const on = new Set(String(name || '').split('+')); S.props.children.forEach(g => { g.visible = on.has(g.name); }); };   // « a+b » : plusieurs accessoires
+const showProp = (S, name, mv) => { S.grip = mv?.grip ?? 'rl'; const on = new Set(String(name || '').split('+')); S.props.children.forEach(g => { g.visible = on.has(g.name); }); };   // « a+b » : plusieurs accessoires
 // anneaux « aux mains » : chaque anneau se pose autour de la main, sa sangle monte jusqu'au plafond
-const _hp = new THREE.Vector3(), _hq = new THREE.Vector3();
-// Mains fermées sur les anneaux : les doigts se replient en poing (les os des doigts reviennent à zéro à chaque image).
-const CURL = [['index', 1.25, 1.55, 1.2], ['middle', 1.3, 1.6, 1.2], ['ring', 1.35, 1.6, 1.2], ['little', 1.4, 1.6, 1.2]], _ax = new THREE.Vector3();
-function curlFingers(S) {
-  for (const side of ['r', 'l']) {
-    _ax.set(0, 0, side === 'r' ? -1 : 1);
-    for (const [f, a, b, c] of CURL) [a, b, c].forEach((ang, i) => { const bone = S.bones[`${f}_0${i + 1}_${side}`]; if (bone) bone.quaternion.setFromAxisAngle(_ax, ang); });
-    const th = S.bones['thumb_01_' + side]; if (th) th.quaternion.setFromAxisAngle(_ax, .45);
+const _hp = new THREE.Vector3(), _hq = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+// Prise fermée : les quatre doigts s'enroulent d'un côté de la barre, le pouce se referme de l'autre (rotations calculées pour la main droite, en miroir à gauche).
+const FIST = { ring: {index:[[-0.514,-0.068,0.063,0.853],[-0.431,-0.057,0.053,0.899],[-0.188,-0.025,0.023,0.982]],middle:[[-0.439,-0.058,0.054,0.895],[-0.708,-0.094,0.087,0.695],[-0.103,-0.014,0.013,0.995]],ring:[[-0.416,-0.055,0.051,0.906],[-0.708,-0.094,0.087,0.695],[0,0,0,1]],little:[[-0.271,-0.036,0.033,0.961],[-0.708,-0.094,0.087,0.695],[-0.279,-0.037,0.034,0.959]],thumb:[[-0.255,0.073,-0.129,0.956],[0.063,0.036,0.106,0.992],[0.257,0.146,0.435,0.85]]},
+  bar: {index:[[-0.449,-0.065,0.083,0.887],[-0.404,-0.058,0.075,0.91],[-0.042,-0.006,0.008,0.999]],middle:[[-0.38,-0.055,0.071,0.921],[-0.694,-0.1,0.129,0.701],[0,0,0,1]],ring:[[-0.365,-0.053,0.068,0.927],[-0.688,-0.099,0.128,0.707],[0,0,0,1]],little:[[-0.211,-0.03,0.039,0.976],[-0.7,-0.101,0.13,0.695],[-0.268,-0.039,0.05,0.961]],thumb:[[-0.076,0.016,-0.197,0.977],[-0.13,0.371,-0.051,0.918],[-0.173,0.493,-0.068,0.85]]},
+  pole: {index:[[-0.268,-0.039,0.05,0.961],[-0.341,-0.049,0.063,0.937],[0,0,0,1]],middle:[[-0.169,-0.024,0.031,0.985],[-0.645,-0.093,0.12,0.749],[0,0,0,1]],ring:[[-0.11,-0.016,0.02,0.994],[-0.651,-0.094,0.121,0.743],[0,0,0,1]],little:[[0,0,0,1],[-0.7,-0.101,0.13,0.695],[0,0,0,1]],thumb:[[-0.29,0.193,-0.059,0.935],[-0.001,0.002,-0.002,1],[0.116,-0.275,0.17,0.939]]} };   // anneau, barre, poteau
+const GRIP = [-.018, -.067, .041];   // centre de la barre dans la main droite
+const _fq = new THREE.Quaternion();
+function wrapHand(S, side, fist, w = 1, only) {   // w : force de la prise (0 = main du mouvement) ; only : ce seul doigt
+  const m = side === 'r' ? 1 : -1;
+  for (const f in fist) if (!only || f === only) fist[f].forEach((q, i) => { S.bones[`${f}_0${i + 1}_${side}`]?.quaternion.slerp(_fq.set(q[0], q[1] * m, q[2] * m, q[3]), w); });
+}
+const curlFingers = (S, fist = FIST.ring) => { for (const side of ['r', 'l']) wrapHand(S, side, fist); };
+// Sur un anneau, le poignet reste à peu près dans le prolongement de l'avant-bras (certains mouvements viennent de leur version au sol, main à plat) ; l'orientation de la paume est gardée.
+const _tw = new THREE.Quaternion(), _w0 = new THREE.Quaternion(), BEND = .42;
+function straightWrist(S, side) {
+  const q = S.bones['hand_' + side].quaternion; if (S.grip === 'axe') { q.identity(); return; } _tw.set(0, q.y, 0, q.w); const sure = THREE.MathUtils.smoothstep(_tw.lengthSq(), .15, .6); if (sure > 0) _tw.normalize().slerp(_w0.identity(), 1 - sure); else _tw.identity();   // main très cassée : la torsion n'y a plus de sens
+  q.multiply(_w0.copy(_tw).invert()); const a = 2 * Math.acos(Math.min(1, Math.abs(q.w)));   // pli du poignet, sans la torsion
+  if (a > BEND) q.slerp(_w0.identity(), 1 - BEND / a);
+  q.multiply(_tw);
+}
+// Main posée en travers d'une barre : elle tourne autour du poignet jusqu'à ce que la barre passe dans le poing, pouce du côté où pointaient les doigts.
+const GRIPS = { bar: [-.018, -.064, .039], pole: [-.018, -.064, .049] }, REACH = { bar: Math.hypot(.064, .039), pole: Math.hypot(.064, .049) };
+const _ba = new THREE.Vector3(), _hx = new THREE.Vector3(), _hy = new THREE.Vector3(), _hz = new THREE.Vector3(), _hw = new THREE.Vector3(), _hm = new THREE.Matrix4(), _hr = new THREE.Quaternion();
+function holdAcross(S, side, axis, at, g, thumb) {
+  const b = S.bones['hand_' + side], m = side === 'r' ? 1 : -1; b.getWorldPosition(_hw);
+  _hz.copy(at).sub(_hw); _hz.addScaledVector(axis, -_hz.dot(axis)).normalize();   // du poignet vers la barre
+  _hx.copy(axis); const way = thumb || _hy.set(-m, -.35, 0).transformDirection(b.matrixWorld); if (_hx.dot(way) * m > 0) _hx.negate();
+  // dans la main, le poing est à la fois devant les doigts (-y) et sous la paume (+z) : on tourne d'autant
+  const c = -g[1] / Math.hypot(g[1], g[2]), s = g[2] / Math.hypot(g[1], g[2]); _hq.crossVectors(_hx, _hz);   // repère (x, u = vers la barre, v = x × u)
+  _hy.copy(_hz).multiplyScalar(-c).addScaledVector(_hq, -s); _hz.multiplyScalar(s).addScaledVector(_hq, -c);
+  _hr.setFromRotationMatrix(_hm.makeBasis(_hx, _hy, _hz)); b.parent.getWorldQuaternion(_p); b.quaternion.copy(_p.invert().multiply(_hr)); b.updateMatrixWorld(true);
+}
+// Amène le poignet à un point tout proche : le coude garde son côté et se plie juste ce qu'il faut.
+function reachTo(S, side, to) {
+  const at = n => S.bones[n + side].getWorldPosition(new THREE.Vector3()), A = at('upper_arm_'), E = at('forearm_'), W = at('hand_'), a = A.distanceTo(E), b = E.distanceTo(W);
+  const n = W.clone().sub(A).normalize(), pole = E.clone().sub(A); pole.addScaledVector(n, -pole.dot(n)); pole.x += side === 'r' ? -.012 : .012;   // bras tendu : le coude part un peu vers l'extérieur
+  const d = to.clone().sub(A), D = Math.min(d.length(), (a + b) * .9995); d.normalize(); pole.addScaledVector(d, -pole.dot(d)).normalize();
+  const x = (a * a + D * D - b * b) / (2 * D), h = Math.sqrt(Math.max(0, a * a - x * x)), goal = to.clone();
+  pointBone(S, 'upper_arm_' + side, 'forearm_' + side, A.addScaledVector(d, x).addScaledVector(pole, h)); pointBone(S, 'forearm_' + side, 'hand_' + side, goal);
+}
+// Barres : le pouce se referme sous la barre dans les suspensions ; sur les barres parallèles et les parallettes, la main se met en travers.
+function gripBars(S) {
+  const near = [];
+  for (const g of S.props.children) {
+    if (!g.visible || /^(ring|wall|box|pole_flag|wheel)/.test(g.name)) continue; g.position.set(0, 0, 0); g.updateMatrixWorld(true);
+    if (/^bar_/.test(g.name)) {   // postures suspendues : la barre se place dans les mains
+      let n = 0, y = 0, z = 0; const bar = g.children.find(o => o.userData.bar);
+      for (const s of ['r', 'l']) { S.bones['hand_' + s].localToWorld(_hp.set(s === 'r' ? GRIPS.bar[0] : -GRIPS.bar[0], GRIPS.bar[1], GRIPS.bar[2])); if (bar && Math.hypot(_hp.y - bar.position.y, _hp.z - bar.position.z) < .16) { n++; y += _hp.y - bar.position.y; z += _hp.z - bar.position.z; } }
+      if (n) { g.position.set(0, y / n, z / n); g.updateMatrixWorld(true); }
+    }
+    for (const o of g.children) if (o.userData.bar) near.push([g, o]);
+  }
+  if (!near.length) return;
+  const sup = near.some(([g]) => g.name === 'bars' || g.name === 'paral');
+  if (sup) {   // appui : la barre descend juste sous la paume
+    let n = 0, y = 0;
+    for (const s of S.grip) { S.bones['hand_' + s].getWorldPosition(_hw); for (const [, o] of near) { const dx = Math.abs(_hw.x - o.position.x), dy = _hw.y - o.position.y; if (dx < .09 && dy > 0 && dy < .14) { n++; y += dy - Math.sqrt(Math.max(4e-4, REACH.bar ** 2 - dx * dx)); } } }
+    if (n) for (const [g] of near) { g.position.y = y / n; g.updateMatrixWorld(true); }
+  }
+  for (const s of ['r', 'l']) {
+    S.bones['hand_' + s].localToWorld(_hp.set(s === 'r' ? GRIPS.bar[0] : -GRIPS.bar[0], GRIPS.bar[1], GRIPS.bar[2])); S.bones['hand_' + s].getWorldPosition(_hw);
+    let best = null;
+    for (const [, o] of near) {
+      _hx.set(0, 1, 0).transformDirection(o.matrixWorld); o.getWorldPosition(_hq); const q = _hq.clone().addScaledVector(_hx, THREE.MathUtils.clamp((sup ? _hw : _hp).clone().sub(_hq).dot(_hx), -o.userData.bar, o.userData.bar)), d = q.distanceTo(sup ? _hw : _hp);
+      if (!best || d < best.d) best = { d, q, a: _hx.clone(), r: o.geometry.parameters.radiusTop };
+    }
+    // poignet contre la barre mais barre hors du poing (passage au-dessus, appui) : la main se remet en travers, le poignet à la bonne distance
+    const dw = _hw.distanceTo(_hq.copy(best.q).addScaledVector(best.a, _hw.clone().sub(best.q).dot(best.a))), R = best.r > .025 ? 'pole' : 'bar', touch = 1 - THREE.MathUtils.smoothstep(dw, .115, .16);
+    const fix = !S.grip.includes(s) ? 0 : sup ? touch : touch * THREE.MathUtils.smoothstep(best.d, .014, .032);
+    if (fix > 0) {
+      const b = S.bones['hand_' + s], at = _hq.clone(), q0 = b.getWorldQuaternion(new THREE.Quaternion());
+      reachTo(S, s, _hw.clone().sub(at).normalize().multiplyScalar(REACH[R]).add(at).lerp(_hw, 1 - fix));
+      const q1 = b.parent.getWorldQuaternion(new THREE.Quaternion()).invert(); b.quaternion.copy(q1.multiply(q0)); b.updateMatrixWorld(true);
+      const free = b.quaternion.clone(); holdAcross(S, s, best.a, at, GRIPS[R], sup ? _k2.set(0, 0, 1) : null); b.quaternion.slerp(free, 1 - fix); b.updateMatrixWorld(true);
+      wrapHand(S, s, FIST[R], fix);
+    }
+    if (sup) continue;
+    const w = 1 - THREE.MathUtils.smoothstep(best.d, .016, .04); if (w > 0) wrapHand(S, s, best.r > .025 ? FIST.pole : FIST.bar, w, 'thumb');
   }
 }
 // Drapeaux : les deux bras se tendent vers le poteau, mains fermées dessus, l'une au-dessus de l'autre.
-const POLE = { x: -1.665, z: .12 }, _a = new THREE.Vector3(), _b = new THREE.Vector3(), _t = new THREE.Vector3(), _q = new THREE.Quaternion(), _p = new THREE.Quaternion();
+const POLE = { x: -1.71, z: .12 }, _a = new THREE.Vector3(), _b = new THREE.Vector3(), _t = new THREE.Vector3(), _q = new THREE.Quaternion(), _p = new THREE.Quaternion();
 function pointBone(S, name, child, to) {   // tourne l'os pour que son enfant s'aligne vers `to`
   const b = S.bones[name]; b.getWorldPosition(_a); S.bones[child].getWorldPosition(_b);
   _q.setFromUnitVectors(_b.sub(_a).normalize(), _t.copy(to).sub(_a).normalize());
@@ -240,13 +310,14 @@ function gripPole(S) {
   const pole = S.props.children.find(o => o.visible && o.name.startsWith('pole_flag')); if (!pole) return;
   const at = (n, v = new THREE.Vector3()) => S.bones[n].getWorldPosition(v), top = at('upper_arm_r').y > at('upper_arm_l').y ? 'r' : 'l';
   for (const s of ['r', 'l']) {
-    const A = at('upper_arm_' + s), E = at('forearm_' + s), W = at('hand_' + s), K = at('middle_01_' + s), len = A.distanceTo(E) + E.distanceTo(W) + W.distanceTo(K) * .8;
-    const dx = POLE.x - A.x, dz = POLE.z - A.z, to = new THREE.Vector3(POLE.x, A.y + (s === top ? 1 : -1) * Math.sqrt(Math.max(.02, len * len - dx * dx - dz * dz)), POLE.z);
-    pointBone(S, 'upper_arm_' + s, 'forearm_' + s, to); pointBone(S, 'forearm_' + s, 'hand_' + s, to); pointBone(S, 'hand_' + s, 'middle_01_' + s, to);
+    const A = at('upper_arm_' + s), E = at('forearm_' + s), W = at('hand_' + s), len = A.distanceTo(E) + E.distanceTo(W), dx = POLE.x - A.x, dz = POLE.z - A.z, h = Math.hypot(dx, dz), k = (h - REACH.pole) / h;
+    const to = new THREE.Vector3(A.x + dx * k, A.y + (s === top ? 1 : -1) * Math.sqrt(Math.max(.02, len * len - h * h * k * k)), A.z + dz * k);
+    pointBone(S, 'upper_arm_' + s, 'forearm_' + s, to); pointBone(S, 'forearm_' + s, 'hand_' + s, to);
+    holdAcross(S, s, UP, _ba.set(POLE.x, 1, POLE.z), GRIPS.pole);
   }
-  curlFingers(S); S.model.updateMatrixWorld(true);
+  curlFingers(S, FIST.pole); S.model.updateMatrixWorld(true);
 }
-const UP = new THREE.Vector3(0, 1, 0), _k = new THREE.Vector3(), _k2 = new THREE.Vector3();
+const _k = new THREE.Vector3(), _k2 = new THREE.Vector3();
 const spot = (S, w, v) => { if (typeof w[0] === 'number') return v.set(...w); if (Array.isArray(w[1])) return S.bones[w[0]].getWorldPosition(v).add(_k.set(...w[1])); const n = typeof w === 'string' ? [w] : w; v.set(0, 0, 0); for (const b of n) v.add(S.bones[b].getWorldPosition(_k)); return v.divideScalar(n.length); };
 function followLinks(S) {
   for (const g of S.props.children) if (g.visible) for (const m of g.children) {
@@ -256,20 +327,26 @@ function followLinks(S) {
   }
 }
 function followHands(S, soft) {   // soft : entre deux figures, les mains ne sont pas forcées, les accessoires suivent seulement
-  if (!soft) gripPole(S); followLinks(S);
+  if (!soft) { gripPole(S); gripBars(S); } followLinks(S);
   const wg = S.props.children.find(o => o.visible && o.name === 'wheelH');
-  if (wg) { spot(S, 'hand_r', _hp); spot(S, 'hand_l', _hq); if (Math.abs(_hp.y - _hq.y) > .15) _hq.copy(_hp); wg.position.set((_hp.x + _hq.x) / 2, S.props.children.some(o => o.visible && o.name === 'ramp') ? (_hp.y + _hq.y) / 2 : .09, (_hp.z + _hq.z) / 2); }
+  if (wg) {   // roue à abdos : les mains tiennent l'axe, de part et d'autre de la roue
+    spot(S, 'hand_r', _hp); spot(S, 'hand_l', _hq); const two = S.grip.length > 1; if (!two) _hq.copy(_hp);
+    wg.position.set(0, S.props.children.some(o => o.visible && o.name === 'ramp') ? (_hp.y + _hq.y) / 2 : .09, (_hp.z + _hq.z) / 2);
+    if (!soft) for (const s of two ? ['r', 'l'] : ['r']) {
+      const m = s === 'r' ? 1 : -1, at = new THREE.Vector3(-m * .092, wg.position.y, wg.position.z), e = S.bones['forearm_' + s].getWorldPosition(new THREE.Vector3()).sub(at).setX(0).normalize();
+      reachTo(S, s, e.multiplyScalar(REACH.bar).add(at)); holdAcross(S, s, _ba.set(1, 0, 0), at, GRIPS.bar, _k2.set(m, 0, 0)); wrapHand(S, s, FIST.ring);
+    }
+  }
   const g = S.props.children.find(o => o.visible && ['ringsH', 'ringsT', 'ringH1'].includes(o.name)); if (!g) return;
-  if (!soft) curlFingers(S); S.model.updateMatrixWorld(true);
+  if (!soft) { curlFingers(S); g.traverse(h => h.userData.side && straightWrist(S, h.userData.side)); } S.model.updateMatrixWorld(true);
   g.traverse(h => {
     if (!h.userData.side) return;
-    // point de prise : entre le poignet et les articulations des doigts
-    S.bones['hand_' + h.userData.side].getWorldPosition(_hp); S.bones['middle_01_' + h.userData.side].getWorldPosition(_hq); _hp.lerp(_hq, .75);
-    const top = Math.max(_hp.y + .45, 3.0), cy = _hp.y + .07;
-    h.position.set(_hp.x, cy, _hp.z);
-    if (g.name === 'ringsT') { // la barre de l'anneau suit la ligne des articulations
-      S.bones['index_01_' + h.userData.side].getWorldPosition(_hp); S.bones['little_01_' + h.userData.side].getWorldPosition(_hq); _hq.sub(_hp); h.rotation.y = Math.atan2(_hq.x, _hq.z);
-    }
+    // la barre de l'anneau passe dans le poing, le long de la ligne des articulations ; l'anneau tourne dans son plan vertical pour que ce soit bien là que la main le tienne
+    const side = h.userData.side; S.bones['hand_' + side].localToWorld(_hp.set(side === 'r' ? GRIP[0] : -GRIP[0], GRIP[1], GRIP[2]));
+    S.bones['index_01_' + side].getWorldPosition(_hq); S.bones['little_01_' + side].getWorldPosition(_k).sub(_hq).normalize();
+    const tilt = Math.max(-.9, Math.min(.9, _k.y)), flat = Math.hypot(_k.x, _k.z) || 1, up = Math.sqrt(1 - tilt * tilt);
+    const cy = _hp.y + .104 * up, top = Math.max(_hp.y + .45, 3.0);
+    h.position.set(_hp.x - .104 * tilt * _k.x / flat, cy, _hp.z - .104 * tilt * _k.z / flat); h.rotation.y = Math.atan2(_k.x, _k.z);
     h.userData.strap.scale.y = top - cy - .104; h.userData.strap.position.y = (top - cy - .104) / 2 + .104;
   });
 }
@@ -468,11 +545,11 @@ function glide(S, dt) {
   // pose d'arrivée, mains comprises
   Object.values(S.bones).forEach(b => b.quaternion.identity()); S.bones.root.position.copy(S.restRoot);
   if (S.cur.clipData) applyClip(S, S.cur.clipData, clock(S.cur.mv, S.cur.clipData, 0, S.begin).t); else applyPose(S, S.meta.poses[S.cur.mv.pose]);
-  showProp(S, S.cur.mv.prop); S.model.updateMatrixWorld(true); followHands(S);
+  showProp(S, S.cur.mv.prop, S.cur.mv); S.model.updateMatrixWorld(true); followHands(S);
   for (const [n, b] of Object.entries(S.bones)) b.quaternion.slerpQuaternions(g.q[n], _q.copy(b.quaternion), e);
   S.bones.root.position.lerpVectors(g.root, _p2.copy(S.bones.root.position), e);
   // l'ancien agrès s'efface, puis le nouveau apparaît ; le même agrès reste en place
-  if (!same) { showProp(S, u < .4 ? g.prop : S.cur.mv.prop); fadeProps(S, u < .4 ? 1 - u / .4 : (u - .4) / .6); }
+  if (!same) { showProp(S, u < .4 ? g.prop : S.cur.mv.prop, S.cur.mv); fadeProps(S, u < .4 ? 1 - u / .4 : (u - .4) / .6); }
   S.model.updateMatrixWorld(true); followHands(S, true);
   const turn = Math.atan2(Math.sin(g.to - g.yaw), Math.cos(g.to - g.yaw)); if (!S.touched) S.yaw = g.yaw + turn * e; S.pitch = g.pitch + (PITCH - g.pitch) * e;
   for (let i = 0; i < S.data.length; i++) S.data[i] = g.ink[i] + (g.goal[i] - g.ink[i]) * e; S.palette.needsUpdate = true;
@@ -600,7 +677,7 @@ export async function show(host, id, hold = false, smooth = false) {
   Object.values(s.bones).forEach(b => b.quaternion.identity());
   s.bones.root.position.copy(s.restRoot);
   if (mv.pose) applyPose(s, s.meta.poses[mv.pose]);
-  showProp(s, mv.prop);
+  showProp(s, mv.prop, mv);
   s.id = id; s.panel = false; s.mf = null; s.zoom = s.zoomT = 1; paint(s, id, true);
   host.dispatchEvent(new CustomEvent('muscledetail', { detail: false }));
   s.focus = null; s.cur = { clipData, mv }; s.host = host; s.touched = false; s.yaw = mv.yaw ?? 1; s.pitch = PITCH; s.pitchT = null; s.shift = 0; s.shiftT = [0, 0]; s.pan = [0, 0]; s.panT = [0, 0]; s.camera.clearViewOffset();
@@ -653,7 +730,7 @@ let miniRun = 0;
 function miniPose(S, m, t) {
   Object.values(S.bones).forEach(b => b.quaternion.identity()); S.bones.root.position.copy(S.restRoot);
   if (m.clip) applyClip(S, m.clip, t % m.clip.duration); else applyPose(S, S.meta.poses[m.mv.pose]);
-  showProp(S, m.mv.prop); S.model.updateMatrixWorld(true); followHands(S); S.model.updateMatrixWorld(true);
+  showProp(S, m.mv.prop, m.mv); S.model.updateMatrixWorld(true); followHands(S); S.model.updateMatrixWorld(true);
 }
 function miniBox(S, m) {   // place du corps vue par la caméra : centre et demi-taille
   const b = [9, -9, 9, -9, 9, -9], p = new THREE.Vector3(), add = () => m.axes.forEach((d, i) => { const v = p.dot(d); b[i * 2] = Math.min(b[i * 2], v); b[i * 2 + 1] = Math.max(b[i * 2 + 1], v); });
@@ -697,7 +774,7 @@ export async function renderStill(id, t, yaw = 1.15, size = 256) {
   Object.values(S.bones).forEach(b => b.quaternion.identity());
   S.bones.root.position.copy(S.restRoot);
   if (clip) applyClip(S, clip, t); else applyPose(S, S.meta.poses[mv.pose]);
-  showProp(S, mv.prop);
+  showProp(S, mv.prop, mv);
   paint(S, id, true);
   S.model.updateMatrixWorld(true); followHands(S);
   const box = new THREE.Box3(); S.bones.root.traverse(o => { if (o.isBone) box.expandByPoint(o.getWorldPosition(new THREE.Vector3())); });
