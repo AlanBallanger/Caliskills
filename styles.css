@@ -162,7 +162,7 @@ body.has-stage .rad .node.sel { opacity: 0; } body.has-stage .rad .node.dim { op
 /* bandeau de la couleur de la zone : le nom du skill reste visible quand la fiche défile */
 .sh-band { flex: none; background: var(--mid); border-radius: 30px 30px 0 0; padding: 0 20px 14px; touch-action: none; } .sh-band .grab { width: calc(100% + 40px); margin-inline: -20px; } .sh-band .grab::before { background: rgb(255 255 255 / .55); }
 .sh-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.sheet h2 { margin: 0; min-width: 0; font-size: 26px; line-height: 30px; overflow-wrap: break-word; } .sheet h2 span, .next b span { display: inline-block; }
+.sheet h2 { margin: 0; min-width: 0; font-size: 26px; line-height: 30px; overflow-wrap: break-word; } .sheet h2 span, .next b span { display: inline-block; } .sheet h2.cut span { display: inline; }
 .goal-mini { flex: none; min-height: 40px; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 20px; padding: 0 15px 0 11px; font-size: 15px; font-weight: 700; background: #fff; color: var(--dim); transition: background .2s, color .2s; }
 .goal-mini.on { background: var(--dim); color: #fff; }
 .goal-mini .tick path { animation: draw .35s ease-out; stroke-dasharray: 1; }

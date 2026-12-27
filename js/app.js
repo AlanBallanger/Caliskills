@@ -22,9 +22,9 @@ const isWorldRoute = r => r.name === 'hub' || (r.name === 'region' && radialHas(
 
 const meta = rid => rid === 'fond' ? FOND : REGION[rid];
 const unitLabel = s => s.unit === 'seconds' ? 's' : 'reps';
-// Un mot composé (« push-up ») ne se coupe pas en fin de ligne.
-// Nom long : le titre réduit juste assez pour tenir sur deux lignes.
-const fitTitle = h => { h.style.fontSize = h.style.lineHeight = ''; let f = parseFloat(getComputedStyle(h).fontSize); const l = () => Math.round(f * 1.17); while (f > 16 && h.offsetHeight > 2 * l() + 3) { f -= 1; h.style.fontSize = f + 'px'; h.style.lineHeight = l() + 'px'; } };
+// Un mot composé (« push-up ») ne se coupe pas en fin de ligne, sauf nom trop long (voir fitTitle).
+// Nom long : on coupe aux tirets si ça évite une troisième ligne, puis le titre réduit juste assez pour tenir sur deux lignes.
+const fitTitle = h => { h.style.fontSize = h.style.lineHeight = ''; let f = parseFloat(getComputedStyle(h).fontSize); const l = () => Math.round(f * 1.17); h.classList.remove('cut'); if (h.offsetHeight > 2 * l() + 3) h.classList.add('cut'); while (f > 16 && h.offsetHeight > 2 * l() + 3) { f -= 1; h.style.fontSize = f + 'px'; h.style.lineHeight = l() + 'px'; } };
 const solid = n => esc(n).replace(/\S*-\S*/g, '<span>$&</span>');
 // « 5 reps », « 1 rep », « 10 s », avec « par côté » si besoin.
 const amount = (s, i) => `${s.levels[i]} ${s.unit === 'seconds' ? 's' : s.levels[i] > 1 ? 'reps' : 'rep'}${s.per_side ? ' par côté' : ''}`;
