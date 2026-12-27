@@ -422,7 +422,7 @@ export const exportIslands = () => Object.fromEntries(Object.keys(CELL_DIR).map(
 const pack = rid => ({ key: ISL[rid].key, list: ISL[rid].list.map(g => ({ name: g.name, ids: g.ids, icon: g.icon, area: Math.round(g.area), box: g.box.map(r1), loops: g.loops.map(l => l.map(p => p.map(r1))) })) });
 const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
 function islands(rid) {
-  const hp = hubLayout(rid), ids = curatedIds(rid), key = hash('v4' + ids.map(id => id + hp[id].x.toFixed(1) + ',' + hp[id].y.toFixed(1)).join());
+  const hp = hubLayout(rid), ids = curatedIds(rid), key = hash('v5' + ids.map(id => id + hp[id].x.toFixed(1) + ',' + hp[id].y.toFixed(1)).join());
   if (ISL[rid]?.key === key) return ISL[rid].list;
   const kept = [READY[rid], MINE[rid]].find(o => o?.key === key); if (kept) { ISL[rid] = kept; return kept.list; }
   const groups = FAMILIES[rid].map(([name], fi) => ({ name, ids: ids.filter(id => familyIndex(rid, id) === fi) })).filter(g => g.ids.length);

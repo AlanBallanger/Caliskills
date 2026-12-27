@@ -4,10 +4,10 @@ import { FAMILY_FR } from './names.js';
 export const PILL_F = 4.6, PILL_H = 8.4;
 // Règle du tracé :
 //   1. une marge constante (M) autour de chaque skill, et MN autour de son nom ;
-//   2. les skills voisins d'une même famille sont reliés par un bras, sauf si un skill d'une autre famille est sur le chemin ;
-//   3. rien que des arrondis : rayon R dans les creux, jamais d'angle ;
-//   4. deux familles proches se touchent (vide de moins de 2 × SEAM comblé) et partagent une seule et même frontière, à mi-chemin.
-const M = 5.4, MN = 2.2, R = 26, SEAM = 9, SOFT = 2, BLUR = 14, CLEAR = 3.2, ST = 1;
+//   2. chaque famille est enveloppée d'une seule courbe tendue (creux de rayon R au moins) ; là où deux enveloppes se croisent, chaque point va au skill le plus proche ;
+//   3. un vide enfermé entre plusieurs familles, ou plus étroit que 2 × SEAM, est partagé entre elles ; pas d'angle sur le bord extérieur ;
+//   4. deux familles qui se touchent partagent une seule et même frontière.
+const M = 5.4, MN = 2.2, R = 90, SEAM = 24, SOFT = 6, BLUR = 26, CLEAR = 3.2, ST = 1;
 // largeur du nom, estimée par type de lettre
 export const textW = s => [...s].reduce((t, c) => t + (/[ilj.,' ]/.test(c) ? .28 : /[ftr-]/.test(c) ? .39 : /[mwMW]/.test(c) ? .9 : /[A-Z]/.test(c) ? .69 : .59), 0);
 const pillW = name => Math.max(textW(name), textW(FAMILY_FR[name] || '')) * PILL_F + PILL_H * 1.7;
@@ -33,7 +33,7 @@ const distTo = (test, W, H) => {
 const cross = (a, b) => { const o = (px, py, qx, qy, rx, ry) => Math.sign((qx - px) * (ry - py) - (qy - py) * (rx - px)); return o(a[0], a[1], a[2], a[3], b[0], b[1]) !== o(a[0], a[1], a[2], a[3], b[2], b[3]) && o(b[0], b[1], b[2], b[3], a[0], a[1]) !== o(b[0], b[1], b[2], b[3], a[2], a[3]); };
 
 export function regionIslands(groups, poly) {
-  const all = groups.flatMap((g, a) => g.ms.map(m => ({ ...m, a }))), pad = M + 4, bx = all.map(m => m.x).concat(poly.map(p => p[0])), by = all.map(m => m.y).concat(poly.map(p => p[1]));
+  const all = groups.flatMap((g, a) => g.ms.map(m => ({ ...m, a }))), pad = R + 6, bx = all.map(m => m.x).concat(poly.map(p => p[0])), by = all.map(m => m.y).concat(poly.map(p => p[1]));
   const x0 = Math.min(...bx) - pad, y0 = Math.min(...by) - pad, W = Math.ceil((Math.max(...bx) + pad - x0) / ST) + 1, H = Math.ceil((Math.max(...by) + pad - y0) / ST) + 1, N = W * H, nx = W - 1, ny = H - 1;
   // bras : du plus court au plus long, sans jamais passer sur un skill ni croiser le bras d'une autre famille
   const pairs = [], root = all.map((_, i) => i), find = i => root[i] === i ? i : (root[i] = find(root[i])), arms = [];
@@ -44,7 +44,7 @@ export function regionIslands(groups, poly) {
     root[find(i)] = find(j); arms.push({ a: m.a, s });
   });
   const stamp = (F, b, far, d) => { const i0 = Math.max(0, Math.floor((b[0] - far - x0) / ST)), i1 = Math.min(nx, Math.ceil((b[2] + far - x0) / ST)), j0 = Math.max(0, Math.floor((b[1] - far - y0) / ST)), j1 = Math.min(ny, Math.ceil((b[3] + far - y0) / ST)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const v = d(x0 + i * ST, y0 + j * ST), q = j * W + i; if (v < F[q]) F[q] = v; } };
-  const FAR = 30, G = groups.map((g, a) => {
+  const FAR = 95, G = groups.map((g, a) => {
     const D = new Float32Array(N).fill(FAR), A = new Float32Array(N).fill(FAR), T = new Float32Array(N).fill(FAR);   // skills ; skills et bras ; noms
     g.ms.forEach(m => { stamp(D, [m.x - m.r, m.y - m.r, m.x + m.r, m.y + m.r], FAR, (x, y) => Math.hypot(x - m.x, y - m.y) - m.r); const b = [m.x - m.w / 2, m.y + m.r, m.x + m.w / 2, m.y + m.r + m.h]; stamp(T, b, 14, (x, y) => boxDist(x, y, b)); });
     A.set(D); arms.filter(q => q.a === a).forEach(({ s }) => stamp(A, [Math.min(s[0], s[2]), Math.min(s[1], s[3]), Math.max(s[0], s[2]), Math.max(s[1], s[3])], FAR, (x, y) => segDist(x, y, s)));
@@ -54,11 +54,11 @@ export function regionIslands(groups, poly) {
   // 1. territoire commun : chaque famille avec ses creux arrondis, puis les interstices étroits entre voisines sont comblés
   const w = W, h = H, some = f => { const u = new Uint8Array(N); for (let q = 0; q < N; q++) u[q] = f(q) ? 1 : 0; return u; };
   const grow = (u, r) => { const d = distTo(q => u[q], w, h); return some(q => d[q] <= r); }, shrink = (u, r) => { const d = distTo(q => !u[q], w, h); return some(q => d[q] > r); }, close = (u, r) => shrink(grow(u, r), r);
-  let U = new Uint8Array(N); G.forEach(o => { const c = close(some(q => o.A[q] <= M || o.T[q] <= MN), R); for (let q = 0; q < N; q++) U[q] |= c[q]; });
+  let U = new Uint8Array(N); G.forEach(o => { o.env = close(some(q => o.A[q] <= M || o.T[q] <= MN), R); for (let q = 0; q < N; q++) U[q] |= o.env[q]; });
   U = close(U, SEAM); for (let q = 0; q < N; q++) if (edge[q] > 0) U[q] = 0; U = grow(shrink(U, SOFT), SOFT);
   // 2. chaque point va à la famille la plus proche ; -1 = hors de tout îlot
   const near = new Int16Array(N), lab = new Int16Array(N);
-  for (let q = 0; q < N; q++) { let k = 0; for (let b = 1; b < G.length; b++) if (G[b].A[q] < G[k].A[q]) k = b; near[q] = k; lab[q] = U[q] || G[k].D[q] < .7 ? k : -1; }
+  for (let q = 0; q < N; q++) { let k = -1; for (const own of [1, 0]) if (k < 0) for (let b = 0; b < G.length; b++) if ((!own || G[b].env[q]) && (k < 0 || G[b].A[q] < G[k].A[q])) k = b; near[q] = k; lab[q] = U[q] || G[k].D[q] < .7 ? k : -1; }
   tidy(lab, near, all, w, h, (x, y) => Math.round((y - y0) / ST) * w + Math.round((x - x0) / ST));
   // 3. lissage commun : toutes les familles sont adoucies ensemble, leurs frontières restent donc confondues
   const soft = u => { for (let it = 0; it < BLUR; it++) { const v = new Float32Array(N); for (let q = 1; q < N - 1; q++) v[q] = (u[q - 1] + 2 * u[q] + u[q + 1]) / 4; for (let q = w; q < N - w; q++) u[q] = (v[q - w] + 2 * v[q] + v[q + w]) / 4; } return u; };
@@ -102,7 +102,7 @@ function tidy(lab, near, all, w, h, cell) {
       }
       const by = Object.keys(touch).sort((a, b) => touch[b] - touch[a]);
       if (l >= 0 ? !has && by.length : !rim && by.length === 1) C.forEach(q => { lab[q] = +by[0]; });
-      else if (l < 0 && !rim && C.length < 150) C.forEach(q => { lab[q] = near[q]; });
+      else if (l < 0 && !rim) C.forEach(q => { lab[q] = near[q]; });
     }
   }
 }

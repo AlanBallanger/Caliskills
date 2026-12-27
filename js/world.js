@@ -141,7 +141,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
       if (g !== e.g) { e.g = g; const tf = `translate(${e.x} ${e.y}) scale(${g})`; e.el.setAttribute('transform', tf); e.tag?.setAttribute('transform', tf); }
     }
     watch(performance.now()); pills = []; busy = [];
-    if (st.rid) for (const e of lodEls) if (e.skill && e.rid === st.rid && e.o > .3) { const x = st.x + st.k * e.wx, y = st.y + st.k * e.wy, sc = st.k * localScale(), r = e.rad * NODE_X * sc; if (x > -r * 3 && x < W + r * 3 && y > -r * 3 && y < H + r * 2) busy.push({ x, y, r, w: e.nw * sc / 2, h: e.nh * sc }); }
+    if (st.rid) for (const e of lodEls) if (e.skill && e.rid === st.rid && e.o > .06) { const x = st.x + st.k * e.wx, y = st.y + st.k * e.wy, sc = st.k * localScale(), r = e.rad * NODE_X * sc; if (x > -r * 3 && x < W + r * 3 && y > -r * 3 && y < H + r * 2) busy.push({ x, y, r, w: e.nw * sc / 2, h: e.nh * sc }); }
     for (const e of lodEls) {
       if (e.skill) continue;
       const o = smooth((k - e.thr) / Math.max(.3, e.thr * .18)), v = o >= .02 && (!e.na || e.na.on || (e.nb && e.nb.on));
