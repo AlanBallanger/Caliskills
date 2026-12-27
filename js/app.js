@@ -368,7 +368,7 @@ function halo() {
   else { const r = stageBox(); x = r.left + r.width / 2; y = r.top + r.height / 2; m = r.width * .8; }
   x -= s.left; y -= s.top;
   const low = innerHeight - sheet.offsetHeight + 34 + dy, full = Math.hypot(Math.max(x, s.width - x), Math.max(y, low - y));
-  return { x, y, left: s.left, full, tight: Math.min(m * .63, full * .8) };
+  return { x, y, left: s.left, full, tight: Math.min(m * .63, full * .8), m };
 }
 // Contour et pastille de difficulté du rond : ils accompagnent le cercle pendant l'ouverture, le glissement et la fermeture.
 const rim = {
@@ -399,30 +399,38 @@ const rim = {
   clear() { this.el?.remove(); this.el = null; document.querySelectorAll('.node.landing').forEach(n => n.classList.remove('landing')); },
 };
 const ring = (h, r) => `circle(${r}px at ${h.x}px ${h.y}px)`;
-// Fiche tirée vers le bas : la 3D ne bouge pas, et le cercle se resserre autour d'elle au rythme du doigt (ou se rouvre si on remonte).
+// Fiche tirée vers le bas : le cercle se resserre autour de la 3D au rythme du doigt, puis les deux rétrécissent ensemble jusqu'à la place
+// et la taille exactes du rond sur la carte. Au relâchement, il ne reste qu'à finir la même course.
 const pull = {
   h: null,
   start() {
     $('#scrim').getAnimations().forEach(a => a instanceof CSSTransition || a.cancel()); this.h = document.body.classList.contains('has-stage') ? halo() : null; sheet.classList.add('pull');
-    if (this.h) rim.start(selected);
+    const h = this.h, box = $('#v3dbox'), n = h && rim.start(selected) && nodeBox(selected), k = rim.look; this.end = null;
+    if (h) Object.assign(this, { x: h.x, y: h.y, r: h.full });
+    if (n && box && k.r < h.tight) { const b = box.getBoundingClientRect(), s0 = $('#scrim').getBoundingClientRect(); this.end = { x: k.x - s0.left, y: k.y - s0.top, r: k.r, s: n.width * .92 / h.m }; box.style.transformOrigin = `${h.x + s0.left - b.left}px ${h.y + s0.top - b.top}px`; }
   },
   to(dy) {
     const p = Math.min(1, dy / (sheet.offsetHeight * .5)), box = $('#v3dbox');
     sheet.style.transform = `translateY(${dy}px)`; sheet.style.setProperty('--pull', p);
-    if (box) box.style.transform = `translateY(${-dy}px)`;
-    if (this.h) { const h = this.h, r = this.r = h.full + (h.tight - h.full) * p; $('#scrim').style.clipPath = ring(h, r); rim.set(h.x + h.left, h.y, r); }
+    const h = this.h, e = this.end; let sc = 1, mx = 0, my = 0;
+    if (h) {
+      const r = this.r = e ? h.full * (e.r / h.full) ** p : h.full + (h.tight - h.full) * p;   // rétrécit à allure régulière pour l'œil
+      if (e && r < h.tight) { const q = (h.tight - r) / (h.tight - e.r); sc = 1 + (e.s - 1) * q; mx = (e.x - h.x) * q; my = (e.y - h.y) * q; }
+      this.x = h.x + mx; this.y = h.y + my; $('#scrim').style.clipPath = ring(this, r); rim.set(this.x + h.left, this.y, r);
+    }
+    if (box) box.style.transform = `translate(${mx}px, ${my - dy}px) scale(${sc})`;
   },
   back() {
     const s = $('#scrim'), from = s.style.clipPath; sheet.classList.remove('pull'); this.clear();
     if (from && this.h) s.animate([{ clipPath: from }, { clipPath: ring(this.h, this.h.full) }], { duration: 300, easing: EASE });
-    if (from && this.h) { const h = this.h; rim.run([h.x + h.left, h.y, this.r], [h.x + h.left, h.y, h.full], 300, EASE); } else rim.clear();
+    if (from && this.h) { const h = this.h; rim.run([this.x + h.left, this.y, this.r], [h.x + h.left, h.y, h.full], 300, EASE); } else rim.clear();
   },
   clear() { sheet.style.transform = ''; sheet.style.removeProperty('--pull'); $('#scrim').style.clipPath = ''; const b = $('#v3dbox'); if (b) b.style.transform = ''; },
 };
 // Le fond de la scène s'ouvre (ou se referme) en cercle autour du rond.
 function iris(box, open) {
   const s = $('#scrim'), r = s.getBoundingClientRect(), at = `at ${box.left + box.width / 2 - r.left}px ${box.top + box.height / 2 - r.top}px`;
-  const h = open ? null : s.style.clipPath ? pull.h : halo(), hr = open ? 0 : s.style.clipPath ? pull.r : h.full, far = Math.hypot(r.width, r.height);   // d'où part le cercle à la fermeture
+  const pulled = !open && s.style.clipPath && pull.h, h = open ? null : pulled ? { x: pull.x, y: pull.y, left: pull.h.left } : halo(), hr = open ? 0 : pulled ? pull.r : h.full, far = Math.hypot(r.width, r.height);   // d'où part le cercle à la fermeture
   const held = !open && rim.el && rim.look, k = (held || rim.start(selected)) && rim.look, nr = k ? k.r : box.width * .58;
   const small = { clipPath: `circle(${nr}px ${at})`, opacity: 1 }, big = { clipPath: open ? `circle(${far}px ${at})` : ring(h, hr), opacity: 1 };
   s.getAnimations().forEach(a => a instanceof CSSTransition || a.cancel());
