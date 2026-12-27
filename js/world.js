@@ -23,7 +23,8 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
   const regionCam = rid => { const [ax, ay] = anchor(rid); return { k: ZOOM, x: W / 2 - ZOOM * ax, y: H * .5 - ZOOM * ay }; };
 
   // Éléments à niveau de détail : mis en cache une fois, positions monde recalculées à chaque mise en page.
-  let lodEls = [], rings = [], rads = [], strokes = [];
+  let lodEls = [], rings = [], rads = [];
+  const bounds = q => { const b = [1e9, 1e9, -1e9, -1e9]; for (const [x, y] of q) { if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (x > b[2]) b[2] = x; if (y > b[3]) b[3] = y; } return b; };
   const collectLod = () => {
     const byNode = {};
     lodEls = [...regL.querySelectorAll('[data-lod]')].map(el => {
@@ -32,9 +33,12 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
       if (e.skill) { byNode[e.rid + ':' + e.skill] = e; e.tag = el.closest('.rad').querySelector(`[data-tag="${e.skill}"]`); }
       return e;
     });
+    // ce qui porte un trait de largeur constante ; et le cadre de chaque sous-zone, qui est aussi celui de son étiquette (même ordre)
+    lodEls.forEach(e => { if (!e.skill) { e.line = e.pill ? e.el.querySelector('rect') : e.a ? e.el.querySelector('.line') : e.el; } });
+    const lab = lodEls.filter(e => e.pill), zone = lodEls.filter(e => !e.skill && !e.pill && !e.a);
+    lab.forEach((e, i) => { e.bb = bounds(e.poly.flat()); zone[i].bb = e.bb; });
     lodEls.forEach(e => { if (!e.skill && e.a) { e.na = byNode[e.rid + ':' + e.a]; e.nb = byNode[e.rid + ':' + e.b]; } });
     rings = [...regL.querySelectorAll('.ring, .ring-label')]; rads = [...regL.querySelectorAll('.rad')];
-    strokes = [...regL.querySelectorAll('.groups, .edges, .names')]; lastEw = '';
     place();
   };
   // position monde (coordonnées de la caméra) de chaque nœud
@@ -60,8 +64,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
   const placePill = (e, g0, sk) => {
     const [ax, ay] = anchor(e.rid), X = st.x + st.k * ax, Y = st.y + st.k * ay, on = e.rid === st.rid, w0 = e.pw * g0 * sk, h0 = e.ph * g0 * sk;
     const L = 8, R = W - 8, T = topPx() + 6, B = H - 8;   // la fenêtre utile
-    const bb = e.bb ||= (q => [Math.min(...q.map(p => p[0])), Math.min(...q.map(p => p[1])), Math.max(...q.map(p => p[0])), Math.max(...q.map(p => p[1]))])(e.poly.flat());
-    const x0 = X + sk * bb[0], y0 = Y + sk * bb[1], x1 = X + sk * bb[2], y1 = Y + sk * bb[3], seen = x0 < W && x1 > 0 && y0 < H && y1 > T - 40;
+    const bb = e.bb, x0 = X + sk * bb[0], y0 = Y + sk * bb[1], x1 = X + sk * bb[2], y1 = Y + sk * bb[3], seen = x0 < W && x1 > 0 && y0 < H && y1 > T - 40;
     if (e.cx == null || !seen) { e.cx = e.tx = e.x + e.pw / 2; e.cy = e.ty = e.y + e.ph / 2; e.v = {}; e.at = 0; }
     // collée au bord de l'écran, puis emportée par le bord de son îlot quand il s'en va
     const stick = (v, s, lo, hi, a, b) => { const o = Math.min(s / 2, Math.max(s * .42, (s - (b - a)) * 1.5)); return Math.max(a - o, Math.min(b - s + o, Math.max(lo, Math.min(hi - s, v)))); };   // au bord de l'écran, un nom peut dépasser un peu de son îlot plutôt que d'être coupé
@@ -100,12 +103,14 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
     else { e.cx = e.tx; e.cy = e.ty; e.v = {}; }
     if (on && seen) { const [x, y, w, h] = spot(e.tx, e.ty); pills.push([x, y, x + w, y + h]); }
     const [x, y] = spot(e.cx, e.cy), tf = `translate(${((x - X) / sk).toFixed(2)} ${((y - Y) / sk).toFixed(2)}) scale(${g0.toFixed(3)})`;
+    if (x > W + 4 || y > H + 4 || x + w0 < -4 || y + h0 < -4) return false;   // hors de l'écran : pas dessinée
     if (tf !== e.tfm) { e.tfm = tf; e.el.setAttribute('transform', tf); }
+    return true;
   };
   const calmer = matchMedia('(prefers-reduced-motion: reduce)');
   let topH = 0; const topPx = () => topH || (topH = (document.querySelector('.top')?.offsetHeight || 78));
   let hubCache = null; const hubParts = () => hubCache || (hubCache = [...hubL.children].filter(e => !e.matches('.center, defs')));
-  let lastHub = -1, lastRing = -1, lastEw = '', lastZoom = '', lastFar = '';
+  let lastHub = -1, lastRing = -1, lastZoom = '', lastFar = '';
   // Outil de debug : affiche le taux de zoom (Réglages → « Afficher le taux de zoom »).
   let dbg = null;
   const setDebug = on => { if (on && !dbg) { dbg = document.createElement('pre'); dbg.className = 'zoom-dbg'; host.appendChild(dbg); queueMicrotask(() => schedule()); } else if (!on && dbg) { dbg.remove(); dbg = null; } };
@@ -141,12 +146,16 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
     }
     watch(performance.now()); pills = []; busy = [];
     if (st.rid) for (const e of lodEls) if (e.skill && e.rid === st.rid && e.o > .06) { const x = st.x + st.k * e.wx, y = st.y + st.k * e.wy, sc = st.k * localScale(), r = e.rad * NODE_X * sc; if (x > -r * 3 && x < W + r * 3 && y > -r * 3 && y < H + r * 2) busy.push({ x, y, r, w: e.nw * sc / 2, h: e.nh * sc }); }
+    const ew = (1.6 / sk).toFixed(3), at = {};   // traits de largeur constante à l'écran, quel que soit le zoom
     for (const e of lodEls) {
       if (e.skill) continue;
-      const o = smooth((k - e.thr) / Math.max(.3, e.thr * .18)), v = o >= .02 && (!e.na || e.na.on || (e.nb && e.nb.on));
-      show(e, v); if (!v) continue;
+      const o = smooth((k - e.thr) / Math.max(.3, e.thr * .18)); let v = o >= .02 && (!e.na || e.na.on || (e.nb && e.nb.on));
+      if (v && e.bb && !e.pill) { const [ax, ay] = at[e.rid] ||= anchor(e.rid), X = st.x + k * ax, Y = st.y + k * ay; v = X + sk * e.bb[0] < W + m && X + sk * e.bb[2] > -m && Y + sk * e.bb[1] < H + m && Y + sk * e.bb[3] > -m; }
+      if (!v) { show(e, false); continue; }
       // étiquette d'îlot : la même taille pour toutes, qui ne dépend que du zoom (11,5 à 17 px à l'écran)
-      if (e.pill) { const px = e.pill * sk, g = Math.max(11.5, Math.min(17, px)) / px; placePill(e, g, sk); }
+      if (e.pill) { const px = e.pill * sk, g = Math.max(11.5, Math.min(17, px)) / px; v = placePill(e, g, sk); }
+      show(e, v); if (!v) continue;
+      if (ew !== e.ew) { e.ew = ew; e.line.style.setProperty('--ew', ew); }   // sur le trait lui-même : posée plus haut, elle ferait recalculer toute la carte
       const oq = Math.round(o * 50) / 50;
       if (oq !== e.o) { e.o = oq; e.el.style.setProperty('--lod', oq); e.el.classList.toggle('off', oq < .12); }
     }
@@ -159,9 +168,6 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
       if (g._lc !== lc) { g._lc = lc; g.classList.toggle('lblc', lc); }
       if (g._lm !== lm) { g._lm = lm; g.classList.toggle('lblm', lm); }
     });
-    // traits de largeur constante à l'écran, quel que soit le zoom ; posé sur les seuls calques qui s'en servent (sur la racine, tout serait recalculé)
-    const ew = (1.6 / sk).toFixed(3);
-    if (ew !== lastEw) { lastEw = ew; strokes.forEach(e => e.style.setProperty('--ew', ew)); }
     const z = r >= 1.4 ? 'near' : 'mid', fa = far ? '1' : '0';
     if (z !== lastZoom) { lastZoom = z; svg.dataset.zoom = z; }
     if (fa !== lastFar) { lastFar = fa; svg.dataset.far = fa; }
