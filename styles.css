@@ -182,7 +182,7 @@ body.has-stage .rad .node.sel { opacity: 0; } body.has-stage .rad .node.dim { op
 .nv span:not(.th) { flex: none; max-width: 100%; overflow: hidden; overflow-wrap: break-word; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; text-wrap: balance; } .nv span b { font-weight: inherit; white-space: nowrap; }
 .nv.lg { font-size: 11.5px; line-height: 13px; } .nv.cur.lg { font-size: 13px; line-height: 15px; }
 .nv i { position: absolute; right: 7px; bottom: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--dc); } .nv.cur i { width: 10px; height: 10px; }
-.nv em { position: absolute; left: 50%; top: -10px; transform: translateX(-50%); padding: 0 10px; border-radius: 10px; background: var(--info, #44b4ff); color: #06203a; font-size: 12px; line-height: 20px; font-style: normal; font-weight: 800; }
+.nv em { position: absolute; left: 50%; top: -10px; transform: translateX(-50%); padding: 0 10px; border-radius: 10px; background: var(--c, #45b4ff); color: #0b1526; font-size: 12px; line-height: 20px; font-style: normal; font-weight: 800; }
 .nav-dots { display: flex; justify-content: center; gap: 6px; } .nav-dots i { width: 6px; height: 6px; border-radius: 50%; background: #ffffff40; transition: background .2s; } .nav-dots i.on { background: #fff; }
 /* onglets : des icônes ; celui qui est ouvert s'élargit et montre son nom (2,4 parts contre 1) */
 .tabs { position: sticky; top: 0; z-index: 3; display: grid; margin: 10px -20px 0; padding: 6px 16px; background: var(--surf); transition: grid-template-columns .28s cubic-bezier(.3, .9, .3, 1); }
