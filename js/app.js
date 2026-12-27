@@ -23,6 +23,8 @@ const isWorldRoute = r => r.name === 'hub' || (r.name === 'region' && radialHas(
 const meta = rid => rid === 'fond' ? FOND : REGION[rid];
 const unitLabel = s => s.unit === 'seconds' ? 's' : 'reps';
 // Un mot composé (« push-up ») ne se coupe pas en fin de ligne.
+// Nom long : le titre réduit juste assez pour tenir sur deux lignes.
+const fitTitle = h => { h.style.fontSize = h.style.lineHeight = ''; let f = parseFloat(getComputedStyle(h).fontSize); const l = () => Math.round(f * 1.17); while (f > 16 && h.offsetHeight > 2 * l() + 3) { f -= 1; h.style.fontSize = f + 'px'; h.style.lineHeight = l() + 'px'; } };
 const solid = n => esc(n).replace(/\S*-\S*/g, '<span>$&</span>');
 // « 5 reps », « 1 rep », « 10 s », avec « par côté » si besoin.
 const amount = (s, i) => `${s.levels[i]} ${s.unit === 'seconds' ? 's' : s.levels[i] > 1 ? 'reps' : 'rep'}${s.per_side ? ' par côté' : ''}`;
@@ -307,7 +309,7 @@ function openSheet(id) {
   const from = sheet.classList.contains('open') ? null : originBox || nodeBox(id); originBox = null;
   if (!sheet.classList.contains('open')) { sheet.classList.add('enter'); setTimeout(() => sheet.classList.remove('enter'), 460); }   // montée un peu plus lente à l'ouverture
   sheet.classList.add('open');
-  cropFigures(sheet);
+  fitTitle(sheet.querySelector('.sh-head h2')); cropFigures(sheet);
   { const ns = $('#navstrip'), cu = ns?.querySelector('.cur'); if (cu) ns.scrollLeft = cu.offsetLeft - (ns.clientWidth - cu.offsetWidth) / 2;
     const dots = [...$('#navdots')?.children || []], cards = [...ns?.children || []];
     let seen = -1; const upd = e => { const mid = ns.scrollLeft + ns.clientWidth / 2; let bi = 0, bd = 1e9; cards.forEach((c, i) => { const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid); if (d < bd) { bd = d; bi = i; } }); dots.forEach((d, i) => d.classList.toggle('on', i === bi)); if (e && seen >= 0 && seen !== bi) haptic('tick'); seen = bi; };
