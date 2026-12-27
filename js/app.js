@@ -223,14 +223,21 @@ const TICK = '<svg class="tick" viewBox="0 0 24 24" width="18" height="18" fill=
 const LOCK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.500"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>';
 const TABS = [   // clé, nom, icône : marches, traction à la barre, chronomètre, parallettes, lecture
   ['lv', 'Niveaux', '<path d="M5 20v-5M12 20v-10M19 20V4"/>'],
-  ['tech', 'Technique', '<path d="M2.500 3h19M5.500 3v5l4 3.800h5l4-3.800V3M12 11.800v4.400M9.300 21.500l2.700-5.300 2.700 5.300"/><circle cx="12" cy="7" r="1.100" fill="currentColor"/>'],
+  ['tech', 'Technique', '<path d="M3 2.500h18M8 2.500l-.500 3.700 2.700 3.200h3.600l2.700-3.200L16 2.500M12 9.400v4.500M9.200 21.700l2.800-7.800 2.800 7.800"/><circle cx="12" cy="5.800" r="1.100" fill="currentColor"/>'],
   ['train', 'Séance', '<circle cx="12" cy="13.500" r="7.500"/><path d="M12 9.500v4l2.500 2M9.500 2.500h5"/>'],
   ['gear', 'Matériel', '<path d="M2 12h13M4.500 12v8M12.500 12v8M2.800 20h3.400M10.800 20h3.400M9 4.500h13M11.500 4.500v4M19.500 4.500v8M17.800 12.500h3.400"/>'],
   ['vid', 'Vidéos', '<rect x="3" y="5" width="18" height="14" rx="4"/><path d="M10.500 9.500v5l4-2.500z" fill="currentColor"/>'],
 ];
 let redrawT = 0, redraw = null, tab = 'lv', won = null;   // onglet conservé d'une fiche à l'autre ; won : ce que la dernière validation a débloqué
 // Tuiles de niveau, skills débloqués et bouton principal. `fresh` : niveau tout juste validé (sa coche se dessine).
+// Bouton Objectif : à ajouter, choisi, ou atteint (vert et coché) quand toutes les étapes sont validées.
+function paintGoal(id) {
+  const b = $('#goal'); if (!b) return; const done = level(id) >= MASTER_LEVEL, on = store.goals.includes(id);
+  b.className = 'goal-mini' + (done ? ' done' : on ? ' on' : ''); b.setAttribute('aria-pressed', done || on); b.setAttribute('aria-label', done ? 'Objectif atteint' : on ? 'Retirer des objectifs' : 'Ajouter aux objectifs');
+  b.innerHTML = (done || on ? TICK : '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>') + 'Objectif';
+}
 function paintLevels(id, fresh = 0) {
+  paintGoal(id);
   const s = byId[id], l = level(id), ok = S.isUnlocked(id), miss = s.prerequisites.filter(p => level(p) < UNLOCK_LEVEL);
   const host = $('#levels'); host.classList.toggle('shut', !ok); host.classList.toggle('full', l >= 3);
   host.style.gridTemplateColumns = [0, 1, 2].map(i => ok && i === l ? '1.45fr' : '1fr').join(' ');   // le palier à valider est le plus large
@@ -305,12 +312,11 @@ function openSheet(id) {
   if (prevId !== id) haptic('tap');
   selected = id; if (won && won.id !== id) won = null;
   const s = byId[id], r = REGION[regionOf[id]], ok = S.isUnlocked(id), g = G.guideOf(s);
-  const isGoal = store.goals.includes(id);
   for (const k of ['color', 'mid', 'dim']) { sheet.style.setProperty(k === 'color' ? '--c' : '--' + k, r[k]); $('#scrim').style.setProperty(k === 'color' ? '--c' : '--' + k, r[k]); }
   sheet.innerHTML = `
     ${V3D_IDS.has(id) ? '<div class="v3dbox" id="v3dbox"><div class="v3d loading" id="v3d" aria-label="Démonstration 3D du mouvement"></div>' + muscleChips(id) + WIDE() + '</div>' : ''}
     <div class="sh-band" id="band"><button class="grab" id="grab" aria-label="Fermer la fiche"></button>
-      <div class="sh-head"><h2>${solid(s.name)}</h2><button class="goal-mini${isGoal ? ' on' : ''}" id="goal" aria-pressed="${isGoal}" aria-label="${isGoal ? 'Retirer des objectifs' : 'Ajouter aux objectifs'}">${isGoal ? TICK : '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'}Objectif</button></div></div>
+      <div class="sh-head"><h2>${solid(s.name)}</h2><button class="goal-mini" id="goal"></button></div></div>
     <div class="sheet-in" id="sheet-in">
       ${describe(id) ? `<p class="desc">${esc(describe(id))}</p>` : ''}
       ${navStrip(id)}
@@ -341,6 +347,7 @@ function openSheet(id) {
   sheet.querySelectorAll('[data-go]').forEach(b => b.onclick = () => goSkill(b.dataset.go));
   sheetId = id;
   $('#goal').onclick = () => {
+    if (level(id) >= MASTER_LEVEL) { haptic('tick'); toast('Objectif déjà atteint'); return; }
     if (!toggleGoal(id)) { toast(`Tu as déjà ${MAX_GOALS} objectifs`); return; }
     haptic(store.goals.includes(id) ? 'goal' : 'tick');
     if (store.goals.includes(id)) { const n = document.querySelector('nav [data-nav=goals] svg'); n.classList.remove('beat'); void n.getBoundingClientRect(); n.classList.add('beat'); }
@@ -370,7 +377,7 @@ const V3D_IDS = new Set(Object.keys(MOVE3D));
 function muscleChips(id) {
   const m = MUSCLES_OF[id]; if (!m) return '';
   const chip = (k, c) => `<button type="button" class="mus ${c}" data-m="${k}">${MUSCLE_LABEL[k]}</button>`;
-  return `<button type="button" class="mbtn" id="mbtn" aria-pressed="false" aria-label="Voir les muscles"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M7.2 2.6c1.500-.7 3.600-.6 4.500.3.700.8.500 2.100-.300 2.800-.700.600-1.600.700-2.300.500l-.500 5.200c1.600-1.700 3.900-2.500 6.300-2.100 3.700.600 6.400 3.500 6.400 6.900 0 3.300-3.200 5.300-8.300 5.300-3.900 0-7.300-.900-9.300-2.400-.700-.500-.900-1.200-.800-2C3.500 12.400 4.600 7.500 5.700 4.200c.300-.800.800-1.300 1.500-1.600z"/></svg><span>Muscles</span></button><div class="muscles${m[0].length + m[1].length > 5 ? " many" : ""}">${m[0].length ? '<b>Principaux</b>' : ''}${m[0].map(k => chip(k, 'p')).join('')}${m[1].length ? '<b>Secondaires</b>' : ''}${m[1].map(k => chip(k, 's')).join('')}</div>`;
+  return `<button type="button" class="mbtn" id="mbtn" aria-pressed="false" aria-label="Voir les muscles"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M7.2 2.6c1.500-.7 3.600-.6 4.500.3.700.8.500 2.100-.300 2.800-.700.600-1.600.700-2.300.500l-.500 5.200c1.600-1.700 3.900-2.500 6.300-2.100 3.700.600 6.400 3.500 6.400 6.900 0 3.300-3.200 5.300-8.300 5.300-3.900 0-7.300-.900-9.300-2.400-.700-.500-.900-1.200-.800-2C3.500 12.400 4.600 7.500 5.700 4.200c.300-.800.800-1.300 1.500-1.600z"/><path class="no" d="M4 3.500L20.500 20" pathLength="1"/><path class="no in" d="M4 3.500L20.500 20" pathLength="1"/></svg></button><div class="muscles${m[0].length + m[1].length > 5 ? " many" : ""}">${m[0].length ? '<b>Principaux</b>' : ''}${m[0].map(k => chip(k, 'p')).join('')}${m[1].length ? '<b>Secondaires</b>' : ''}${m[1].map(k => chip(k, 's')).join('')}</div>`;
 }
 // ---------- Figure en plein écran ----------
 const WIDE = () => `<button type="button" class="wbtn" id="wbtn" aria-label="${isWide() ? 'Quitter le plein écran' : 'Voir en plein écran'}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="o" d="M14.500 4H20v5.500M20 4l-6.500 6.500M9.500 20H4v-5.500M4 20l6.500-6.500"/><path class="c" d="M19 10.500h-5.500V5M13.500 10.500L20 4M5 13.500h5.500V19M10.500 13.500L4 20"/></svg></button>`;
@@ -432,7 +439,7 @@ async function mount3d(id, hold = false) {
   host.addEventListener('muscledetail', e => { v3d?.setShift(e.detail ? shiftFor(host) : 0, e.detail ? (22 + ($('.muscles')?.offsetWidth || 0)) / 2 : 0); $('#v3dbox')?.classList.toggle('detail', !!e.detail); $('#mbtn')?.setAttribute('aria-pressed', !!e.detail); });
   $('#wbtn').onclick = () => setWide(!isWide());
   if ($('#mbtn')) $('#mbtn').onclick = () => { haptic('tap'); v3d?.togglePanel?.(); };
-  host.addEventListener('musclefocus', e => { document.querySelectorAll('.mus').forEach(b => { const k = b.dataset.m, on = k === e.detail; b.classList.toggle('on', on); b.textContent = on ? preciseName(sheetId, k, MUSCLE_LABEL[k]) : MUSCLE_LABEL[k]; }); });   // touché, un muscle donne son nom précis
+  host.addEventListener('musclefocus', e => { document.querySelectorAll('.mus').forEach(b => { const k = b.dataset.m, on = k === e.detail; b.classList.toggle('on', on); const full = on && preciseName(sheetId, k); b.innerHTML = MUSCLE_LABEL[k] + (full && full !== MUSCLE_LABEL[k] ? `<small>${full}</small>` : ''); }); });   // touché, un muscle donne aussi son nom exact
   document.querySelectorAll('.mus').forEach(b => { b.onclick = ev => { ev.stopPropagation(); haptic('tick'); v3d?.focusMuscle(b.dataset.m); }; });
   try { v3d ||= await import('./viewer3d.js'); return await v3d.show(host, id, hold, !calm()); } catch (e) { host.hidden = true; return false; }
 }

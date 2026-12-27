@@ -448,7 +448,7 @@ function pulse(S, t) {
   for (const [c, col] of Object.entries(S.roleCol)) {
     if (S.mf && S.mf.cells.has(+c)) paintCell(S, +c, mixc(col, WHITE, .5 * flash));
     else if (col === PRIM && !S.mf) paintCell(S, +c, mixc(col, WHITE, .3 * breath));
-    else if (S.mf) paintCell(S, +c, mixc(col, DEFAULT[1], .8));   // les autres s'effacent pendant la mise en avant
+    else if (S.mf) paintCell(S, +c, mixc(col, DEFAULT[1], S.mf.whole.has(+c) ? .42 : .85));   // le reste du même muscle garde sa couleur en plus doux, les autres s'effacent
     else paintCell(S, +c, col);
   }
   S.palette.needsUpdate = true;
@@ -506,12 +506,12 @@ export function focusMuscle(key) {
   const S = st; if (!S || !S.host) return;
   S.panT = [0, 0];   // un muscle choisi ou relâché ramène la figure au centre
   if (!key || (S.mf && S.mf.key === key)) { S.mf = null; S.zoomT = 1; S.pitchT = PITCH; paint(S, S.id, true); S.host.dispatchEvent(new CustomEvent('musclefocus', { detail: null })); return; }
-  const cells = new Set(cellsOf(S.id, key) || (GROUPS_OF[key] || []).flatMap(g => S.meta.groups[g] || []));   // la partie qui travaille sur ce mouvement, sinon tout le muscle
-  for (const p of S.meta.patches) if ([p.covering, ...p.deep].some(x => cells.has(x))) cells.add(p.cell);
+  const whole = new Set((GROUPS_OF[key] || []).flatMap(g => S.meta.groups[g] || [])), cells = new Set(cellsOf(S.id, key) || whole);   // la partie qui travaille sur ce mouvement, sinon tout le muscle
+  for (const set of [whole, cells]) for (const p of S.meta.patches) if ([p.covering, ...p.deep].some(x => set.has(x))) set.add(p.cell);
   const idx = []; for (let i = 0; i < S.vCell.length; i++) if (cells.has(S.vCell[i])) idx.push(i);
   const step = Math.max(1, Math.floor(idx.length / 300)), sample = idx.filter((_, i) => i % step === 0);
   if (!S.touched) { S.yaw += Math.sin(S.time * .4) * .6; S.touched = true; }
-  S.mf = { key, cells, sample, c: new THREE.Vector3(), free: false, n: 0, view: bestView(S, cells) };
+  S.mf = { key, cells, whole, sample, c: new THREE.Vector3(), free: false, n: 0, view: bestView(S, cells) };
   S.pitchT = null; S.zoomT = 1.8;
   S.host.dispatchEvent(new CustomEvent('musclefocus', { detail: key }));
 }

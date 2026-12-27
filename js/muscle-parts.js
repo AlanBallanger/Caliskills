@@ -1,4 +1,4 @@
-// Nom précis d'un muscle quand on le touche dans la fiche, et la partie du modèle à montrer. Une partie = [racine, précision, cellules du modèle (droite et gauche)].
+// Nom exact d'un muscle, affiché sous son nom courant quand on le touche dans la fiche, et la partie du modèle à montrer. Une partie = [racine, précision, cellules du modèle (droite et gauche)].
 const PART = {
   da: ['Deltoïde', 'antérieur', [180, 181]], dl: ['Deltoïde', 'latéral', [182, 183]], dp: ['Deltoïde', 'postérieur', [184, 185]], rc: ['Coiffe des rotateurs', '', [186, 187, 188, 189, 190, 191, 192, 193]],
   ps: ['Pectoral', 'supérieur', [142, 143]], pm: ['Pectoral', 'moyen', [144, 145]], pi: ['Pectoral', 'inférieur', [144, 145, 146, 147]],
@@ -58,8 +58,9 @@ const RULES = {
 const partsOf = (id, key) => (RULES[key]?.find(([re]) => re.test(id))?.[1].split(' ') || []).map(k => PART[k]);
 // Cellules du modèle à mettre en avant, ou null si le muscle se montre en entier.
 export const cellsOf = (id, key) => { const p = partsOf(id, key); return p.length ? p.flatMap(x => x[2]) : null; };
-// « Deltoïde antérieur et latéral », « Grand rond et rhomboïdes »… ou le nom courant quand il est déjà précis.
-export const preciseName = (id, key, label) => {
-  const [a, b] = partsOf(id, key); if (!a) return label;
+// « Deltoïde antérieur et latéral », « Grand rond et rhomboïdes »… ou rien quand le nom courant est déjà exact.
+export const preciseName = (id, key) => {
+  const [a, b] = partsOf(id, key); if (!a) return '';
+  if (a === PART.gf && b === PART.mf) return 'Grand et moyen fessier';
   return [a[0], a[1], b && 'et', b && (b[0] === a[0] ? b[1] : b[0].toLowerCase() + ' ' + b[1])].filter(Boolean).join(' ').trim();
 };
