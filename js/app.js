@@ -51,6 +51,8 @@ function setNav() {
   });
 }
 
+let lastView = null;   // où l'on était sur la carte avant d'ouvrir Objectifs ou Réglages
+document.querySelector('nav [data-nav=hub]').addEventListener('click', e => { if (!isWorldRoute(route) && lastView) { e.preventDefault(); go('#/r/' + lastView.rid); } });
 function render() {
   const prev = route, hadWorld = !!world;
   route = parse(); selected = null;
@@ -59,7 +61,7 @@ function render() {
   document.body.dataset.route = route.name;
   if (isWorldRoute(route)) { renderWorldRoute(hadWorld); }
   else {
-    world?.destroy(); world = null;
+    if (world) lastView = world.view(); world?.destroy(); world = null;
     document.body.dataset.mode = '';
     if (route.name === 'region') renderRegion();
     else if (route.name === 'goals') renderGoals();
@@ -98,7 +100,8 @@ function renderWorldRoute(hadWorld) {
     $('#ed-done').onclick = () => { localStorage.removeItem('caliskills.edit'); world.setEdit(false); editChrome(); };
   }
   worldChrome(inRegion ? route.rid : null); paintNext(); world.relayout();
-  if (inRegion) world.goRegion(route.rid, hadWorld); else world.goHub(hadWorld);
+  if (inRegion && !hadWorld && !route.focus && lastView?.rid === route.rid) world.restore(lastView);
+  else if (inRegion) world.goRegion(route.rid, hadWorld); else world.goHub(hadWorld);
   if (inRegion && route.focus && byId[route.focus]) openSheet(route.focus);
 }
 

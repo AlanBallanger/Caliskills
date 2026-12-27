@@ -341,8 +341,8 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onIsle,
     const p = radialPos(st.rid, id); if (!p) return;
     const [ax, ay] = anchor(st.rid), ls = localScale();
     const X = ax + ls * p.x, Y = ay + ls * p.y;
-    // Zoom sur le skill (k ≈ 20, plafonné au zoom maximal), centré dans la partie que la fiche ne recouvre pas.
-    const k = Math.max(st.k, Math.min(kMax(), 20));
+    // Zoom sur le skill (k ≈ 11 : le skill et ses voisins ; on ne dézoome jamais), centré dans la partie que la fiche ne recouvre pas.
+    const k = Math.max(st.k, Math.min(kMax(), 11));
     tween({ k, x: W / 2 - k * X, y: (visibleH || H) / 2 - k * Y }, 600);
   }
 
@@ -447,10 +447,13 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onIsle,
     const rg = e.target.closest('[data-region]'); if (rg) { e.preventDefault(); onRegion(rg.dataset.region); }
   });
 
-  const ro = new ResizeObserver(() => layout(true)); ro.observe(svg);
+  const ro = new ResizeObserver(() => { const r = svg.getBoundingClientRect(); if (r.width !== W || r.height !== H) layout(true); }); ro.observe(svg);
   hubL.innerHTML = hubMarkup(); buildAll(); layout(true);
 
   return {
+    // vue courante (point au centre de l'écran et zoom), pour la retrouver après un passage par un autre onglet
+    view: () => st.rid && st.mode === 'region' ? { rid: st.rid, k: st.k, cx: (W / 2 - st.x) / st.k, cy: (H / 2 - st.y) / st.k } : null,
+    restore: v => { goRegion(v.rid, false); Object.assign(st, inside({ k: v.k, x: W / 2 - v.k * v.cx, y: H / 2 - v.k * v.cy }), { k: v.k }); apply(); },
     goRegion, goHub, update, reveal, highlight, relayout: () => layout(), focusNode, setDebug,
     setEdit: on => { edit = !!on; svg.classList.toggle('editing', edit); },
     zoomBy: f => { active(); const a = { k: st.k }; tween((() => { const nk = Math.max(kMin, Math.min(kMax(), st.k * f)), r = nk / st.k; return { k: nk, x: W / 2 - (W / 2 - st.x) * r, y: H / 2 - (H / 2 - st.y) * r }; })(), 280, settle); },
