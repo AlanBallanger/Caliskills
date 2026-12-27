@@ -231,7 +231,7 @@ let redrawT = 0, redraw = null, tab = 'lv', won = null;   // onglet conservé d'
 // Tuiles de niveau, skills débloqués et bouton principal. `fresh` : niveau tout juste validé (sa coche se dessine).
 function paintLevels(id, fresh = 0) {
   const s = byId[id], l = level(id), ok = S.isUnlocked(id), miss = s.prerequisites.filter(p => level(p) < UNLOCK_LEVEL);
-  const host = $('#levels'); host.classList.toggle('shut', !ok);
+  const host = $('#levels'); host.classList.toggle('shut', !ok); host.classList.toggle('full', l >= 3);
   host.style.gridTemplateColumns = [0, 1, 2].map(i => ok && i === l ? '1.45fr' : '1fr').join(' ');   // le palier à valider est le plus large
   host.innerHTML = [1, 2, 3].map(i => { const st = l >= i ? 'on' : ok && l === i - 1 ? 'now' : 'later', n = s.levels[i - 1];
     return `<button class="lvt ${st}${fresh === i ? ' fresh' : ''}${fresh && st === 'now' ? ' wake' : ''}" data-lv="${i}" aria-pressed="${l >= i}" aria-label="${st === 'on' ? 'Retirer' : 'Valider'} le niveau ${i} : ${amount(s, i - 1)}" ${ok ? '' : 'disabled'}>
