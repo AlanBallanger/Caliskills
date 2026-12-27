@@ -1,6 +1,7 @@
 // Routeur, fiche de compétence, objectifs, réglages.
 import { MUSCLES_OF, MUSCLE_LABEL, MOVE3D } from './muscles.js';
 import * as S from './state.js';
+import { burst, ring as wave, stamp } from './fx.js';
 import { haptic, hapticsOn, setHaptics } from './haptics.js';
 import { REGION, FOND, TIER_NAMES, byId, kids, regionOf, store, level, status, setLevel, toggleGoal, goalSteps, closure, MASTER_LEVEL, UNLOCK_LEVEL, MAX_GOALS } from './state.js';
 import { mountRegion } from './region.js';
@@ -204,27 +205,42 @@ let redrawT = 0, tab = 'lv', won = null;   // onglet conservé d'une fiche à l'
 // Tuiles de niveau, skills débloqués et bouton principal. `fresh` : niveau tout juste validé (sa coche se dessine).
 function paintLevels(id, fresh = 0) {
   const s = byId[id], l = level(id), ok = S.isUnlocked(id), miss = s.prerequisites.filter(p => level(p) < UNLOCK_LEVEL);
-  $('#levels').innerHTML = [1, 2, 3].map(i => `<button class="lvt${l >= i ? ' on' : ok && l === i - 1 ? ' now' : ''}${fresh === i ? ' fresh' : ''}" data-lv="${i}" aria-pressed="${l >= i}" aria-label="Niveau ${i} : ${amount(s, i - 1)}" ${ok ? '' : 'disabled'}>
-      <span class="lvs">${l >= i ? `<i>${TICK}</i>` : !ok ? LOCK : l === i - 1 ? 'À faire' : 'Ensuite'}</span><span class="lvn"><b>${s.levels[i - 1]}</b>${s.unit === 'seconds' ? 's' : s.levels[i - 1] > 1 ? 'reps' : 'rep'}</span></button>`).join('');
+  const host = $('#levels'); host.classList.toggle('shut', !ok);
+  host.style.gridTemplateColumns = [0, 1, 2].map(i => ok && i === l ? '1.7fr' : '1fr').join(' ');   // le palier à valider est le plus large
+  host.innerHTML = [1, 2, 3].map(i => { const st = l >= i ? 'on' : ok && l === i - 1 ? 'now' : 'later', n = s.levels[i - 1];
+    return `<button class="lvt ${st}${fresh === i ? ' fresh' : ''}${fresh && st === 'now' ? ' wake' : ''}" data-lv="${i}" aria-pressed="${l >= i}" aria-label="${st === 'on' ? 'Retirer' : 'Valider'} le niveau ${i} : ${amount(s, i - 1)}" ${ok ? '' : 'disabled'}>
+      <span class="lvn"><b>${n}</b>${s.unit === 'seconds' ? 's' : n > 1 ? 'reps' : 'rep'}</span>
+      ${st === 'now' ? `<span class="lvgo"><i></i>Valider</span>` : `<span class="lvs">${ok ? TICK : LOCK}</span>`}</button>`; }).join('');
   const rows = won?.id === id ? won.list : [];
   $('#won').innerHTML = rows.slice(0, 3).map(x => `<button class="won" data-won="${x}">${pictogram(x, 58)}<span><b>${esc(byId[x].name)} débloqué</b><small>Le voir sur la carte</small></span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>`).join('') + (rows.length > 3 ? `<p class="note">Et ${rows.length - 3} autre${rows.length > 4 ? 's' : ''}.</p>` : '');
-  $('#cta').innerHTML = !ok ? `<button class="btn quiet" data-need="${miss[0]}">${LOCK}<span>D'abord : ${esc(byId[miss[0]].name)}</span></button>`
-    : l < 3 ? `<button class="btn" id="win">${s.unit === 'seconds' ? "J'ai tenu" : "J'ai réussi"} ${amount(s, l)}</button>`
-    : `<div class="mastered">${TICK}Skill maîtrisé</div>`;
-  const set = (n, up) => {
+  const set = (n, up, at) => {
     const before = new Set(kids[id].filter(S.isUnlocked));
     setLevel(id, n);
     won = up ? { id, list: kids[id].filter(x => S.isUnlocked(x) && !before.has(x)) } : null;
     if (up) haptic(n === 3 ? 'master' : 'done');
     if (up && tab !== 'lv') pickTab('lv');
     paintLevels(id, up ? n : 0);
+    if (up) cheer(n, at);
     if (won?.list.length) $('#won').scrollIntoView({ block: 'end', behavior: 'smooth' });
     clearTimeout(redrawT); redrawT = setTimeout(() => refresh(id), 700);   // la carte se redessine après l'animation
   };
-  $('#levels').querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { const i = +b.dataset.lv; i > l ? set(i, true) : set(l === i ? i - 1 : i, false); });
-  $('#win')?.addEventListener('click', () => set(l + 1, true));
-  $('#cta [data-need]')?.addEventListener('click', e => openSheet(e.currentTarget.dataset.need));
+  $('#levels').querySelectorAll('[data-lv]').forEach(b => b.onclick = e => { const i = +b.dataset.lv; i > l ? set(i, true, e) : set(l === i ? i - 1 : i, false); });
   $('#won').querySelectorAll('[data-won]').forEach(b => b.onclick = () => showOnMap(id, b.dataset.won));
+}
+// Palier réussi : la carte se remplit depuis le doigt, éclats et onde. Skill maîtrisé : la figure est fêtée aussi.
+function cheer(n, at) {
+  const el = $(`#levels [data-lv="${n}"]`), b = el.getBoundingClientRect(), OK = '#3df07c', c = getComputedStyle(sheet).getPropertyValue('--c').trim() || '#8fd0ff';
+  const x = at?.clientX || b.x + b.width / 2, y = at?.clientY || b.y + b.height / 2;
+  el.style.setProperty('--px', x - b.x + 'px'); el.style.setProperty('--py', y - b.y + 'px');
+  const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+  wave(cx, cy, n === 3 ? 190 : 120, OK, { r0: 24 }); burst(cx, cy, [OK, OK, '#fff', c], { n: 16 + n * 8, power: 400 + n * 50 });
+  const box = $('#v3dbox'); if (!box) return;
+  box.classList.remove('yes', 'big'); void box.offsetWidth; box.classList.add('yes'); box.classList.toggle('big', n === 3);
+  if (n < 3) return;
+  const s = box.getBoundingClientRect(), mx = s.x + s.width / 2, my = Math.max(0, s.y) + s.height * .5;
+  wave(mx, my, 260, OK, { r0: 40, w: 12, wait: .22, life: .9 }); wave(mx, my, 200, '#fff', { r0: 30, w: 5, wait: .36, life: .8 });
+  burst(mx, my, [OK, c, '#fff', '#f28c3c'], { n: 90, power: 760, wait: .22, confetti: true });
+  stamp(`${TICK}<b>Maîtrisé</b>`, Math.max(0, s.y) + s.height * .72);
 }
 // Ferme la fiche et montre sur la carte le skill qui vient de s'ouvrir.
 function showOnMap(from, to) {
@@ -261,8 +277,7 @@ function openSheet(id) {
       <div class="panel" data-panel="vid">${G.videosOf(s).map(v => `<button class="vid" data-vid><span class="pl"></span><b>${esc(v.t)}</b><small>Bientôt</small></button>`).join('')}</div>
       <div class="panel" data-panel="train">${trainBody(s, id)}</div>
       <div class="panel" data-panel="gear">${G.equipmentOf(s).map(x => `<div class="gi-row">${gearIcon(x)}<span>${esc(x)}</span></div>`).join('')}</div>
-    </div>
-    <div class="cta" id="cta"></div>`;
+    </div>`;
   paintLevels(id); pickTab(tab);
   $('#tabs').querySelectorAll('button').forEach(b => b.onclick = () => { if (tab !== b.dataset.tab) haptic('tick'); pickTab(b.dataset.tab); });
   const from = sheet.classList.contains('open') ? null : originBox || nodeBox(id); originBox = null;
@@ -383,7 +398,7 @@ const rim = {
   read(id) {
     const n = document.querySelector(`.world .rad .node[data-skill="${id}"]`), c = n?.querySelector('.body'), d = n?.querySelector('.diff'); if (!c || !d) return null;
     const sel = n.classList.contains('sel'); n.classList.remove('sel');
-    const cs = getComputedStyle(c), r = +c.getAttribute('r'), look = { color: cs.stroke, alpha: cs.strokeOpacity, bw: parseFloat(cs.strokeWidth) / r, dot: d.getAttribute('fill'), edge: getComputedStyle(d).stroke, dr: d.getAttribute('r') / r };
+    const cs = getComputedStyle(c), r = +c.getAttribute('r'), look = { fill: cs.fill, fa: cs.fillOpacity, color: cs.stroke, alpha: cs.strokeOpacity, bw: parseFloat(cs.strokeWidth) / r, dot: d.getAttribute('fill'), edge: getComputedStyle(d).stroke, dr: d.getAttribute('r') / r };
     n.classList.toggle('sel', sel); const b = c.getBoundingClientRect(); look.r = b.width / 2 || 60; look.x = b.left + look.r; look.y = b.top + look.r; look.node = n; return look;
   },
   start(id) {
@@ -404,11 +419,14 @@ const rim = {
   },
   clear() { this.el?.remove(); this.el = null; document.querySelectorAll('.node.landing').forEach(n => n.classList.remove('landing')); },
 };
+const VEIL = 'rgb(8 15 28 / .8)', tone = k => k ? `color-mix(in srgb, ${k.fill} ${k.fa * 100}%, transparent)` : 'transparent';   // fond de la scène ; fond du rond
 const ring = (h, r) => `circle(${r}px at ${h.x}px ${h.y}px)`;
 // Fiche tirée vers le bas : le cercle se resserre autour de la 3D au rythme du doigt, puis les deux rétrécissent ensemble jusqu'à la place
 // et la taille exactes du rond sur la carte. Au relâchement, il ne reste qu'à finir la même course.
 const pull = {
   h: null,
+  // Le voile s'éclaircit au rythme du doigt : du fond sombre de la scène à la couleur du rond sur la carte.
+  veil(p) { const k = rim.look; $('#scrim').style.backgroundColor = p ? `color-mix(in srgb, ${tone(k)} ${(p * 100).toFixed(1)}%, ${VEIL})` : ''; },
   start() {
     $('#scrim').getAnimations().forEach(a => a instanceof CSSTransition || a.cancel()); this.h = document.body.classList.contains('has-stage') ? halo() : null; sheet.classList.add('pull');
     const h = this.h, box = $('#v3dbox'), n = h && rim.start(selected) && nodeBox(selected), k = rim.look; this.end = null;
@@ -420,6 +438,7 @@ const pull = {
     sheet.style.transform = `translateY(${dy}px)`; sheet.style.setProperty('--pull', p);
     const h = this.h, e = this.end; let sc = 1, mx = 0, my = 0;
     if (h) {
+      this.veil(p);
       const r = this.r = e ? h.full * (e.r / h.full) ** p : h.full + (h.tight - h.full) * p;   // rétrécit à allure régulière pour l'œil
       if (e && r < h.tight) { const q = (h.tight - r) / (h.tight - e.r); sc = 1 + (e.s - 1) * q; mx = (e.x - h.x) * q; my = (e.y - h.y) * q; }
       this.x = h.x + mx; this.y = h.y + my; $('#scrim').style.clipPath = ring(this, r); rim.set(this.x + h.left, this.y, r);
@@ -427,18 +446,18 @@ const pull = {
     if (box) box.style.transform = `translate(${mx}px, ${my - dy}px) scale(${sc})`;
   },
   back() {
-    const s = $('#scrim'), from = s.style.clipPath; sheet.classList.remove('pull'); this.clear();
-    if (from && this.h) s.animate([{ clipPath: from }, { clipPath: ring(this.h, this.h.full) }], { duration: 300, easing: EASE });
+    const s = $('#scrim'), from = s.style.clipPath, bg = getComputedStyle(s).backgroundColor; sheet.classList.remove('pull'); this.clear();
+    if (from && this.h) s.animate([{ clipPath: from, backgroundColor: bg }, { clipPath: ring(this.h, this.h.full), backgroundColor: VEIL }], { duration: 300, easing: EASE });
     if (from && this.h) { const h = this.h; rim.run([this.x + h.left, this.y, this.r], [h.x + h.left, h.y, h.full], 300, EASE); } else rim.clear();
   },
-  clear() { sheet.style.transform = ''; sheet.style.removeProperty('--pull'); $('#scrim').style.clipPath = ''; const b = $('#v3dbox'); if (b) b.style.transform = ''; },
+  clear() { sheet.style.transform = ''; sheet.style.removeProperty('--pull'); $('#scrim').style.clipPath = $('#scrim').style.backgroundColor = ''; const b = $('#v3dbox'); if (b) b.style.transform = ''; },
 };
 // Le fond de la scène s'ouvre (ou se referme) en cercle autour du rond.
 function iris(box, open) {
   const s = $('#scrim'), r = s.getBoundingClientRect(), at = `at ${box.left + box.width / 2 - r.left}px ${box.top + box.height / 2 - r.top}px`;
   const pulled = !open && s.style.clipPath && pull.h, h = open ? null : pulled ? { x: pull.x, y: pull.y, left: pull.h.left } : halo(), hr = open ? 0 : pulled ? pull.r : h.full, far = Math.hypot(r.width, r.height);   // d'où part le cercle à la fermeture
   const held = !open && rim.el && rim.look, k = (held || rim.start(selected)) && rim.look, nr = k ? k.r : box.width * .58;
-  const small = { clipPath: `circle(${nr}px ${at})`, opacity: 1 }, big = { clipPath: open ? `circle(${far}px ${at})` : ring(h, hr), opacity: 1 };
+  const small = { clipPath: `circle(${nr}px ${at})`, opacity: 1, backgroundColor: tone(k) }, big = { clipPath: open ? `circle(${far}px ${at})` : ring(h, hr), opacity: 1, backgroundColor: open ? VEIL : getComputedStyle(s).backgroundColor };
   s.getAnimations().forEach(a => a instanceof CSSTransition || a.cancel());
   s.animate(open ? [small, big] : [big, small], { duration: open ? 480 : 340, easing: open ? 'cubic-bezier(.4, 0, .3, 1)' : EASE });
   if (!k) return;
