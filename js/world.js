@@ -28,7 +28,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
   const collectLod = () => {
     const byNode = {};
     lodEls = [...regL.querySelectorAll('[data-lod]')].map(el => {
-      const e = { el, thr: +el.dataset.lod, key: el.dataset.key === '1', x: +el.dataset.x, y: +el.dataset.y, rad: +el.dataset.r, sc: +el.dataset.sc || 1,
+      const e = { el, thr: +el.dataset.lod, nthr: +el.dataset.nlod, no: -1, tvis: null, key: el.dataset.key === '1', x: +el.dataset.x, y: +el.dataset.y, rad: +el.dataset.r, sc: +el.dataset.sc || 1,
         cls: el.classList.contains('big') ? 'big' : el.classList.contains('small') ? 'small' : 'mid', skill: el.dataset.skill, pill: +el.dataset.pill || 0, nw: +el.dataset.nw || 0, nh: +el.dataset.nh || 0, pw: +el.dataset.w, ph: +el.dataset.h, poly: el.dataset.poly?.split('|').map(l => l.split(' ').map(q => q.split(',').map(Number))), rid: el.closest('.rad')?.dataset.rid, a: el.dataset.a, b: el.dataset.b, o: -1, g: -1, vis: null, wx: 0, wy: 0 };
       if (e.skill) { byNode[e.rid + ':' + e.skill] = e; e.tag = el.closest('.rad').querySelector(`[data-tag="${e.skill}"]`); }
       return e;
@@ -134,22 +134,26 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
     // fenêtre visible en coordonnées monde (avec une marge) : ce qui est dehors n'est pas dessiné du tout
     const m = 60, x0 = (-st.x - m) / k, x1 = (W - st.x + m) / k, y0 = (-st.y - m) / k, y1 = (H - st.y + m) / k;
     const sk = ls * k;
-    const show = (e, v) => { if (e.vis !== v) { e.vis = v; e.el.style.display = v ? '' : 'none'; if (e.tag) e.tag.style.display = v ? '' : 'none'; } };
+    const show = (e, v) => { if (e.vis !== v) { e.vis = v; e.el.style.display = v ? '' : 'none'; } };
     for (const e of lodEls) {
       if (!e.skill) continue;
       const o = smooth((k - e.thr) / Math.max(.3, e.thr * .18)), inView = e.wx > x0 && e.wx < x1 && e.wy > y0 && e.wy < y1;
       e.on = o >= .02 && inView;
       show(e, e.on);
+      // le nom a son propre seuil : il attend que son rond soit assez grand à l'écran
+      const no = e.on ? Math.round(smooth((k - e.nthr) / Math.max(.3, e.nthr * .18)) * 50) / 50 : 0, tv = no >= .02;
+      if (e.tag && tv !== e.tvis) { e.tvis = tv; e.tag.style.display = tv ? '' : 'none'; }
+      if (no !== e.no) { e.no = no; if (tv) e.tag?.style.setProperty('--lod', no); }
       if (!e.on) continue;
       const oq = Math.round(o * 50) / 50;
-      if (oq !== e.o) { e.o = oq; e.el.style.setProperty('--lod', oq); e.tag?.style.setProperty('--lod', oq); e.el.classList.toggle('off', oq < .12); }
+      if (oq !== e.o) { e.o = oq; e.el.style.setProperty('--lod', oq); e.el.classList.toggle('off', oq < .12); }
       // taille minimale à l'écran : les nœuds restent lisibles de loin
       // la taille suit le zoom (plus on s'éloigne, plus les skills rapetissent) ; seul un plancher de 5 px évite qu'ils disparaissent
       const g = Math.round(Math.max(1, 5 / (e.rad * NODE_X * sk)) * NODE_X * e.sc * 1000) / 1000;
       if (g !== e.g) { e.g = g; const tf = `translate(${e.x} ${e.y}) scale(${g})`; e.el.setAttribute('transform', tf); e.tag?.setAttribute('transform', tf); }
     }
     watch(performance.now()); before = pills; pills = []; busy = [];
-    if (st.rid) for (const e of lodEls) if (e.skill && e.rid === st.rid && e.o > .06) { const x = st.x + st.k * e.wx, y = st.y + st.k * e.wy, sc = st.k * localScale(), r = e.rad * NODE_X * sc; if (x > -r * 3 && x < W + r * 3 && y > -r * 3 && y < H + r * 2) busy.push({ x, y, r, w: e.nw * sc / 2, h: e.nh * sc }); }
+    if (st.rid) for (const e of lodEls) if (e.skill && e.rid === st.rid && e.o > .06) { const x = st.x + st.k * e.wx, y = st.y + st.k * e.wy, sc = st.k * localScale(), r = e.rad * NODE_X * sc; if (x > -r * 3 && x < W + r * 3 && y > -r * 3 && y < H + r * 2) busy.push({ x, y, r, w: e.no > .06 ? e.nw * sc / 2 : 0, h: e.no > .06 ? e.nh * sc : 0 }); }
     const ew = (1.6 / sk).toFixed(3), at = {};   // traits de largeur constante à l'écran, quel que soit le zoom
     for (const e of lodEls) {
       if (e.skill) continue;

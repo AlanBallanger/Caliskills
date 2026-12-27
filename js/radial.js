@@ -72,7 +72,10 @@ export const isKey = (rid, id) => keyIds(rid).includes(id);
 const THR = [0, .5, .56, .62, .68, .74];
 // Seuils étalés : clés d'abord, puis les grands, puis les moyens du plus simple au plus dur, puis les petits ; une petite part de hasard (stable) évite qu'un même palier apparaisse d'un coup.
 const jit = id => { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 997; return h / 997; };
-export const lodOf = (rid, id) => {   // seuil en zoom brut k (celui affiché par l'outil de debug)
+// Essai : tous les ronds apparaissent ensemble ; seuls les noms attendent le zoom de leur taille. Remettre à false pour revenir à l'apparition par taille.
+const ALL_AT_ONCE = true;
+export const lodOf = (rid, id) => ALL_AT_ONCE ? 2 + .2 * jit(id) : nameLodOf(rid, id);
+export const nameLodOf = (rid, id) => {   // seuil en zoom brut k (celui affiché par l'outil de debug)
   const c = sizeClass(rid, id), j = jit(id);
   if (isKey(rid, id) || c === 'big') return 2 + .2 * j;
   if (c === 'small') return 6.8 + 1 * j;
@@ -487,7 +490,7 @@ export function radialMarkup(rid) {
     // le nom vit dans un calque au-dessus de tous les ronds : un voisin ne le cache jamais
     tags.push(`<g class="node tag st-${st}${main || rid === 'prep' ? ' main' : ''} ${cls}" data-tag="${id}" transform="translate(${f(p.x)} ${f(p.y)}) scale(${sc.toFixed(3)})" style="display:none;--lf:${main ? 24 : cls === 'mid' ? 16 : 11.5}px"><text class="label" y="${r + gap + 1}" dy=".78em" text-anchor="middle">${lines.map((t, i) => `<tspan x="0"${i ? ' dy="1.1em"' : ''}>${esc(t)}</tspan>`).join('')}</text></g>`);
     const badge = st === 'mastered' ? `<g class="badge ok" transform="translate(${f(r * .72)} ${f(-r * .72)})"><circle r="${f(Math.max(5, r * .25))}"/>${CHECK}</g>` : '';
-    return `<g class="node st-${st}${main ? ' landmark main' : rid === 'prep' ? ' main' : ' sat'} ${cls}" data-skill="${id}" data-lod="${lodOf(rid, id).toFixed(2)}" data-key="${isKey(rid, id) ? 1 : 0}" data-r="${f(r * sc)}" data-nw="${f(nameSize(rid, id).w * L())}" data-nh="${f(nameSize(rid, id).h * L())}" data-sc="${sc.toFixed(3)}" data-x="${f(p.x)}" data-y="${f(p.y)}" transform="translate(${f(p.x)} ${f(p.y)}) scale(${sc.toFixed(3)})" style="${look[id] || `--c:${col};--dim:${meta.dim};`}--mid:${meta.mid};--sc:${sc.toFixed(3)};--lf:${main ? 24 : cls === 'mid' ? 16 : 11.5}px" role="button" aria-label="${esc(s.name)}">
+    return `<g class="node st-${st}${main ? ' landmark main' : rid === 'prep' ? ' main' : ' sat'} ${cls}" data-skill="${id}" data-lod="${lodOf(rid, id).toFixed(2)}" data-nlod="${nameLodOf(rid, id).toFixed(2)}" data-key="${isKey(rid, id) ? 1 : 0}" data-r="${f(r * sc)}" data-nw="${f(nameSize(rid, id).w * L())}" data-nh="${f(nameSize(rid, id).h * L())}" data-sc="${sc.toFixed(3)}" data-x="${f(p.x)}" data-y="${f(p.y)}" transform="translate(${f(p.x)} ${f(p.y)}) scale(${sc.toFixed(3)})" style="${look[id] || `--c:${col};--dim:${meta.dim};`}--mid:${meta.mid};--sc:${sc.toFixed(3)};--lf:${main ? 24 : cls === 'mid' ? 16 : 11.5}px" role="button" aria-label="${esc(s.name)}">
       <circle class="body" r="${r}"/>
       <circle class="rim" r="${r - 1.5}"/>
       <g class="pic" transform="translate(${-picSize / 2} ${-picSize / 2})">${hasPictogram(id) ? pictogram(id, picSize) : icon(rid, picSize * .62, `x="${picSize * .19}" y="${picSize * .19}"`)}</g>
