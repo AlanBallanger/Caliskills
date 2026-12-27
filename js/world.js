@@ -251,11 +251,35 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
     let rid = null;
     if (st.k >= ZOOM * .75) {
       const wx = (W / 2 - st.x) / st.k, wy = (H * .5 - st.y) / st.k;
-      let best = 1e9;
-      radialRegions().forEach(r => { const [ax, ay] = anchor(r), d = Math.hypot(ax - wx, ay - wy); if (d < best) { best = d; rid = r; } });
+      let best = 1e9; const isle = isleAt(W / 2, H / 2);   // la sous-zone au centre dit la catégorie ; à défaut, la plus proche
+      if (isle) rid = isle.rid; else radialRegions().forEach(r => { const [ax, ay] = anchor(r), d = Math.hypot(ax - wx, ay - wy); if (d < best) { best = d; rid = r; } });
     }
     const mode = rid ? 'region' : 'hub';
     if (mode !== st.mode || rid !== st.rid) { st.mode = mode; st.rid = rid; if (!rid) { st.sel = null; highlight(null); } onMode(rid); }
+  }
+
+  // ----- Sous-zones : on touche leur fond ou leur nom, la carte les cadre -----
+  const isleAt = (sx, sy, rid) => lodEls.find(e => {
+    if (!e.pill || (rid && e.rid !== rid)) return false;
+    const [ax, ay] = anchor(e.rid), sk = st.k * localScale(), x = (sx - st.x - st.k * ax) / sk, y = (sy - st.y - st.k * ay) / sk;
+    return spans(e.poly, y).filter(v => v > x).length % 2 === 1;
+  });
+  const pillAt = (sx, sy) => lodEls.find(e => {
+    if (!e.pill || e.rid !== st.rid || !e.vis || e.o < .5) return false;
+    const r = e.el.querySelector('rect').getBoundingClientRect(); return sx >= r.left - 4 && sx <= r.right + 4 && sy >= r.top - 6 && sy <= r.bottom + 6;
+  });
+  const isleCam = e => {
+    const [ax, ay] = anchor(e.rid), ls = localScale(), q = e.poly.flat(), xs = q.map(p => p[0]), ys = q.map(p => p[1]), T = topPx();
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const k = Math.min(kMax(), (W - 20) / ((x1 - x0) * ls), (H - T - 24) / ((y1 - y0) * ls));
+    return { k, x: W / 2 - k * (ax + ls * (x0 + x1) / 2), y: T + (H - T) / 2 - k * (ay + ls * (y0 + y1) / 2) };
+  };
+  // Renvoie false s'il n'y a rien à cadrer : pas de sous-zone sous le doigt, ou déjà cadrée (ou vue de plus près).
+  function focusIsle(e) {
+    if (!e) return false;
+    const to = isleCam(e);
+    if (st.k > to.k * .92 && isleAt(W / 2, topPx() + (H - topPx()) / 2, st.rid) === e) return false;
+    tween(to, 600); return true;
   }
 
   // ----- Mise en évidence d'une sélection -----
@@ -363,14 +387,16 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
     const back = spring();
     if (e.type === 'pointerup' && moved < 8) {
       const hit = document.elementFromPoint(e.clientX, e.clientY);
+      const b = svg.getBoundingClientRect(), near = st.k >= ZOOM * .75 && !st.sel, label = near && pillAt(e.clientX, e.clientY);
       const el = hit?.closest('[data-skill]'), rg = hit?.closest('[data-region]');
       // de loin, toucher une compétence zoome sur sa région ; de près, on l'ouvre
+      if (label && focusIsle(label)) return;
       if (el && el.closest('.rad') && st.k < ZOOM * .75) onRegion(el.closest('.rad').dataset.rid);
       else if (el && el.closest('.rad')) onSelect(el.dataset.skill);
       else if (el) onSkill(el.dataset.skill);
       else if (rg && st.k < ZOOM * .75) onRegion(rg.dataset.region);
       else if (st.k < ZOOM * .75 && nearestRegion(e.clientX, e.clientY)) onRegion(nearestRegion(e.clientX, e.clientY));
-      else onSelect(null);
+      else if (!(near && focusIsle(isleAt(e.clientX - b.left, e.clientY - b.top, st.rid)))) onSelect(null);
     } else if (!back) settle();
   };
   svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
