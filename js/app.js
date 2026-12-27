@@ -243,9 +243,9 @@ function openSheet(id) {
   for (const k of ['color', 'mid', 'dim']) { sheet.style.setProperty(k === 'color' ? '--c' : '--' + k, r[k]); $('#scrim').style.setProperty(k === 'color' ? '--c' : '--' + k, r[k]); }
   sheet.innerHTML = `
     ${V3D_IDS.has(id) ? '<div class="v3dbox" id="v3dbox"><div class="v3d loading" id="v3d" aria-label="Démonstration 3D du mouvement"></div>' + muscleChips(id) + '</div>' : ''}
-    <button class="grab" id="grab" aria-label="Fermer la fiche"></button>
+    <div class="sh-band" id="band"><button class="grab" id="grab" aria-label="Fermer la fiche"></button>
+      <div class="sh-head"><h2>${solid(s.name)}</h2><button class="goal-mini${isGoal ? ' on' : ''}" id="goal" aria-pressed="${isGoal}" aria-label="${isGoal ? 'Retirer des objectifs' : 'Ajouter aux objectifs'}">${isGoal ? TICK : '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'}Objectif</button></div></div>
     <div class="sheet-in" id="sheet-in">
-      <div class="sh-head"><h2>${solid(s.name)}</h2><button class="goal-mini${isGoal ? ' on' : ''}" id="goal" aria-pressed="${isGoal}" aria-label="${isGoal ? 'Retirer des objectifs' : 'Ajouter aux objectifs'}">${isGoal ? TICK : '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'}Objectif</button></div>
       ${describe(id) ? `<p class="desc">${esc(describe(id))}</p>` : ''}
       ${navStrip(id)}
       <div class="tabs" id="tabs" role="tablist"><i></i>${TABS.map(([k, n, d]) => `<button role="tab" data-tab="${k}" aria-label="${n}"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg><span>${n}</span></button>`).join('')}</div>
@@ -310,7 +310,7 @@ function muscleChips(id) {
   const inner = () => $('#sheet-in');
   sheet.addEventListener('touchstart', e => {
     if (e.touches.length !== 1 || e.target.closest('#v3dbox')) { y0 = null; return; }   // sur la 3D, le doigt tourne le modèle
-    const onGrab = e.target.closest('#grab'), top = (inner()?.scrollTop || 0) <= 0;
+    const onGrab = e.target.closest('#band'), top = (inner()?.scrollTop || 0) <= 0;
     y0 = onGrab || top ? e.touches[0].clientY : null; dy = 0;
   }, { passive: true });
   sheet.addEventListener('touchmove', e => {

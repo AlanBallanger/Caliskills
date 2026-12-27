@@ -71,9 +71,11 @@ export const PROPS = {
 
 // --- Mouvements 3D supplémentaires (variantes et familles Push, équilibres, presses, préparation) ---
 Object.assign(PROPS, {
-  wallF: [['box', [.9, 2.3, .05], [0, 1.15, -.205]]],
-  wallB: [['box', [.9, 2.3, .05], [0, 1.15, .405]]],
-  wallHS: [['box', [.9, 2.3, .05], [0, 1.15, .205]]],   // mur derrière les pieds d'un headstand
+  wallF: [['box', [.9, 2.3, .05], [0, 1.15, -.268]]],
+  wallB: [['box', [.9, 2.3, .05], [0, 1.15, .437]]],
+  wallP: [['box', [.9, 2.3, .05], [0, 1.15, .072]]],   // mur contre le dos (descente jambes écartées)
+  wallU: [['box', [.9, 2.3, .05], [0, 1.15, .56]]],   // mur derrière les pieds (handstand push-up)
+  wallHS: [['box', [.9, 2.3, .05], [0, 1.15, .268]]],   // mur derrière les pieds d'un headstand
 });
 Object.assign(MOVE3D, {
   'knee-push-up': { clip: 'c_knee_push_up', yaw: 1.15 },
@@ -185,7 +187,7 @@ Object.assign(MOVE3D, {
   'elevated-straddle-press': { clip: 'c_press_straddle', yaw: 1 },
   'ring-straight-arm-straddle-press': { clip: 'c_press_straddle', yaw: 1, prop: 'ringsH' },
   'l-sit-straddle-press': { clip: 'c_press_straddle', yaw: 1 },
-  'wall-straddle-press-negative': { clip: 'c_press_straddle', yaw: 1, prop: 'wallF' },
+  'wall-straddle-press-negative': { clip: 'c_press_straddle', yaw: 2, prop: 'wallP' },
   'bent-arm-pike-press': { clip: 'c_press_pike', yaw: 1 },
   'l-sit-bent-arm-press': { clip: 'c_press_pike', yaw: 1 },
   'l-sit-pike-press': { clip: 'c_press_pike', yaw: 1 },
@@ -206,7 +208,7 @@ Object.assign(MOVE3D, {
   'ring-strap-handstand-push-up': { clip: 'c_hspu', yaw: 1, prop: 'ringsH' },
   'ring-handstand-push-up': { clip: 'c_hspu', yaw: 1, prop: 'ringsH' },
   'tiger-bend': { clip: 'c_tiger', yaw: 1.15 },
-  'wall-handstand-push-up': { clip: 'c_hspu', yaw: 1, prop: 'wallB' },
+  'wall-handstand-push-up': { clip: 'c_hspu', yaw: 1, prop: 'wallU' },
   'wrist-prep': { clip: 'c_wrist', yaw: 1.15 },
   'shoulder-dislocate': { clip: 'c_shoulder', yaw: 0.6 },
   'wall-shoulder-opener': { pose: 'opener', yaw: 1.15, prop: 'wall', hold: true },
@@ -1023,3 +1025,5 @@ Object.assign(MUSCLES_OF, {
   'suspended-split': [['hamstrings', 'glutes'], ['hip_flexors', 'back']],
   'oversplit': [['hamstrings', 'glutes'], ['hip_flexors', 'back']],
 });
+
+
