@@ -67,7 +67,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
       let P = null; const poly = () => P ||= e.poly.map(l => l.map(q => [X + sk * q[0], Y + sk * q[1]]));
       const clash = (x, y, w, h) => pills.reduce((t, p) => t + (x < p[2] + 4 && x + w > p[0] - 4 && y < p[3] + 4 && y + h > p[1] - 4 ? 400 : 0), 0);
       const inside = (x, y, w, h) => [y + 2, y + h - 2].every(yy => { const s = spans(poly(), yy); for (let i = 0; i + 1 < s.length; i += 2) if (s[i] <= x + 2 && s[i + 1] >= x + w - 2) return true; return false; });
-      const bad = (x, y, w, h) => onSkills(x, y, w, h) * 2.5 + clash(x, y, w, h) + (inside(x, y, w, h) ? 0 : 200);
+      const bad = (x, y, w, h) => onSkills(x, y, w, h) * 2.5 + clash(x, y, w, h) + (inside(x, y, w, h) && x > L - 2 && x + w < R + 2 && y > T - 2 && y + h < B + 2 ? 0 : 200);   // hors de l'îlot, ou coupée par l'écran
       const rest = still && e.at !== still, lost = !still && frameAt - (e.at || 0) > 400 && !inside(...spot(e.tx, e.ty, e.tf));
       if (rest || lost) {
         e.at = still || frameAt;

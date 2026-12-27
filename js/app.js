@@ -368,31 +368,69 @@ function halo() {
   else { const r = stageBox(); x = r.left + r.width / 2; y = r.top + r.height / 2; m = r.width * .8; }
   x -= s.left; y -= s.top;
   const low = innerHeight - sheet.offsetHeight + 34 + dy, full = Math.hypot(Math.max(x, s.width - x), Math.max(y, low - y));
-  return { x, y, full, tight: Math.min(m * .63, full * .8) };
+  return { x, y, left: s.left, full, tight: Math.min(m * .63, full * .8) };
 }
+// Contour et pastille de difficulté du rond : ils accompagnent le cercle pendant l'ouverture, le glissement et la fermeture.
+const rim = {
+  el: null, look: null,
+  // aspect du rond sur la carte, hors sélection ; null si le skill n'y est pas
+  read(id) {
+    const n = document.querySelector(`.world .rad .node[data-skill="${id}"]`), c = n?.querySelector('.body'), d = n?.querySelector('.diff'); if (!c || !d) return null;
+    const sel = n.classList.contains('sel'); n.classList.remove('sel');
+    const cs = getComputedStyle(c), r = +c.getAttribute('r'), look = { color: cs.stroke, alpha: cs.strokeOpacity, bw: parseFloat(cs.strokeWidth) / r, dot: d.getAttribute('fill'), edge: getComputedStyle(d).stroke, dr: d.getAttribute('r') / r };
+    n.classList.toggle('sel', sel); const b = c.getBoundingClientRect(); look.r = b.width / 2 || 60; look.x = b.left + look.r; look.y = b.top + look.r; look.node = n; return look;
+  },
+  start(id) {
+    this.clear(); const k = this.look = this.read(id); if (!k) return false;
+    const el = this.el = document.createElement('div'); el.className = 'contour'; el.innerHTML = '<b></b><i></i>';
+    el.firstChild.style.borderColor = k.color; el.firstChild.style.opacity = k.alpha; el.lastChild.style.background = k.dot; el.lastChild.style.borderColor = k.edge;
+    $('#scrim').after(el); return true;
+  },
+  // loin du rond, le trait et la pastille grossissent moins vite que le cercle
+  box(x, y, r) {
+    const k = this.look, g = Math.sqrt(Math.max(1, r / k.r)), w = k.bw * k.r * g, R = r + w / 2, d = k.dr * k.r * g + 1, o = r * .72, px = v => v.toFixed(2) + 'px';
+    return [{ left: px(x - R), top: px(y - R), width: px(R * 2), height: px(R * 2), borderWidth: px(w) }, { left: px(x + o - d), top: px(y + o - d), width: px(d * 2), height: px(d * 2) }];
+  },
+  set(x, y, r) { if (!this.el) return; const [b, i] = this.box(x, y, r); Object.assign(this.el.firstChild.style, b); Object.assign(this.el.lastChild.style, i); },
+  run(a, z, duration, easing) {
+    const el = this.el; if (!el) return Promise.resolve(); const A = this.box(...a), Z = this.box(...z); this.set(...z);
+    return Promise.all([...el.children].map((c, i) => c.animate([A[i], Z[i]], { duration, easing }).finished)).catch(() => {}).then(() => { if (this.el === el) this.clear(); });
+  },
+  clear() { this.el?.remove(); this.el = null; document.querySelectorAll('.node.landing').forEach(n => n.classList.remove('landing')); },
+};
 const ring = (h, r) => `circle(${r}px at ${h.x}px ${h.y}px)`;
 // Fiche tirée vers le bas : la 3D ne bouge pas, et le cercle se resserre autour d'elle au rythme du doigt (ou se rouvre si on remonte).
 const pull = {
   h: null,
-  start() { $('#scrim').getAnimations().forEach(a => a instanceof CSSTransition || a.cancel()); this.h = document.body.classList.contains('has-stage') ? halo() : null; sheet.classList.add('pull'); },
+  start() {
+    $('#scrim').getAnimations().forEach(a => a instanceof CSSTransition || a.cancel()); this.h = document.body.classList.contains('has-stage') ? halo() : null; sheet.classList.add('pull');
+    if (this.h) rim.start(selected);
+  },
   to(dy) {
     const p = Math.min(1, dy / (sheet.offsetHeight * .5)), box = $('#v3dbox');
     sheet.style.transform = `translateY(${dy}px)`; sheet.style.setProperty('--pull', p);
     if (box) box.style.transform = `translateY(${-dy}px)`;
-    if (this.h) $('#scrim').style.clipPath = ring(this.h, this.h.full + (this.h.tight - this.h.full) * p);
+    if (this.h) { const h = this.h, r = this.r = h.full + (h.tight - h.full) * p; $('#scrim').style.clipPath = ring(h, r); rim.set(h.x + h.left, h.y, r); }
   },
   back() {
     const s = $('#scrim'), from = s.style.clipPath; sheet.classList.remove('pull'); this.clear();
     if (from && this.h) s.animate([{ clipPath: from }, { clipPath: ring(this.h, this.h.full) }], { duration: 300, easing: EASE });
+    if (from && this.h) { const h = this.h; rim.run([h.x + h.left, h.y, this.r], [h.x + h.left, h.y, h.full], 300, EASE); } else rim.clear();
   },
   clear() { sheet.style.transform = ''; sheet.style.removeProperty('--pull'); $('#scrim').style.clipPath = ''; const b = $('#v3dbox'); if (b) b.style.transform = ''; },
 };
 // Le fond de la scène s'ouvre (ou se referme) en cercle autour du rond.
 function iris(box, open) {
   const s = $('#scrim'), r = s.getBoundingClientRect(), at = `at ${box.left + box.width / 2 - r.left}px ${box.top + box.height / 2 - r.top}px`;
-  const small = { clipPath: `circle(${box.width * .58}px ${at})`, opacity: 1 }, big = { clipPath: open ? `circle(${Math.hypot(r.width, r.height)}px ${at})` : s.style.clipPath || (h => ring(h, h.full))(halo()), opacity: 1 };
+  const h = open ? null : s.style.clipPath ? pull.h : halo(), hr = open ? 0 : s.style.clipPath ? pull.r : h.full, far = Math.hypot(r.width, r.height);   // d'où part le cercle à la fermeture
+  const held = !open && rim.el && rim.look, k = (held || rim.start(selected)) && rim.look, nr = k ? k.r : box.width * .58;
+  const small = { clipPath: `circle(${nr}px ${at})`, opacity: 1 }, big = { clipPath: open ? `circle(${far}px ${at})` : ring(h, hr), opacity: 1 };
   s.getAnimations().forEach(a => a instanceof CSSTransition || a.cancel());
   s.animate(open ? [small, big] : [big, small], { duration: open ? 480 : 340, easing: open ? 'cubic-bezier(.4, 0, .3, 1)' : EASE });
+  if (!k) return;
+  const X = box.left + box.width / 2, Y = box.top + box.height / 2;
+  if (open) rim.run([X, Y, nr], [X, Y, far], 480, 'cubic-bezier(.4, 0, .3, 1)');
+  else { k.node.classList.add('landing'); rim.run([h.x + h.left, h.y, hr], [X, Y, nr], 340, EASE); }   // le vrai rond reparaît à l'arrivée
 }
 function launch(el, rest, start, ms, back) {
   flyer?.remove(); flyer = el; el.classList.add('flyer');
@@ -436,7 +474,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && sheet.classList.con
 function closeSheet(plain = false) {
   if (guard) { guard = false; if (!plain) history.back(); }
   const host = $('#v3d'), to = !plain && selected && host && sheet.classList.contains('open') && !calm() && nodeBox(selected);
-  flyer?.remove(); flyer = null;
+  flyer?.remove(); flyer = null; if (!to) rim.clear();
   if (to) {
     // on part de l'endroit et de la pose où le modèle se trouve vraiment, même si la fiche a été tirée vers le bas
     const shot = !host.classList.contains('loading') && v3d?.snapshot();

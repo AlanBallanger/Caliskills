@@ -200,6 +200,8 @@ body.has-stage .rad .node.sel { opacity: 0; } body.has-stage .rad .node.dim { op
 .v3d-canvas { width: 100%; height: 100%; display: block; transition: transform .35s ease; }
 .v3d.soft .v3d-canvas { animation: soft .22s ease-out; }
 @keyframes soft { from { opacity: 0; } }
+.contour { position: fixed; inset: 0; z-index: 29; pointer-events: none; overflow: hidden; } .contour > * { position: absolute; border-radius: 50%; border: 2px solid; } .contour b { border-style: solid; }
+.rad .node.landing { opacity: 0 !important; }
 .flyer { position: fixed; z-index: 31; pointer-events: none; object-fit: contain; transform-origin: 0 0; }
 .v3dbox { transition: opacity .12s, transform .32s cubic-bezier(.2, .9, .3, 1); } .sheet.pull, .sheet.pull .v3dbox { transition: none; } .sheet.pull .mbtn, .sheet.pull .v3dbox.detail .muscles { opacity: calc(1 - var(--pull, 0) * 4); } .sheet:not(.open) .v3dbox { opacity: 0; transition: none; } .v3d.posed { opacity: 0; } .v3d { transition: opacity .16s; } .v3d.posed::after { display: none; }
 .v3d.loading::after { content: ''; position: absolute; inset: 0; margin: auto; width: 30px; height: 30px; border-radius: 50%; border: 3px solid #fff; border-top-color: transparent; opacity: 0; animation: spin .8s linear infinite, wait .2s .45s forwards; }
