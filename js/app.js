@@ -276,7 +276,7 @@ function openSheet(id) {
       ${navStrip(id)}
       <div class="tabs" id="tabs" role="tablist"><i></i>${TABS.map(([k, n, d]) => `<button role="tab" data-tab="${k}" aria-label="${n}"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg><span>${n}</span></button>`).join('')}</div>
       <div class="panel" data-panel="lv"><div class="lvg" id="levels"></div><div id="won"></div>
-        ${ok ? `<div class="crit"><b>Pour que ça compte</b><ul>${critOf(s).map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>` : `<p class="note">Se débloque au niveau ${UNLOCK_LEVEL} de : ${s.prerequisites.map(p => `<button class="inl" data-go="${p}">${esc(byId[p].name)}</button>`).join(', ')}.</p>`}</div>
+        ${ok ? `<div class="crit"><b>Pour que ça compte</b><ul>${critOf(s).map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>` : `<p class="note">Se débloque au niveau ${UNLOCK_LEVEL} de ${s.prerequisites.map(p => `<button class="inl" data-go="${p}">${esc(byId[p].name)}</button>`).join(', ')}.</p>`}</div>
       <div class="panel" data-panel="tech"><ol class="stepl">${g.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol><div class="errbox"><b>Erreurs fréquentes</b><ul>${g.mistakes.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></div>
       <div class="panel" data-panel="vid">${G.videosOf(s).map(v => `<button class="vid" data-vid><span class="pl"></span><b>${esc(v.t)}</b><small>Bientôt</small></button>`).join('')}</div>
       <div class="panel" data-panel="train">${trainBody(s, id)}</div>

@@ -5,22 +5,22 @@ import { BASES, MODS } from './guide-bases.js';
 
 const FAMILIES = [
   ['handstand', /handstand/, {
-    steps: ['Place les mains à la largeur des épaules, doigts écartés, et pousse le sol pour « grandir » dans les épaules.', 'Garde les bras tendus et les côtes rentrées : le corps forme une ligne droite, légèrement creuse.', 'Serre les fessiers et les jambes, pointe les pieds, regarde entre tes mains.', 'Corrige l’équilibre avec les doigts (poids vers l’avant) et la paume (poids vers l’arrière).'],
+    steps: ['Place les mains à la largeur des épaules, doigts écartés, et pousse le sol pour « grandir » dans les épaules.', 'Garde les bras tendus et les côtes rentrées. Le corps forme une ligne droite, légèrement creuse.', 'Serre les fessiers et les jambes, pointe les pieds, regarde entre tes mains.', 'Corrige l’équilibre avec les doigts (poids vers l’avant) et la paume (poids vers l’arrière).'],
     mistakes: ['Ne cambre pas le dos, garde les côtes rentrées.', 'Ne t’affaisse pas dans les épaules, repousse le sol.', 'Ne relève pas la tête, regarde entre tes mains.'],
     count: 'Ligne du corps droite, bras tendus, sans marcher ni sauter pour te rattraper.',
     train: ['Travaille les poignets avant chaque séance.', 'Passe plus de temps à chercher l’équilibre qu’à tenir au mur.'],
   }],
   ['planche', /planche/, {
-    steps: ['Pose les mains à plat à hauteur de hanches, bras tendus, doigts vers l’avant ou légèrement vers l’extérieur.', 'Penche les épaules loin devant les mains (protraction) et arrondis légèrement le haut du dos.', 'Contracte les abdominaux et les fessiers : le bassin reste en rétroversion, corps parallèle au sol.', 'Garde les coudes verrouillés et pousse le sol sans plier les bras.'],
+    steps: ['Pose les mains à plat à hauteur de hanches, bras tendus, doigts vers l’avant ou légèrement vers l’extérieur.', 'Penche les épaules loin devant les mains (protraction) et arrondis légèrement le haut du dos.', 'Contracte les abdominaux et les fessiers. Le bassin reste enroulé et le corps parallèle au sol.', 'Garde les coudes verrouillés et pousse le sol sans plier les bras.'],
     mistakes: ['Le bassin doit rester à l’horizontale, ni plus haut ni plus bas.', 'Si tes coudes plient, reviens à la variante d’avant.', 'On n’avance presque jamais assez les épaules. Penche-toi plus.'],
     count: 'Bras tendus, corps parallèle au sol, sans appui des pieds ni des genoux, tenue contrôlée.',
     train: ['Alterne tenues courtes et lourdes (5 à 10 s) avec du repos long.', 'Ajoute des planche lean et des pseudo planche push-up pour les épaules.'],
   }],
   ['lever', /(?<!elbow-)lever|hefesto|victorian|dead-hang-pull|human-flag|flag-/, {
-    steps: ['Prends la barre ou les anneaux, bras tendus, omoplates abaissées (« tire les épaules vers les hanches »).', 'Soulève le corps jusqu’à l’horizontale en gardant les bras tendus.', 'Contracte abdominaux, fessiers et grand dorsal : le corps est une planche rigide.', 'Tiens la position en respirant, puis redescends lentement avec contrôle.'],
+    steps: ['Prends la barre ou les anneaux, bras tendus, omoplates abaissées (« tire les épaules vers les hanches »).', 'Soulève le corps jusqu’à l’horizontale en gardant les bras tendus.', 'Contracte abdominaux, fessiers et grand dorsal pour garder le corps rigide comme une planche.', 'Tiens la position en respirant, puis redescends lentement avec contrôle.'],
     mistakes: ['Ne casse pas aux hanches, serre les fessiers.', 'Si tes bras plient, la variante est encore trop dure.', 'Ne hausse pas les épaules, tire les omoplates vers le bas.'],
     count: 'Corps aligné, bras tendus, position tenue sans balancer ni tirer avec les coudes.',
-    train: ['Travaille d’abord les variantes groupées (tuck), puis allonge progressivement.', 'Fais aussi des négatives : redescente lente de 3 à 5 s.'],
+    train: ['Travaille d’abord les variantes groupées (tuck), puis allonge progressivement.', 'Fais aussi des négatives, en redescendant sur 3 à 5 s.'],
   }],
   ['muscleup', /muscle-up/, {
     steps: ['Pars d’une suspension active, la barre ou les anneaux proches de la poitrine en haut de la traction.', 'Tire explosivement en amenant la barre vers le bas des abdominaux.', 'Passe les poignets au-dessus de la barre en basculant le buste vers l’avant (transition).', 'Termine en poussant jusqu’à l’appui, bras tendus, puis redescends avec contrôle.'],
@@ -50,7 +50,7 @@ const FAMILIES = [
     steps: ['Place-toi sous la barre ou les anneaux, corps gainé en ligne droite.', 'Tire la poitrine vers les mains en serrant les omoplates.', 'Garde les hanches hautes, ne cambre pas.', 'Redescends lentement jusqu’aux bras tendus.'],
     mistakes: ['Ne laisse pas tomber les hanches, serre ventre et fessiers.', 'Tire avec le dos plutôt qu’en haussant les épaules.'],
     count: 'Poitrine à la barre, corps droit, amplitude complète sans élan.',
-    train: ['Plus le corps est horizontal, plus c’est dur : change l’angle pour progresser.'],
+    train: ['Plus le corps est horizontal, plus c’est dur. Change l’angle pour progresser.'],
   }],
   ['pushup', /push-up/, {
     steps: ['Mains sous les épaules (ou selon la variante), corps gainé de la tête aux talons.', 'Descends en contrôle, coudes à environ 45° du corps, jusqu’à ce que la poitrine frôle le sol.', 'Pousse le sol pour remonter jusqu’aux bras tendus, sans cambrer.', 'Garde la nuque neutre et les fessiers serrés pendant toute la répétition.'],
@@ -113,7 +113,7 @@ const FAMILIES = [
     train: ['Fais peu de répétitions de qualité.', 'Garde des temps de repos longs pour rester explosif.'],
   }],
   ['tumble', /roll|cartwheel|roundoff|kip-up/, {
-    steps: ['Choisis un sol propre et dégagé (tapis si possible).', 'Fais le mouvement lentement en phases : position de départ, élan, réception.', 'Garde le menton rentré et le dos arrondi quand tu roules.', 'Termine debout, équilibré.'],
+    steps: ['Choisis un sol propre et dégagé (tapis si possible).', 'Découpe le mouvement au ralenti, de la position de départ à l’élan, puis à la réception.', 'Garde le menton rentré et le dos arrondi quand tu roules.', 'Termine debout, équilibré.'],
     mistakes: ['Ne roule pas sur la nuque, garde le menton contre la poitrine.', 'Ne te presse pas, apprends d’abord le geste au ralenti.'],
     count: 'Mouvement complet et fluide, réception contrôlée.',
     train: ['Répète peu de répétitions mais très propres.', 'Travaille d’abord sur un plan incliné ou un tapis épais.'],
@@ -145,7 +145,7 @@ export function equipmentOf(s) {
   const out = [];
   EQUIP.forEach(([re, label]) => { if (re.test(s.id) && !out.includes(label)) out.push(label); });
   if (/handstand|bridge|roll|cartwheel|roundoff|kip-up|jump|squat|crunch|plank|hollow|split|stretch/.test(s.id) || !out.length) out.push('Tapis ou sol propre');
-  if (!out.some(x => /Aucun/.test(x)) && out.length === 1 && out[0].startsWith('Tapis')) return ['Aucun : poids du corps', ...out];
+  if (!out.some(x => /Aucun/.test(x)) && out.length === 1 && out[0].startsWith('Tapis')) return ['Aucun matériel', ...out];
   return out;
 }
 
@@ -177,12 +177,12 @@ export function trainingOf(s) {
   return [...plan, ...g.train, 'Fais 2 à 3 séances par semaine, avec au moins un jour de repos entre deux.'];
 }
 
-export const LEVEL_TEXT = ['Premier palier : la position est propre.', 'Deuxième palier : tu la tiens sans effort visible.', 'Troisième palier : maîtrise sûre, prête pour la suite.'];
+export const LEVEL_TEXT = ['Au premier palier, la position est propre.', 'Au deuxième palier, tu la tiens sans effort visible.', 'Au troisième palier, tu la maîtrises et tu es prêt pour la suite.'];
 
 // Faux liens (provisoires) : titre, durée.
 export function videosOf(s) {
   return [
-    { t: `${s.name} : tutoriel`, d: '4:12' },
-    { t: `${s.name} : erreurs à éviter`, d: '3:05' },
+    { t: `Tutoriel ${s.name}`, d: '4:12' },
+    { t: 'Les erreurs à éviter', d: '3:05' },
   ];
 }
