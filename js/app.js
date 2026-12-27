@@ -1,6 +1,7 @@
 // Routeur, fiche de compétence, objectifs, réglages.
 import { MUSCLES_OF, MUSCLE_LABEL, MOVE3D } from './muscles.js';
 import * as S from './state.js';
+import { haptic, hapticsOn, setHaptics } from './haptics.js';
 import { REGION, FOND, TIER_NAMES, byId, kids, regionOf, store, level, status, setLevel, toggleGoal, goalSteps, closure, MASTER_LEVEL, UNLOCK_LEVEL, MAX_GOALS } from './state.js';
 import { mountRegion } from './region.js';
 import { createWorld } from './world.js';
@@ -72,10 +73,11 @@ function renderWorldRoute(hadWorld) {
       <div class="edit-bar" id="edit-bar" hidden><b id="edit-n"></b><button class="btn" id="ed-export">Exporter</button><label class="btn ghost file">Importer<input type="file" id="ed-import" accept="application/json" hidden></label><button class="btn ghost" id="ed-undo">Annuler tout</button><button class="btn ghost" id="ed-done">Terminer</button></div>`;
     paintNext();
     world = createWorld($('#world-host'), {
-      onRegion: rid => go('#/r/' + rid),
+      onRegion: rid => { haptic('tap'); go('#/r/' + rid); },
       onSkill: id => openSheet(id),
       onSelect: id => (id ? openSheet(id) : closeSheet()),
       onMode: rid => syncMode(rid),
+      onIsle: e => { isle = e; if (world && route.name === 'region') worldChrome(route.rid); },
       onEdit: () => editChrome(),
       insets: () => ({ top: 92, bottom: ($('#next')?.offsetHeight || 0) + 26 }),
     });
@@ -102,11 +104,13 @@ function editChrome() {
 }
 // En-tête selon la région au centre de l'écran (ou l'accueil).
 const backIcon = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
+let isle = null;   // sous-catégorie qui remplit l'écran : { name, ids }
 function worldChrome(rid) {
-  title.innerHTML = rid ? `<button class="icon-btn" id="back" aria-label="Retour à l'accueil">${backIcon}</button><span>${meta(rid).name}</span>` : '<span>Caliskills<small>Choisis une zone à explorer</small></span>';
+  if (!rid) isle = null;
+  title.innerHTML = rid ? `<button class="icon-btn" id="back" aria-label="${isle ? `Retour à ${meta(rid).name}` : "Retour à l'accueil"}">${backIcon}</button><span${isle ? ` class="sub"` : ''}>${isle ? esc(isle.name) : meta(rid).name}</span>` : '<span>Caliskills<small>Choisis une zone à explorer</small></span>';
   headRight.innerHTML = `${rid ? '<span class="cnt" id="cnt"></span>' : ''}<button class="icon-btn" id="search-btn" aria-label="Rechercher une compétence">${searchIcon}</button>`;
   $('#search-btn').onclick = openSearch;
-  if (rid) $('#back').onclick = () => go('#/');
+  if (rid) $('#back').onclick = () => isle ? world.goRegion(rid) : go('#/');   // d'une sous-catégorie, on remonte d'abord à sa catégorie
   document.body.dataset.mode = rid ? 'region' : 'hub';
   pill(rid);
 }
@@ -114,7 +118,7 @@ function worldChrome(rid) {
 function pill(rid) {
   const el = $('#cnt'); if (!el || !rid) return;
   // seules les compétences affichées sur la carte comptent (les autres arrivent par lots)
-  const shown = radialHas(rid) ? curatedIds(rid) : null;
+  const shown = isle ? isle.ids : radialHas(rid) ? curatedIds(rid) : null;
   const st = shown ? { done: shown.filter(i => S.level(i) >= S.MASTER_LEVEL).length, total: shown.length } : S.regionStats(rid);
   el.innerHTML = `<b>${st.done}</b> / ${st.total}`;
 }
@@ -211,7 +215,7 @@ function paintLevels(id, fresh = 0) {
     const before = new Set(kids[id].filter(S.isUnlocked));
     setLevel(id, n);
     won = up ? { id, list: kids[id].filter(x => S.isUnlocked(x) && !before.has(x)) } : null;
-    if (up) navigator.vibrate?.(n === 3 ? [18, 50, 30] : 18);
+    if (up) haptic(n === 3 ? 'master' : 'done');
     if (up && tab !== 'lv') pickTab('lv');
     paintLevels(id, up ? n : 0);
     if (won?.list.length) $('#won').scrollIntoView({ block: 'end', behavior: 'smooth' });
@@ -238,6 +242,7 @@ function pickTab(k) {
 }
 function openSheet(id) {
   const prevScroll = $('#sheet-in')?.scrollTop || 0, prevId = selected;
+  if (prevId !== id) haptic('tap');
   selected = id; if (won && won.id !== id) won = null;
   const s = byId[id], r = REGION[regionOf[id]], ok = S.isUnlocked(id), g = G.guideOf(s);
   const isGoal = store.goals.includes(id);
@@ -259,12 +264,12 @@ function openSheet(id) {
     </div>
     <div class="cta" id="cta"></div>`;
   paintLevels(id); pickTab(tab);
-  $('#tabs').querySelectorAll('button').forEach(b => b.onclick = () => pickTab(b.dataset.tab));
+  $('#tabs').querySelectorAll('button').forEach(b => b.onclick = () => { if (tab !== b.dataset.tab) haptic('tick'); pickTab(b.dataset.tab); });
   const from = sheet.classList.contains('open') ? null : originBox || nodeBox(id); originBox = null;
   sheet.classList.add('open');
   { const ns = $('#navstrip'), cu = ns?.querySelector('.cur'); if (cu) ns.scrollLeft = cu.offsetLeft - (ns.clientWidth - cu.offsetWidth) / 2;
     const dots = [...$('#navdots')?.children || []], cards = [...ns?.children || []];
-    const upd = () => { const mid = ns.scrollLeft + ns.clientWidth / 2; let bi = 0, bd = 1e9; cards.forEach((c, i) => { const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid); if (d < bd) { bd = d; bi = i; } }); dots.forEach((d, i) => d.classList.toggle('on', i === bi)); };
+    let seen = -1; const upd = e => { const mid = ns.scrollLeft + ns.clientWidth / 2; let bi = 0, bd = 1e9; cards.forEach((c, i) => { const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid); if (d < bd) { bd = d; bi = i; } }); dots.forEach((d, i) => d.classList.toggle('on', i === bi)); if (e && seen >= 0 && seen !== bi) haptic('tick'); seen = bi; };
     if (ns) { ns.addEventListener('scroll', upd, { passive: true }); upd(); } }
   document.body.classList.toggle('has-stage', V3D_IDS.has(id));
   $('#grab').onclick = () => closeSheet();
@@ -276,6 +281,7 @@ function openSheet(id) {
   sheetId = id;
   $('#goal').onclick = () => {
     if (!toggleGoal(id)) { toast(`Tu as déjà ${MAX_GOALS} objectifs`); return; }
+    haptic(store.goals.includes(id) ? 'goal' : 'tick');
     if (store.goals.includes(id)) { const n = document.querySelector('nav [data-nav=goals] svg'); n.classList.remove('beat'); void n.getBoundingClientRect(); n.classList.add('beat'); }
     openSheet(id);
   };
@@ -307,18 +313,18 @@ function muscleChips(id) {
 }
 // Glisser la fiche vers le bas (depuis la poignée, ou depuis le haut du texte) pour revenir au graphe.
 (() => {
-  let y0 = null, dy = 0, on = false, up = false;
+  let y0 = null, dy = 0, on = false, up = false, armed = false;   // armed : assez tirée pour se fermer si on lâche
   const inner = () => $('#sheet-in');
   sheet.addEventListener('touchstart', e => {
     if (e.touches.length !== 1 || e.target.closest('#v3dbox')) { y0 = null; return; }   // sur la 3D, le doigt tourne le modèle
     const onGrab = e.target.closest('#band'), top = (inner()?.scrollTop || 0) <= 0;
-    y0 = onGrab || top ? e.touches[0].clientY : null; dy = 0; on = up = false;
+    y0 = onGrab || top ? e.touches[0].clientY : null; dy = 0; on = up = armed = false;
   }, { passive: true });
   sheet.addEventListener('touchmove', e => {
     if (y0 == null) return;
     const d = e.touches[0].clientY - y0; if (Math.abs(d - dy) > 1) up = d < dy; dy = d;
     if (!on && dy > 6 && (inner()?.scrollTop || 0) <= 0) { on = true; pull.start(); }
-    if (on) { e.preventDefault(); pull.to(Math.max(0, dy)); }   // la fiche suit le doigt dans les deux sens
+    if (on) { e.preventDefault(); pull.to(Math.max(0, dy)); if (armed !== dy > 90) { armed = !armed; haptic(armed ? 'snap' : 'tick'); } }   // la fiche suit le doigt dans les deux sens
     else if (dy < 0) y0 = null;
   }, { passive: false });
   const end = () => {
@@ -344,10 +350,10 @@ function shiftFor(host) {
 async function mount3d(id, hold = false) {
   const host = $('#v3d'); if (!host) { v3d?.stop(); return false; }
   host.addEventListener('muscledetail', e => { v3d?.setShift(e.detail ? shiftFor(host) : 0, e.detail ? (22 + ($('.muscles')?.offsetWidth || 0)) / 2 : 0); $('#v3dbox')?.classList.toggle('detail', !!e.detail); $('#mbtn')?.setAttribute('aria-pressed', !!e.detail); });
-  if ($('#mbtn')) $('#mbtn').onclick = () => v3d?.togglePanel?.();
+  if ($('#mbtn')) $('#mbtn').onclick = () => { haptic('tap'); v3d?.togglePanel?.(); };
   host.addEventListener('musclefocus', e => { document.querySelectorAll('.mus').forEach(b => b.classList.toggle('on', b.dataset.m === e.detail)); });
-  document.querySelectorAll('.mus').forEach(b => { b.onclick = ev => { ev.stopPropagation(); v3d?.focusMuscle(b.dataset.m); }; });
-  try { v3d ||= await import('./viewer3d.js'); return await v3d.show(host, id, hold); } catch (e) { host.hidden = true; return false; }
+  document.querySelectorAll('.mus').forEach(b => { b.onclick = ev => { ev.stopPropagation(); haptic('tick'); v3d?.focusMuscle(b.dataset.m); }; });
+  try { v3d ||= await import('./viewer3d.js'); return await v3d.show(host, id, hold, !calm()); } catch (e) { host.hidden = true; return false; }
 }
 // ---------- La fiche s'ouvre depuis le rond touché, et s'y referme ----------
 let originBox = null, flyer = null;
@@ -460,7 +466,7 @@ const pageBox = (r, dy = 0) => ({ left: r.left, top: r.top - dy, width: r.width,
 // La figure grandit du rond jusqu'à la scène ; le modèle 3D prend le relais sur la même image, puis se met à bouger.
 async function flyIn(id, from, shown) {
   flyer?.remove(); flyer = null;
-  const host = $('#v3d'); if (!from || !host || calm()) { if (host) host.classList.add('soft'); return; }
+  const host = $('#v3d'); if (!from || !host || calm()) { if (host && !host.classList.contains('cont')) host.classList.add('soft'); return; }
   host.classList.add('posed'); iris(from, true);
   const quick = await Promise.race([shown, new Promise(r => setTimeout(r, 140, false))]);
   if (!host.isConnected || selected !== id || !sheet.classList.contains('open')) return;
@@ -562,7 +568,8 @@ function renderSettings() {
       <label class="switch"><input type="checkbox" id="auto" ${store.auto ? 'checked' : ''}><span>Valider automatiquement les prérequis quand j'atteins le niveau ${UNLOCK_LEVEL}</span></label>
     </section>
     <section class="card"><h2>Noms des mouvements</h2><div class="seg" id="lang" role="radiogroup" aria-label="Langue des noms">${[['en', 'English', 'Push-up'], ['fr', 'Français', 'Pompe']].map(([l, n, ex]) => `<button role="radio" data-l="${l}" aria-checked="${namesLang() === l}"><b>${n}</b><small>${ex}</small></button>`).join('')}</div></section>
-    <section class="card"><h2>Accueil</h2><label class="switch"><input type="checkbox" id="next-on" ${nextOff() ? '' : 'checked'}><span>Afficher le prochain palier</span></label></section>
+    <section class="card"><h2>Accueil</h2><label class="switch"><input type="checkbox" id="next-on" ${nextOff() ? '' : 'checked'}><span>Afficher le prochain palier</span></label>
+      <label class="switch"><input type="checkbox" id="haptics" ${hapticsOn() ? 'checked' : ''}><span>Petites vibrations sous le doigt</span></label></section>
     <section class="card"><h2>Sauvegarde</h2>
       <div class="actions"><button class="btn" id="export">Exporter</button><label class="btn ghost file">Importer<input type="file" id="import" accept="application/json" hidden></label></div>
     </section>
@@ -576,6 +583,7 @@ function renderSettings() {
     <section class="card"><h2>Réinitialiser</h2><p>Efface tous les niveaux et objectifs de cet appareil.</p><button class="btn hold" id="reset"><span>Maintenir pour tout effacer</span></button></section>
   </div>`;
   $('#lang').onclick = e => { const l = e.target.closest('[data-l]')?.dataset.l; if (!l || l === namesLang()) return; setNamesLang(l); S.applyNames(); renderSettings(); };
+  $('#haptics').onchange = e => setHaptics(e.target.checked);
   $('#auto').onchange = e => S.setAuto(e.target.checked);
   $('#next-on').onchange = e => { localStorage.setItem(LS_NEXT, e.target.checked ? '1' : '0'); paintNext(); };
   $('#dbg-zoom').onchange = e => { localStorage.setItem('caliskills.dbg', e.target.checked ? '1' : '0'); world?.setDebug(e.target.checked); };

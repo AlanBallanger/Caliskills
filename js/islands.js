@@ -6,8 +6,9 @@ export const PILL_F = 4.6, PILL_H = 8.4;
 //   1. une marge constante (M) autour de chaque skill, et MN autour de son nom ;
 //   2. chaque famille est enveloppée d'une seule courbe tendue (creux de rayon R au moins) ; là où deux enveloppes se croisent, chaque point va au skill le plus proche ;
 //   3. un vide enfermé entre plusieurs familles, ou plus étroit que 2 × SEAM, est partagé entre elles ; pas d'angle sur le bord extérieur ;
-//   4. deux familles qui se touchent partagent une seule et même frontière.
-const M = 5.4, MN = 2.2, R = 90, SEAM = 24, SOFT = 6, BLUR = 26, CLEAR = 3.2, ST = 1;
+//   4. le bord extérieur ignore les creux : c'est l'enveloppe bombée de tous les skills de la catégorie (arcs de rayon ROUND × sa taille), coupée au bord de la catégorie ;
+//   5. deux familles qui se touchent partagent une seule et même frontière.
+const M = 5.4, MN = 2.2, R = 90, SEAM = 24, SOFT = 6, BLUR = 26, CLEAR = 3.2, ROUND = 1.25, ST = 1;
 // largeur du nom, estimée par type de lettre
 export const textW = s => [...s].reduce((t, c) => t + (/[ilj.,' ]/.test(c) ? .28 : /[ftr-]/.test(c) ? .39 : /[mwMW]/.test(c) ? .9 : /[A-Z]/.test(c) ? .69 : .59), 0);
 const pillW = name => Math.max(textW(name), textW(FAMILY_FR[name] || '')) * PILL_F + PILL_H * 1.7;
@@ -55,7 +56,7 @@ export function regionIslands(groups, poly) {
   const w = W, h = H, some = f => { const u = new Uint8Array(N); for (let q = 0; q < N; q++) u[q] = f(q) ? 1 : 0; return u; };
   const grow = (u, r) => { const d = distTo(q => u[q], w, h); return some(q => d[q] <= r); }, shrink = (u, r) => { const d = distTo(q => !u[q], w, h); return some(q => d[q] > r); }, close = (u, r) => shrink(grow(u, r), r);
   let U = new Uint8Array(N); G.forEach(o => { o.env = close(some(q => o.A[q] <= M || o.T[q] <= MN), R); for (let q = 0; q < N; q++) U[q] |= o.env[q]; });
-  U = close(U, SEAM); for (let q = 0; q < N; q++) if (edge[q] > 0) U[q] = 0; U = grow(shrink(U, SOFT), SOFT);
+  U = bulge(close(U, SEAM), w, h); for (let q = 0; q < N; q++) if (edge[q] > 0) U[q] = 0; U = grow(shrink(U, SOFT), SOFT);
   // 2. chaque point va à la famille la plus proche ; -1 = hors de tout îlot
   const near = new Int16Array(N), lab = new Int16Array(N);
   for (let q = 0; q < N; q++) { let k = -1; for (const own of [1, 0]) if (k < 0) for (let b = 0; b < G.length; b++) if ((!own || G[b].env[q]) && (k < 0 || G[b].A[q] < G[k].A[q])) k = b; near[q] = k; lab[q] = U[q] || G[k].D[q] < .7 ? k : -1; }
@@ -88,6 +89,23 @@ export function regionIslands(groups, poly) {
     o.box = best ? best.b : [X[0], Y[0], X[0] + w, Y[0] + h]; placed.push(o.box);
   });
   return G.map(o => ({ ...o.g, box: o.box, area: size(o), loops: o.outer.filter(l => l.ms.length).concat(o.holes).map(l => l.pts) })).sort((a, b) => b.area - a.area);
+}
+// Enveloppe bombée : tout point contenu dans chacun des disques de rayon rho qui couvrent la forme. Aucun creux, et des arcs au lieu de lignes droites.
+function bulge(u, w, h) {
+  const rim = [];   // premières et dernières cases de chaque ligne : elles suffisent à décrire l'enveloppe
+  for (let j = 0; j < h; j++) { let a = -1, b = -1; for (let i = 0; i < w; i++) if (u[j * w + i]) { if (a < 0) a = i; b = i; } if (a >= 0) { rim.push([a, j]); if (b > a) rim.push([b, j]); } }
+  if (rim.length < 3) return u;
+  const turn = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const hull = P => { P = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); const half = Q => { const o = []; for (const p of Q) { while (o.length > 1 && turn(o[o.length - 2], o[o.length - 1], p) <= 0) o.pop(); o.push(p); } o.pop(); return o; }; return half(P).concat(half(P.reverse())); };
+  const far = (P, x, y) => { let d = 0; for (const p of P) d = Math.max(d, (p[0] - x) ** 2 + (p[1] - y) ** 2); return d; };
+  const within = (P, x, y, r2) => { for (const p of P) if ((p[0] - x) ** 2 + (p[1] - y) ** 2 > r2) return false; return true; };
+  const H = hull(rim); let c = [0, 0]; H.forEach(p => { c[0] += p[0] / H.length; c[1] += p[1] / H.length; });
+  for (let n = 1; n < 400; n++) { let f = H[0], d = -1; for (const p of H) { const e = (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2; if (e > d) { d = e; f = p; } } c = [c[0] + (f[0] - c[0]) / (n + 1), c[1] + (f[1] - c[1]) / (n + 1)]; }   // plus petit cercle qui contient tout
+  const small = Math.sqrt(far(H, ...c)), rho = small * ROUND, C = [], m = Math.ceil(rho);
+  for (let y = Math.floor(c[1] - m); y <= c[1] + m; y++) { let a = null, b = null; for (let x = Math.floor(c[0] - m); x <= c[0] + m; x++) if (within(H, x, y, rho * rho)) { if (a === null) a = x; b = x; } if (a !== null) C.push([a, y], [b, y]); }
+  const K = hull(C), v = new Uint8Array(w * h);
+  for (let q = 0; q < v.length; q++) v[q] = u[q] || within(K, q % w, Math.floor(q / w), rho * rho) ? 1 : 0;
+  return v;
 }
 // Morceaux sans skill rendus à la voisine, trous comblés.
 function tidy(lab, near, all, w, h, cell) {

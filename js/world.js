@@ -1,6 +1,6 @@
 // Monde continu : l'accueil et la vue radiale d'une région partagent le même écran.
 // Aller dans une région = zoomer à l'intérieur de sa bulle ; en sortir = dézoomer.
-import { closure, level, totalStats } from './state.js';
+import { closure, level, totalStats, MASTER_LEVEL } from './state.js';
 import { SPOTS, hubMarkup, shown, WHEEL_R, CORE_R } from './hub.js';
 import { HUB_C, NODE_X, radialMarkup, radialPos, radialRegions, regionSize, FIT_RADIUS, RAD_HUB, setNodePos } from './radial.js';
 
@@ -8,7 +8,7 @@ let ZOOM = 2.5;
 const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
-export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit, insets = () => ({ top: 90, bottom: 0 }) }) {
+export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onIsle, onEdit, insets = () => ({ top: 90, bottom: 0 }) }) {
   // La caméra est une transformation CSS posée sur le <svg> entier, pas sur un groupe à l'intérieur : dans le SVG,
   // chaque changement d'échelle ferait remesurer tous les textes, à chaque image. Sans will-change : la carte resterait floue après un zoom.
   host.innerHTML = `<div class="world" id="world" role="group" aria-label="Carte des compétences"><svg id="cam"><g id="hub-layer" class="hub"></g><g id="reg-layer"></g></svg></div>`;
@@ -23,6 +23,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
   const regionCam = rid => { const [ax, ay] = anchor(rid); return { k: ZOOM, x: W / 2 - ZOOM * ax, y: H * .5 - ZOOM * ay }; };
 
   // Éléments à niveau de détail : mis en cache une fois, positions monde recalculées à chaque mise en page.
+  const DPR = Math.min(3, window.devicePixelRatio || 1);
   let lodEls = [], rings = [], rads = [];
   const bounds = q => { const b = [1e9, 1e9, -1e9, -1e9]; for (const [x, y] of q) { if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (x > b[2]) b[2] = x; if (y > b[3]) b[3] = y; } return b; };
   const collectLod = () => {
@@ -150,6 +151,9 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
       // taille minimale à l'écran : les nœuds restent lisibles de loin
       // la taille suit le zoom (plus on s'éloigne, plus les skills rapetissent) ; seul un plancher de 5 px évite qu'ils disparaissent
       const g = Math.round(Math.max(1, 5 / (e.rad * NODE_X * sk)) * NODE_X * e.sc * 1000) / 1000;
+      // image légère tant que le rond est petit à l'écran, image complète ensuite (chargée avant d'être posée : pas de clignotement)
+      const px = e.rad * NODE_X * sk * 2 * DPR, full = px > (e.full ? 80 : 95);
+      if (full !== !!e.full) { e.full = full; const im = e.img ??= e.el.querySelector('.pic image'); if (im) { const src = `./assets/muscle/${full ? 'icons' : 'mini'}/${e.skill}.webp`, pre = new Image(); pre.src = src; pre.decode().then(() => { if (e.full === full) im.setAttribute('href', src); }).catch(() => {}); } }
       if (g !== e.g) { e.g = g; const tf = `translate(${e.x} ${e.y}) scale(${g})`; e.el.setAttribute('transform', tf); e.tag?.setAttribute('transform', tf); }
     }
     watch(performance.now()); before = pills; pills = []; busy = [];
@@ -176,9 +180,20 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
       if (g._lc !== lc) { g._lc = lc; g.classList.toggle('lblc', lc); }
       if (g._lm !== lm) { g._lm = lm; g.classList.toggle('lblm', lm); }
     });
+    whereAmI();
     const z = r >= 1.4 ? 'near' : 'mid', fa = far ? '1' : '0';
     if (z !== lastZoom) { lastZoom = z; svg.dataset.zoom = z; }
     if (fa !== lastFar) { lastFar = fa; svg.dataset.far = fa; }
+  }
+  // Sous-catégorie regardée : celle du centre de l'écran, dès qu'elle le remplit à peu près (seuils d'entrée et de sortie distincts, pour ne pas clignoter).
+  let cur = null;
+  function whereAmI() {
+    let e = null;
+    if (st.rid && st.mode === 'region') {
+      const sk = st.k * localScale(), at = isleAt(W / 2, topPx() + (H - topPx()) / 2, st.rid) || (cur?.rid === st.rid ? cur : null);
+      if (at) { const fit = Math.min((W - 20) / (at.bb[2] - at.bb[0]), (H - topPx() - 24) / (at.bb[3] - at.bb[1])); if (sk > fit * (cur ? .62 : .75)) e = at; }
+    }
+    if (e?.el !== cur?.el) { cur = e; onIsle?.(e && { name: e.el.dataset.fam, ids: e.el.dataset.ids.split(',') }); }
   }
   // une seule mise à jour par image, même si les gestes en demandent plus
   let pend = 0; const schedule = () => { if (!pend) pend = requestAnimationFrame(() => { pend = 0; apply(); }); };
@@ -310,7 +325,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
       const a = e.dataset.a, b = e.dataset.b;
       e.classList.toggle('dim', !!on && !(on.has(a) && on.has(b)));
       e.classList.toggle('hot', !!on && on.has(a) && on.has(b));
-      e.classList.toggle('done', level(a) >= 2);
+      e.classList.toggle('done', level(a) >= MASTER_LEVEL && level(b) >= MASTER_LEVEL);
     });
   }
   // Recentre la carte sur un nœud, dans la partie de l'écran que la fiche ne recouvre pas.

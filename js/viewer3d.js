@@ -149,12 +149,13 @@ async function init() {
 
 // Agrès : un groupe par type, affiché selon le mouvement.
 function buildProps() {
-  const root = new THREE.Group();
-  const wood = new THREE.MeshStandardMaterial({ color: 0x34496f, roughness: .6 });
+  const root = new THREE.Group(); root.userData.fade = [];
+  const wood = new THREE.MeshStandardMaterial({ color: 0x34496f, roughness: .6, transparent: true });
   // mur : translucide, pour ne jamais cacher le corps quand il passe devant la caméra
   const glass = new THREE.MeshStandardMaterial({ color: 0x8fb0e6, roughness: .5, transparent: true, opacity: .2, depthWrite: false, side: THREE.DoubleSide });
-  const metal = new THREE.MeshStandardMaterial({ color: 0x93a0b8, roughness: .26, metalness: 1 });
-  const band = new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: .6 });
+  const metal = new THREE.MeshStandardMaterial({ color: 0x93a0b8, roughness: .26, metalness: 1, transparent: true });
+  const band = new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: .6, transparent: true });
+  root.userData.fade = [wood, glass, metal, band].map(m => [m, m.opacity]);
   for (const [name, parts] of Object.entries(PROPS)) {
     const g = new THREE.Group(); g.name = name; g.visible = false;
     for (const p of parts) {
@@ -206,6 +207,7 @@ function buildProps() {
   }
   return root;
 }
+const fadeProps = (S, o) => S.props.userData.fade.forEach(([m, full]) => { m.opacity = full * o; });
 const showProp = (S, name) => { const on = new Set(String(name || '').split('+')); S.props.children.forEach(g => { g.visible = on.has(g.name); }); };   // « a+b » : plusieurs accessoires
 // anneaux « aux mains » : chaque anneau se pose autour de la main, sa sangle monte jusqu'au plafond
 const _hp = new THREE.Vector3(), _hq = new THREE.Vector3();
@@ -244,12 +246,12 @@ function followLinks(S) {
     else if (m.userData.at) { spot(S, m.userData.at[0], _hp); const o = m.userData.at[1] || [0, 0, 0]; m.position.set(_hp.x + o[0], _hp.y + o[1], _hp.z + o[2]); }
   }
 }
-function followHands(S) {
-  gripPole(S); followLinks(S);
+function followHands(S, soft) {   // soft : entre deux figures, les mains ne sont pas forcées, les accessoires suivent seulement
+  if (!soft) gripPole(S); followLinks(S);
   const wg = S.props.children.find(o => o.visible && o.name === 'wheelH');
   if (wg) { spot(S, 'hand_r', _hp); spot(S, 'hand_l', _hq); if (Math.abs(_hp.y - _hq.y) > .15) _hq.copy(_hp); wg.position.set((_hp.x + _hq.x) / 2, S.props.children.some(o => o.visible && o.name === 'ramp') ? (_hp.y + _hq.y) / 2 : .09, (_hp.z + _hq.z) / 2); }
   const g = S.props.children.find(o => o.visible && ['ringsH', 'ringsT', 'ringH1'].includes(o.name)); if (!g) return;
-  curlFingers(S); S.model.updateMatrixWorld(true);
+  if (!soft) curlFingers(S); S.model.updateMatrixWorld(true);
   g.traverse(h => {
     if (!h.userData.side) return;
     // point de prise : entre le poignet et les articulations des doigts
@@ -422,6 +424,28 @@ export function snapshot() {
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (d[(j * w + i) * 4 + 3] > 40) { x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j); }
   return { canvas: c, view: src, box: x1 < 0 ? [0, 0, 1, 1] : [x0 / w, y0 / h, (x1 + 1 - x0) / w, (y1 + 1 - y0) / h] };
 }
+// Passage d'une figure à l'autre : le corps glisse de la pose affichée vers la première pose de la suivante, avec la caméra et les couleurs.
+const GLIDE = .75;
+function capture(S) {   // tout ce qui est à l'écran à cet instant
+  const q = {}; for (const [n, b] of Object.entries(S.bones)) q[n] = b.quaternion.clone();
+  return { q, root: S.bones.root.position.clone(), yaw: S.yaw + (S.touched ? 0 : Math.sin(S.time * .4) * .6), pitch: S.pitch, zoom: S.zoom, shift: S.shift, focus: S.focus?.clone(), span: S.span, prop: S.cur.mv.prop || '', ink: S.data.slice(), t: 0 };
+}
+function glide(S, dt) {
+  const g = S.glide; g.t = Math.min(1, g.t + dt / GLIDE); const u = g.t, e = u * u * u * (u * (u * 6 - 15) + 10), same = g.prop === (S.cur.mv.prop || '');
+  // pose d'arrivée, mains comprises
+  Object.values(S.bones).forEach(b => b.quaternion.identity()); S.bones.root.position.copy(S.restRoot);
+  if (S.cur.clipData) applyClip(S, S.cur.clipData, clock(S.cur.mv, S.cur.clipData, 0).t); else applyPose(S, S.meta.poses[S.cur.mv.pose]);
+  showProp(S, S.cur.mv.prop); S.model.updateMatrixWorld(true); followHands(S);
+  for (const [n, b] of Object.entries(S.bones)) b.quaternion.slerpQuaternions(g.q[n], _q.copy(b.quaternion), e);
+  S.bones.root.position.lerpVectors(g.root, _p2.copy(S.bones.root.position), e);
+  // l'ancien agrès s'efface, puis le nouveau apparaît ; le même agrès reste en place
+  if (!same) { showProp(S, u < .4 ? g.prop : S.cur.mv.prop); fadeProps(S, u < .4 ? 1 - u / .4 : (u - .4) / .6); }
+  S.model.updateMatrixWorld(true); followHands(S, true);
+  const turn = Math.atan2(Math.sin(g.to - g.yaw), Math.cos(g.to - g.yaw)); if (!S.touched) S.yaw = g.yaw + turn * e; S.pitch = g.pitch + (PITCH - g.pitch) * e;
+  for (let i = 0; i < S.data.length; i++) S.data[i] = g.ink[i] + (g.goal[i] - g.ink[i]) * e; S.palette.needsUpdate = true;
+  if (u === 1) { S.glide = null; fadeProps(S, 1); }
+}
+const _p2 = new THREE.Vector3();
 // Le mouvement démarre en douceur une fois la figure arrivée.
 export const release = () => { if (st) st.hold = false; };
 const FOCUS_BONES = ['head', 'pelvis', 'hand_r', 'hand_l', 'foot_r', 'foot_l'];
@@ -429,11 +453,13 @@ const PITCH = .17;
 function frame(now) {
   if (!st.host || !st.cur) return;
   // horloge propre à la scène : arrêtée pendant l'ouverture, puis elle accélère jusqu'à la vitesse normale
-  const dt = Math.min(.1, Math.max(0, (now - st.t0) / 1000)); st.t0 = now;
-  if (!st.hold) { st.rate = Math.min(1, st.rate + dt / .7); st.time += dt * st.rate; }
+  const dt = Math.min(.1, Math.max(0, (now - st.t0) / 1000)), gliding = !!st.glide; st.t0 = now;
+  if (st.glide) glide(st, dt);
+  else if (!st.hold) { st.rate = Math.min(1, st.rate + dt / .7); st.time += dt * st.rate; }
   const m = st.cur, t = st.time;
-  if (m.clipData) { const c = clock(m.mv, m.clipData, t); applyClip(st, m.clipData, c.t); fadeTo(st.renderer.domElement, c.o); } else fadeTo(st.renderer.domElement, 1);   // même départ que l'icône
-  st.model.updateMatrixWorld(true); followHands(st);
+  if (gliding) fadeTo(st.renderer.domElement, 1);
+  else if (m.clipData) { const c = clock(m.mv, m.clipData, t); applyClip(st, m.clipData, c.t); fadeTo(st.renderer.domElement, c.o); } else fadeTo(st.renderer.domElement, 1);   // même départ que l'icône
+  if (!gliding) { st.model.updateMatrixWorld(true); followHands(st); }
   // La caméra vise le centre du corps (tête, bassin, mains, pieds) ; légèrement amortie pour ne pas trembler.
   st.model.updateMatrixWorld(true);
   const box = new THREE.Box3();
@@ -442,7 +468,7 @@ function frame(now) {
   const hd = st.bones.head.getWorldPosition(new THREE.Vector3()), up = hd.clone().sub(st.bones.neck_01.getWorldPosition(new THREE.Vector3())).normalize(); box.expandByPoint(hd.addScaledVector(up, .24));
   const pv = box.getCenter(new THREE.Vector3());
   const span = box.max.y - box.min.y + .24;   // hauteur à cadrer (debout ou couché)
-  if (!st.focus) { st.focus = pv.clone(); st.span = span; } else { st.focus.lerp(pv, .12); st.span += (span - st.span) * .12; }
+  if (!st.focus) { st.focus = pv.clone(); st.span = span; } else { const k = gliding ? .3 : .12; st.focus.lerp(pv, k); st.span += (span - st.span) * k; }
   const fx = st.focus.x, fy = Math.max(.3, st.focus.y), fz = st.focus.z;
   let lx = fx, ly = fy, lz = fz;
   if (st.mf) {
@@ -488,14 +514,17 @@ export function togglePanel() {
   s.panel = !s.panel; s.host.dispatchEvent(new CustomEvent('muscledetail', { detail: s.panel }));
   if (!s.panel) { if (s.mf) focusMuscle(null); paint(s, s.id, true); }
 }
-export async function show(host, id, hold = false) {
+export async function show(host, id, hold = false, smooth = false) {
   const mv = MOVE3D[id]; if (!mv) return false;
-  host.classList.add('loading');
+  // une figure est déjà à l'écran : elle passe tout de suite dans la nouvelle fiche et continue de bouger pendant le chargement
+  const on = smooth && !hold && st?.raf && st.cur && st.host, turn = st ? st.turn = (st.turn || 0) + 1 : 0;
+  if (on) { host.classList.add('cont'); host.classList.remove('loading'); st.host = host; host.appendChild(st.renderer.domElement); resize(); } else host.classList.add('loading');
   let s;
   try { s = await init(); } catch (e) { console.warn('3D indisponible', e); host.hidden = true; return false; }
   const clipData = mv.clip ? await loadClip(mv.clip).catch(() => null) : null;
-  if (!host.isConnected) return false;
-  cancelAnimationFrame(s.raf);
+  if (!host.isConnected || (turn && s.turn !== turn)) return false;
+  const was = on ? capture(s) : null, again = on && s.id === id;
+  cancelAnimationFrame(s.raf); s.glide = null; fadeProps(s, 1);
   Object.values(s.bones).forEach(b => b.quaternion.identity());
   s.bones.root.position.copy(s.restRoot);
   if (mv.pose) applyPose(s, s.meta.poses[mv.pose]);
@@ -506,6 +535,10 @@ export async function show(host, id, hold = false) {
   host.appendChild(s.renderer.domElement);
   s.renderer.domElement.className = 'v3d-canvas';
   resize();
+  if (was) {
+    Object.assign(s, { zoom: was.zoom, shift: was.shift, focus: was.focus || null, span: was.span });
+    if (!again) { s.glide = { ...was, to: s.yaw, goal: s.data.slice() }; s.data.set(was.ink); s.yaw = was.yaw; s.pitch = was.pitch; }
+  }
   if (!host._bound) {
     host._bound = true;
     new ResizeObserver(() => resize()).observe(host);
@@ -534,7 +567,7 @@ export async function show(host, id, hold = false) {
     };
     host.addEventListener('pointerup', end); host.addEventListener('pointercancel', end);
   }
-  s.hold = hold; s.time = 0; s.rate = hold ? 0 : .3; s.t0 = performance.now();
+  s.hold = hold; if (!again) { s.time = 0; s.rate = hold ? 0 : .3; } s.t0 = performance.now();
   frame(s.t0);   // première image tout de suite
   host.classList.remove('loading');
   return true;
