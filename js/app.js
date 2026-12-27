@@ -341,7 +341,7 @@ function shiftFor(host) {
 }
 async function mount3d(id, hold = false) {
   const host = $('#v3d'); if (!host) { v3d?.stop(); return false; }
-  host.addEventListener('muscledetail', e => { const box = $('#v3dbox'); if (e.detail) box?.style.setProperty('--shift', shiftFor(host) + 'px'); box?.classList.toggle('detail', !!e.detail); $('#mbtn')?.setAttribute('aria-pressed', !!e.detail); });
+  host.addEventListener('muscledetail', e => { v3d?.setShift(e.detail ? shiftFor(host) : 0, e.detail ? (28 + ($('.muscles')?.offsetWidth || 0)) / 2 : 0); $('#v3dbox')?.classList.toggle('detail', !!e.detail); $('#mbtn')?.setAttribute('aria-pressed', !!e.detail); });
   if ($('#mbtn')) $('#mbtn').onclick = () => v3d?.togglePanel?.();
   host.addEventListener('musclefocus', e => { document.querySelectorAll('.mus').forEach(b => b.classList.toggle('on', b.dataset.m === e.detail)); });
   document.querySelectorAll('.mus').forEach(b => { b.onclick = ev => { ev.stopPropagation(); v3d?.focusMuscle(b.dataset.m); }; });

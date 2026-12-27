@@ -109,7 +109,7 @@ function studio(renderer) {
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1;
   return tex;
 }
-const aim = (S, yaw) => { S.rigL.rotation.y = yaw; S.scene.environmentRotation.set(0, yaw, 0); };
+const aim = (S, yaw, tilt = 0) => { S.rigL.rotation.set(-tilt, yaw, 0, 'YXZ'); S.scene.environmentRotation.set(0, yaw, 0); };
 
 async function init() {
   if (st) return st;
@@ -306,17 +306,59 @@ function muscleCentre(S) {
   for (const i of m.sample) { S.mesh.getVertexPosition(i, _v); _v.applyMatrix4(S.mesh.matrixWorld); m.c.add(_v); }
   m.c.divideScalar(m.sample.length || 1);
 }
+// Angle d'où un muscle se voit le mieux, pour chaque direction possible (tout autour, du dessous au dessus) et à trois moments du
+// mouvement : on additionne les facettes du muscle tournées vers la caméra et que rien du corps ne cache (profondeur sur une petite grille).
+const PITCHES = [-1.25, -.85, -.45, -.1, .17, .5, .85, 1.25], YAWS = 16, GRID = 60, SPAN = 2.4;
+function facets(S, cells, K = 260) {   // facettes du muscle tirées régulièrement selon leur surface
+  const geo = S.mesh.geometry, ix = geo.index, pos = geo.attributes.position, n = (ix ? ix.count : pos.count) / 3, at = i => ix ? ix.getX(i) : i, all = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  let sum = 0;
+  for (let t = 0; t < n; t++) { const i = at(t * 3); if (cells && !cells.has(S.vCell[i])) continue; const j = at(t * 3 + 1), k = at(t * 3 + 2); a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, j).sub(a); c.fromBufferAttribute(pos, k).sub(a); sum += b.cross(c).length(); all.push([i, j, k, sum]); }
+  const out = []; let q = 0; for (const f of all) if (f[3] >= (q + .5) / K * sum) { out.push(f); while (f[3] >= (q + .5) / K * sum) q++; f[4] = q; }
+  let prev = 0; for (const f of out) { const w = f[4] - prev; prev = f[4]; f[4] = w; }
+  return out;
+}
+function bestView(S, cells) {
+  const skin = S.skinF ||= facets(S, null, 4200), clip = S.cur.clipData, F = facets(S, cells), score = new Float64Array(YAWS * PITCHES.length), depth = new Float32Array(GRID * GRID);
+  const body = [], fac = [], vp = i => S.mesh.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(S.mesh.matrixWorld);
+  for (const ph of clip ? [.08, .3, .52] : [0]) {
+    if (clip) { applyClip(S, clip, clip.duration * ph); S.model.updateMatrixWorld(true); }
+    followHands(S); S.model.updateMatrixWorld(true);
+    const c = new THREE.Vector3(); body.length = fac.length = 0;
+    for (const [i, j, k] of skin) { if (cells.has(S.vCell[i])) continue; const v = vp(i).add(vp(j)).add(vp(k)).divideScalar(3); body.push(v); c.add(v); }
+    c.divideScalar(body.length); body.forEach(v => v.sub(c));
+    for (const [i, j, k, , w] of F) { const a = vp(i), b = vp(j), d = vp(k), m = a.clone().add(b).add(d).divideScalar(3).sub(c); fac.push([m, b.sub(a).cross(d.sub(a)).normalize(), w]); }
+    for (let v = 0; v < score.length; v++) {
+      const a = (v % YAWS) / YAWS * 2 * Math.PI, e = PITCHES[Math.floor(v / YAWS)], sa = Math.sin(a), ca = Math.cos(a), se = Math.sin(e), ce = Math.cos(e);
+      const cell = p => { const i = Math.round(((p.x * ca - p.z * sa) / SPAN + .5) * GRID), j = Math.round(((p.y * ce - (p.x * sa + p.z * ca) * se) / SPAN + .5) * GRID); return i < 0 || j < 0 || i >= GRID || j >= GRID ? -1 : j * GRID + i; };
+      const away = p => (p.x * sa + p.z * ca) * ce + p.y * se;
+      depth.fill(-9);
+      for (const p of body) { const g = cell(p); if (g >= 0) depth[g] = Math.max(depth[g], away(p)); }
+      for (const [p, nrm, w] of fac) { const f = away(nrm); if (f < .15) continue; const g = cell(p); if (g < 0 || depth[g] > away(p) + .015) continue; score[v] += f * w; }
+    }
+  }
+  // à visibilité proche, on préfère l'angle qui fait le moins tourner et le moins basculer la caméra
+  let best = -1, view = { yaw: S.yaw, pitch: PITCH };
+  score.forEach((s, v) => {
+    const a = (v % YAWS) / YAWS * 2 * Math.PI, e = PITCHES[Math.floor(v / YAWS)], turn = Math.abs(Math.atan2(Math.sin(a - S.yaw), Math.cos(a - S.yaw)));
+    const k = s * (1 - .1 * turn / Math.PI) * (1 - .12 * Math.abs(e - PITCH));
+    if (k > best) { best = k; view = { yaw: a, pitch: e }; }
+  });
+  return view;
+}
+// Décalage de l'image vers la droite, en pixels : figure entière, puis gros plan sur un muscle.
+export const setShift = (whole, close) => { if (st) st.shiftT = [whole, close]; };
 // Met un muscle en avant (même touche = le relâcher) : la caméra tourne vers lui, zoome et il scintille.
 export function focusMuscle(key) {
   const S = st; if (!S || !S.host) return;
-  if (!key || (S.mf && S.mf.key === key)) { S.mf = null; S.zoomT = 1; paint(S, S.id, true); S.host.dispatchEvent(new CustomEvent('musclefocus', { detail: null })); return; }
+  if (!key || (S.mf && S.mf.key === key)) { S.mf = null; S.zoomT = 1; S.pitchT = PITCH; paint(S, S.id, true); S.host.dispatchEvent(new CustomEvent('musclefocus', { detail: null })); return; }
   const cells = new Set();
   for (const g of GROUPS_OF[key] || []) for (const c of S.meta.groups[g] || []) cells.add(c);
   for (const p of S.meta.patches) if ([p.covering, ...p.deep].some(x => cells.has(x))) cells.add(p.cell);
   const idx = []; for (let i = 0; i < S.vCell.length; i++) if (cells.has(S.vCell[i])) idx.push(i);
   const step = Math.max(1, Math.floor(idx.length / 300)), sample = idx.filter((_, i) => i % step === 0);
-  S.mf = { key, cells, sample, c: new THREE.Vector3(), free: false, n: 0 };
-  S.touched = true; S.zoomT = 1.8;
+  if (!S.touched) { S.yaw += Math.sin(S.time * .4) * .6; S.touched = true; }
+  S.mf = { key, cells, sample, c: new THREE.Vector3(), free: false, n: 0, view: bestView(S, cells) };
+  S.pitchT = null; S.zoomT = 1.8;
   S.host.dispatchEvent(new CustomEvent('musclefocus', { detail: key }));
 }
 // Prépare tout avant la première fiche : modèle, textures et programmes de la carte graphique.
@@ -363,18 +405,20 @@ function frame(now) {
   let lx = fx, ly = fy, lz = fz;
   if (st.mf) {
     if (st.mf.n++ % 3 === 0) muscleCentre(st);
-    const c = st.mf.c, dx = c.x - fx, dz = c.z - fz;
-    if (!st.mf.free && Math.hypot(dx, dz) > .06) { let d = Math.atan2(dx, dz) - st.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); st.yaw += d * .09; }
-    lx = fx + (c.x - fx) * .6; ly = fy + (c.y - fy) * .75; lz = fz + (c.z - fz) * .6;
-  }
+    const c = st.mf.c, w = st.mf.view;
+    if (!st.mf.free) { const d = Math.atan2(Math.sin(w.yaw - st.yaw), Math.cos(w.yaw - st.yaw)); st.yaw += d * .09; st.pitch += (w.pitch - st.pitch) * .09; }
+    lx = fx + (c.x - fx) * .85; ly = fy + (c.y - fy) * .85; lz = fz + (c.z - fz) * .85;
+  } else if (st.pitchT != null) { st.pitch += (st.pitchT - st.pitch) * .1; if (Math.abs(st.pitchT - st.pitch) < .005) st.pitchT = null; }   // muscle relâché : la caméra revient à hauteur
   st.zoom += (st.zoomT - st.zoom) * .14;
   pulse(st, t);
   const a = st.yaw + (st.touched ? 0 : Math.sin(t * .4) * .6), r = 2.55 * Math.max(1, 1.15 / st.camera.aspect, st.span / 1.26) / st.zoom;
-  // hauteur de la caméra : réglable au doigt, sans passer sous le sol
-  const el = Math.max(st.pitch, Math.asin(Math.max(-1, Math.min(0, (.08 - ly) / r))));
+  // hauteur de la caméra : réglable au doigt ; elle ne passe sous le sol que pour montrer un muscle
+  const el = st.mf || st.pitchT != null ? st.pitch : Math.max(st.pitch, Math.asin(Math.max(-1, Math.min(0, (.08 - ly) / r))));
   st.camera.position.set(lx + Math.sin(a) * Math.cos(el) * r, ly + Math.sin(el) * r, lz + Math.cos(a) * Math.cos(el) * r);
   st.camera.lookAt(lx, ly, lz);
-  aim(st, a);
+  st.shift += (st.shiftT[st.mf ? 1 : 0] - st.shift) * .16;
+  if (Math.abs(st.shift) > .3) { const w = st.host.clientWidth, h = st.host.clientHeight; st.camera.setViewOffset(w, h, -st.shift, 0, w, h); } else if (st.camera.view?.enabled) st.camera.clearViewOffset();
+  aim(st, a, st.mf || st.pitchT != null ? el - PITCH : 0);
   st.renderer.render(st.scene, st.camera);
   st.raf = requestAnimationFrame(frame);
   adapt(now);
@@ -416,7 +460,7 @@ export async function show(host, id, hold = false) {
   showProp(s, mv.prop);
   s.id = id; s.panel = false; s.mf = null; s.zoom = s.zoomT = 1; paint(s, id, true);
   host.dispatchEvent(new CustomEvent('muscledetail', { detail: false }));
-  s.focus = null; s.cur = { clipData }; s.host = host; s.touched = false; s.yaw = mv.yaw ?? 1; s.pitch = PITCH;
+  s.focus = null; s.cur = { clipData }; s.host = host; s.touched = false; s.yaw = mv.yaw ?? 1; s.pitch = PITCH; s.pitchT = null; s.shift = 0; s.shiftT = [0, 0]; s.camera.clearViewOffset();
   host.appendChild(s.renderer.domElement);
   s.renderer.domElement.className = 'v3d-canvas';
   resize();
@@ -432,7 +476,7 @@ export async function show(host, id, hold = false) {
     });
     host.addEventListener('pointermove', e => {
       const p = ptr.get(e.pointerId); if (!p) return;
-      if (ptr.size === 1) { const dx = e.clientX - p.x, dy = e.clientY - p.y; moved += Math.abs(dx) + Math.abs(dy); s.yaw -= dx * .012; s.pitch = Math.max(-.5, Math.min(1.35, s.pitch + dy * .009)); if (s.mf && moved > 8) s.mf.free = true; p.x = e.clientX; p.y = e.clientY; }
+      if (ptr.size === 1) { const dx = e.clientX - p.x, dy = e.clientY - p.y; moved += Math.abs(dx) + Math.abs(dy); s.yaw -= dx * .012; s.pitchT = null; s.pitch = Math.max(s.mf ? -1.35 : -.5, Math.min(1.35, s.pitch + dy * .009)); if (s.mf && moved > 8) s.mf.free = true; p.x = e.clientX; p.y = e.clientY; }
       else if (ptr.size === 2) {
         p.x = e.clientX; p.y = e.clientY; const [a, b] = [...ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
         if (pinch) { s.zoomT = Math.min(3.2, Math.max(.8, s.zoomT * d / pinch)); s.zoom = s.zoomT; }

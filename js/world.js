@@ -57,9 +57,14 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
         for (let yy = y0; yy <= B - h; yy += 8) try1(yy); for (let yy = y0 - 8; yy >= T; yy -= 8) try1(yy);
         if (best) {
           x = best.x; y = best.y;
-          if (best.miss) { const s = Math.max(.6, 1 - best.miss / w); g = Math.round(g * s * 100) / 100; x = Math.max(L, Math.min(R - w * s, (best.lo + best.hi - w * s) / 2)); }   // petit bout d'îlot : étiquette réduite
+          if (best.miss) { const s = Math.max(.7, 1 - best.miss / w); g = Math.round(g * s * 100) / 100; x = Math.max(L, Math.min(R - w * s, (best.lo + best.hi - w * s) / 2)); }   // petit bout d'îlot : étiquette réduite
         }
       }
+    }
+    // étiquettes voisines : on s'écarte juste assez pour ne pas se recouvrir
+    if (e.rid === st.rid) {
+      const pw = e.pw * g * sk, ph = e.ph * g * sk, clash = yy => pills.some(p => x < p[2] + 3 && x + pw > p[0] - 3 && yy < p[3] + 3 && yy + ph > p[1] - 3);
+      if (clash(y)) for (let d = 3; d <= 45; d += 3) { if (!clash(y + d)) { y += d; break; } if (!clash(y - d)) { y -= d; break; } }
     }
     if (e.rid === st.rid) pills.push([x, y, x + e.pw * g * sk, y + e.ph * g * sk]);
     // position dans l'îlot ; un grand saut (l'îlot visible change de forme) se fait en glissant
@@ -109,7 +114,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
       const o = smooth((k - e.thr) / Math.max(.3, e.thr * .18)), v = o >= .02 && (!e.na || e.na.on || (e.nb && e.nb.on));
       show(e, v); if (!v) continue;
       // étiquette d'îlot : elle suit le zoom, mais reste entre 9,5 et 14,5 px à l'écran
-      if (e.pill) { const px = e.pill * sk, g = Math.round(Math.max(9.5, Math.min(14.5, px)) / px * 100) / 100; placePill(e, g, sk); }
+      if (e.pill) { const px = e.pill * sk, g = Math.round(Math.max(12.5, Math.min(17, px)) / px * 100) / 100; placePill(e, g, sk); }
       const oq = Math.round(o * 50) / 50;
       if (oq !== e.o) { e.o = oq; e.el.style.setProperty('--lod', oq); e.el.classList.toggle('off', oq < .12); }
     }
