@@ -284,6 +284,15 @@ function applyClip(S, clip, t) {
   const r = clip.rootTranslation; curve(_o, r[e], r[f], r[n], r[m], 3);
   S.bones.root.position.set(S.restRoot.x + _o[0], S.restRoot.y + _o[1], S.restRoot.z + _o[2]);
 }
+// Négative : seule la descente est jouée (phases neg = [haut, bas] de l'animation), pause en bas, fondu, puis on repart d'en haut.
+const NEG = { top: .7, down: 3.6, low: .5, fade: .28 };
+export const START = mv => mv.neg ? (mv.neg[0] + (mv.neg[1] - mv.neg[0]) * .45) % 1 : .45;   // instant montré par l'icône et au départ
+function clock(mv, clip, t) {
+  const d = clip.duration; if (!mv.neg) return { t: (t + d * .45) % d, o: 1 };
+  const { top, down, low, fade } = NEG, T = top + down + low + fade, x = (t + top + down * .45) % T, u = Math.max(0, Math.min(1, (x - top) / down));
+  return { t: (mv.neg[0] + (mv.neg[1] - mv.neg[0]) * u) % 1 * d, o: Math.max(0, Math.min(1, x / fade, (T - x) / fade)) };
+}
+const fadeTo = (el, o) => { const v = o < 1 ? o.toFixed(2) : ''; if (el.style.opacity !== v) el.style.opacity = v; };
 function applyPose(S, pose) {
   for (const [j, q] of Object.entries(pose.rotations)) S.bones[j]?.quaternion.fromArray(q);
   S.bones.root.position.set(S.restRoot.x + pose.rootTranslation[0], S.restRoot.y + pose.rootTranslation[1], S.restRoot.z + pose.rootTranslation[2]);
@@ -398,7 +407,7 @@ function frame(now) {
   const dt = Math.min(.1, Math.max(0, (now - st.t0) / 1000)); st.t0 = now;
   if (!st.hold) { st.rate = Math.min(1, st.rate + dt / .7); st.time += dt * st.rate; }
   const m = st.cur, t = st.time;
-  if (m.clipData) applyClip(st, m.clipData, (t + m.clipData.duration * .45) % m.clipData.duration);   // même départ que l'icône
+  if (m.clipData) { const c = clock(m.mv, m.clipData, t); applyClip(st, m.clipData, c.t); fadeTo(st.renderer.domElement, c.o); } else fadeTo(st.renderer.domElement, 1);   // même départ que l'icône
   st.model.updateMatrixWorld(true); followHands(st);
   // La caméra vise le centre du corps (tête, bassin, mains, pieds) ; légèrement amortie pour ne pas trembler.
   st.model.updateMatrixWorld(true);
@@ -468,7 +477,7 @@ export async function show(host, id, hold = false) {
   showProp(s, mv.prop);
   s.id = id; s.panel = false; s.mf = null; s.zoom = s.zoomT = 1; paint(s, id, true);
   host.dispatchEvent(new CustomEvent('muscledetail', { detail: false }));
-  s.focus = null; s.cur = { clipData }; s.host = host; s.touched = false; s.yaw = mv.yaw ?? 1; s.pitch = PITCH; s.pitchT = null; s.shift = 0; s.shiftT = [0, 0]; s.camera.clearViewOffset();
+  s.focus = null; s.cur = { clipData, mv }; s.host = host; s.touched = false; s.yaw = mv.yaw ?? 1; s.pitch = PITCH; s.pitchT = null; s.shift = 0; s.shiftT = [0, 0]; s.camera.clearViewOffset();
   host.appendChild(s.renderer.domElement);
   s.renderer.domElement.className = 'v3d-canvas';
   resize();
@@ -537,7 +546,7 @@ export async function minis(list) {
     const quick = now - before < 24; before = now;
     for (let i = 0; i < Math.min(quick ? 2 : 1, seen.length); i++) {   // une ou deux cartes par image selon la fluidité
       const m = seen[k++ % seen.length]; if (!m.dist) miniFrame(S, m);
-      miniPose(S, m, m.clip ? now / 1000 + m.clip.duration * .45 : 0); paint(S, m.id, true);
+      const ck = m.clip ? clock(m.mv, m.clip, now / 1000) : { t: 0, o: 1 }; fadeTo(m.canvas, ck.o); miniPose(S, m, ck.t); paint(S, m.id, true);
       const css = m.canvas.clientWidth, R = S.renderer; R.setSize(css, css, false);
       const c = miniBox(S, m).at; m.at ? m.at.lerp(c, .3) : m.at = c; cam.position.copy(m.at).addScaledVector(m.axes[2], m.dist); cam.lookAt(m.at); aim(S, m.yaw); R.render(S.scene, cam);
       const src = R.domElement; if (m.canvas.width !== src.width) m.canvas.width = m.canvas.height = src.width;
