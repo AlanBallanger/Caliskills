@@ -61,7 +61,7 @@ const BASE = [
   [/^planche$/, 'Maintien du corps à l’horizontale, en suspension sur les mains, bras tendus et corps entièrement aligné : une référence de la force de poussée.'],
   [/^forearm-planche$/, 'Planche tenue sur les avant-bras posés au sol : le corps reste horizontal, ce qui change l’appui et le placement des épaules.'],
   [/^one-arm.*planche$/, 'Planche tenue sur un seul bras : l’équilibre se fait en corrigeant avec les épaules et les jambes.'],
-  [/^van-gelder$/, 'Élément avancé de planche, tenu ou enchaîné en contrôlant le passage des épaules au-dessus des mains.'],
+  [/^van-gelder$/, 'Aux anneaux, bras tendus et corps toujours à l’horizontale : de la planche, on descend en back lever, puis on remonte en maltese.'],
   [/^maltese(-straddle)?$/, 'Position tenue sur les mains, bras tendus écartés sur les côtés, corps à l’horizontale : un des équilibres les plus durs de la gymnastique.'],
   [/planche-push-up|planche-pelican/, 'Pompe réalisée en position de planche : on fléchit les bras sans poser les pieds, le corps restant à l’horizontale.'],
   [/ring-planche/, 'Planche tenue aux anneaux : l’instabilité des anneaux demande un gainage et un contrôle des épaules beaucoup plus fins.'],
