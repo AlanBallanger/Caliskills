@@ -522,16 +522,17 @@ function frame(now) {
   st.zoom += (st.zoomT - st.zoom) * .14;
   pulse(st, t);
   const [spin, near] = fete(st, dt), a = st.yaw + spin + (st.touched ? 0 : Math.sin(t * .4) * .6), r = 2.55 * Math.max(1, 1.15 / st.camera.aspect, st.span / 1.26) / st.zoom / near;
-  // hauteur de la caméra : réglable au doigt ; elle ne passe sous le sol que pour montrer un muscle
-  const el = st.mf || st.pitchT != null ? st.pitch : Math.max(st.pitch, Math.asin(Math.max(-1, Math.min(0, (.08 - ly) / r))));
+  // hauteur de la caméra : libre au doigt, de l'aplomb du dessus à l'aplomb du dessous ; seule, elle reste au-dessus du sol
+  const free = st.touched || st.glide || st.mf || st.pitchT != null, el = free ? st.pitch : Math.max(st.pitch, Math.asin(Math.max(-1, Math.min(0, (.08 - ly) / r))));
   st.camera.position.set(lx + Math.sin(a) * Math.cos(el) * r, ly + Math.sin(el) * r, lz + Math.cos(a) * Math.cos(el) * r);
+  st.camera.up.set(-Math.sin(a) * Math.sin(el), Math.cos(el), -Math.cos(a) * Math.sin(el));   // reste défini même à la verticale
   st.camera.lookAt(lx, ly, lz);
   st.shift += (st.shiftT[st.mf ? 1 : 0] - st.shift) * .16;
   st.pan = st.pan.map((p, i) => p + (st.panT[i] - p) * .16);
   const ox = st.shift + st.pan[0], oy = st.pan[1] - (st.fete?.grand ? 24 * (st.fete.look || 0) : 0);   // pendant la fête, la figure remonte pour laisser la place au mot
  
   if (Math.abs(ox) > .3 || Math.abs(oy) > .3) { const w = st.host.clientWidth, h = st.host.clientHeight; st.camera.setViewOffset(w, h, -ox, -oy, w, h); } else if (st.camera.view?.enabled) st.camera.clearViewOffset();
-  aim(st, a, st.mf || st.pitchT != null ? el - PITCH : 0);
+  aim(st, a, free ? el - PITCH : 0);   // la lumière suit, le dessous est éclairé aussi
   st.renderer.render(st.scene, st.camera); halo(st);
   st.raf = requestAnimationFrame(frame);
   adapt(now);
@@ -597,7 +598,7 @@ export async function show(host, id, hold = false, smooth = false) {
     host.addEventListener('pointermove', e => {
       const p = ptr.get(e.pointerId); if (!p) return;
       if (ptr.size === 1 && gesture) { p.x = e.clientX; p.y = e.clientY; }   // un doigt levé avant l'autre ne fait pas tourner la figure
-      else if (ptr.size === 1) { const dx = e.clientX - p.x, dy = e.clientY - p.y; moved += Math.abs(dx) + Math.abs(dy); s.yaw -= dx * .012; s.pitchT = null; s.pitch = Math.max(s.mf ? -1.35 : -.5, Math.min(1.35, s.pitch + dy * .009)); if (s.mf && moved > 8) s.mf.free = true; p.x = e.clientX; p.y = e.clientY; }
+      else if (ptr.size === 1) { const dx = e.clientX - p.x, dy = e.clientY - p.y; moved += Math.abs(dx) + Math.abs(dy); s.yaw -= dx * .012; s.pitchT = null; s.pitch = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, s.pitch + dy * .012)); if (s.mf && moved > 8) s.mf.free = true; p.x = e.clientX; p.y = e.clientY; }
       else if (ptr.size === 2) {
         p.x = e.clientX; p.y = e.clientY; const [a, b] = [...ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
         const z = s.zoom; if (pinch) { s.zoomT = Math.min(3.2, Math.max(.8, s.zoomT * d / pinch)); s.zoom = s.zoomT; }
