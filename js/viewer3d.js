@@ -314,9 +314,10 @@ const NEG = { top: .7, down: 3.6, low: .5, fade: .28 };
 // Mouvement à sens unique (once = durée en secondes) : même principe, l'animation est jouée du début à la fin, fondu, puis elle recommence.
 const range = mv => mv.neg || (mv.once ? [0, .999] : null);
 export const START = mv => { const r = range(mv), k = mv.at ?? .45; return r ? (r[0] + (r[1] - r[0]) * k) % 1 : k; };   // instant montré par l'icône et au départ (at)
-function clock(mv, clip, t) {
-  const d = clip.duration, r = range(mv), k = mv.at ?? .45; if (!r) return { t: (t + d * k) % d, o: 1 };
-  const { low, fade } = NEG, top = mv.once ? .35 : NEG.top, down = mv.once || NEG.down, T = top + down + low + fade, x = (t + top + down * k) % T, u = Math.max(0, Math.min(1, (x - top) / down));
+// `begin` : on part du début du mouvement (from : début réel, si ce n'est pas la première image) plutôt que de la pose de l'icône.
+function clock(mv, clip, t, begin = false) {
+  const d = clip.duration, r = range(mv), k = begin && !mv.hold ? mv.from ?? 0 : mv.at ?? .45; if (!r) return { t: (t + d * k) % d, o: 1 };
+  const { low, fade } = NEG, top = mv.once ? .35 : NEG.top, down = mv.once || NEG.down, T = top + down + low + fade, x = (t + (begin ? fade : top + down * k)) % T, u = Math.max(0, Math.min(1, (x - top) / down));
   return { t: (r[0] + (r[1] - r[0]) * u) % 1 * d, o: Math.max(0, Math.min(1, x / fade, (T - x) / fade)) };
 }
 const fadeTo = (el, o) => { const v = o < 1 ? o.toFixed(2) : ''; if (el.style.opacity !== v) el.style.opacity = v; };
@@ -434,7 +435,7 @@ function glide(S, dt) {
   const g = S.glide; g.t = Math.min(1, g.t + dt / GLIDE); const u = g.t, e = u * u * u * (u * (u * 6 - 15) + 10), same = g.prop === (S.cur.mv.prop || '');
   // pose d'arrivée, mains comprises
   Object.values(S.bones).forEach(b => b.quaternion.identity()); S.bones.root.position.copy(S.restRoot);
-  if (S.cur.clipData) applyClip(S, S.cur.clipData, clock(S.cur.mv, S.cur.clipData, 0).t); else applyPose(S, S.meta.poses[S.cur.mv.pose]);
+  if (S.cur.clipData) applyClip(S, S.cur.clipData, clock(S.cur.mv, S.cur.clipData, 0, S.begin).t); else applyPose(S, S.meta.poses[S.cur.mv.pose]);
   showProp(S, S.cur.mv.prop); S.model.updateMatrixWorld(true); followHands(S);
   for (const [n, b] of Object.entries(S.bones)) b.quaternion.slerpQuaternions(g.q[n], _q.copy(b.quaternion), e);
   S.bones.root.position.lerpVectors(g.root, _p2.copy(S.bones.root.position), e);
@@ -446,8 +447,11 @@ function glide(S, dt) {
   if (u === 1) { S.glide = null; fadeProps(S, 1); }
 }
 const _p2 = new THREE.Vector3();
-// Le mouvement démarre en douceur une fois la figure arrivée.
-export const release = () => { if (st) st.hold = false; };
+// La figure est arrivée dans la pose de l'icône : elle glisse jusqu'à la position de départ, puis joue le mouvement en entier.
+export const release = () => {
+  if (!st?.hold) return; st.hold = false; const m = st.cur; if (st.begin || !m?.clipData) return;
+  st.begin = true; if (!m.mv.hold) { st.glide = { ...capture(st), to: st.yaw, goal: st.data.slice() }; st.time = 0; }
+};
 const FOCUS_BONES = ['head', 'pelvis', 'hand_r', 'hand_l', 'foot_r', 'foot_l'];
 const PITCH = .17;
 function frame(now) {
@@ -458,7 +462,7 @@ function frame(now) {
   else if (!st.hold) { st.rate = Math.min(1, st.rate + dt / .7); st.time += dt * st.rate; }
   const m = st.cur, t = st.time;
   if (gliding) fadeTo(st.renderer.domElement, 1);
-  else if (m.clipData) { const c = clock(m.mv, m.clipData, t); applyClip(st, m.clipData, c.t); fadeTo(st.renderer.domElement, c.o); } else fadeTo(st.renderer.domElement, 1);   // même départ que l'icône
+  else if (m.clipData) { const c = clock(m.mv, m.clipData, t, st.begin); applyClip(st, m.clipData, c.t); fadeTo(st.renderer.domElement, c.o); } else fadeTo(st.renderer.domElement, 1);   // même départ que l'icône
   if (!gliding) { st.model.updateMatrixWorld(true); followHands(st); }
   // La caméra vise le centre du corps (tête, bassin, mains, pieds) ; légèrement amortie pour ne pas trembler.
   st.model.updateMatrixWorld(true);
@@ -567,7 +571,7 @@ export async function show(host, id, hold = false, smooth = false) {
     };
     host.addEventListener('pointerup', end); host.addEventListener('pointercancel', end);
   }
-  s.hold = hold; if (!again) { s.time = 0; s.rate = hold ? 0 : .3; } s.t0 = performance.now();
+  s.hold = hold; if (!again) { s.begin = !hold; s.time = 0; s.rate = hold ? 0 : .3; } s.t0 = performance.now();
   frame(s.t0);   // première image tout de suite
   host.classList.remove('loading');
   return true;
