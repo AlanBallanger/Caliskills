@@ -193,9 +193,26 @@ const trainBody = (s, id) => {
   ${pre ? `<li>Bloqué ? Reviens à <button class="inl" data-go="${pre}">${esc(byId[pre].name)}</button> et consolide-le.</li>` : ''}</ul>`;
 };
 const DIFFC = ['', '#4fd67f', '#ffd84a', '#ff9b3d', '#ff5a5a', '#b07bff'];
-// Bandeau d'étapes : prérequis · mouvement courant · suites. Bordure = couleur de difficulté ; toucher une carte l'ouvre.
+// Cadre serré autour de la figure de chaque icône, pour qu'elle remplisse la carte quelle que soit sa forme.
+const crops = new Map();
+function cropFigures(root) {
+  root.querySelectorAll('.nv').forEach(b => {
+    const id = b.dataset.go || selected, svg = b.querySelector('.th svg'), im = svg?.querySelector('image'); if (!im) return;
+    const fit = v => { if (v) svg.setAttribute('viewBox', v); };
+    if (crops.has(id)) return fit(crops.get(id));
+    const pic = new Image(); pic.onload = () => {
+      const n = 64, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(pic, 0, 0, n, n);
+      const d = x.getImageData(0, 0, n, n).data; let a = n, t = n, r = -1, u = -1;
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (d[(j * n + i) * 4 + 3] > 40) { a = Math.min(a, i); r = Math.max(r, i); t = Math.min(t, j); u = Math.max(u, j); }
+      const v = r < 0 ? '' : `${a - 1} ${t - 1} ${r - a + 3} ${u - t + 3}`; crops.set(id, v); fit(v);
+    };
+    pic.src = im.getAttribute('href');
+  });
+}
+// Bandeau d'étapes : prérequis · mouvement courant · suites. Pastille = couleur de difficulté ; toucher une carte l'ouvre.
+const whole = n => esc(n).split(' ').map(w => w.includes('-') && w.length < 11 ? `<b>${w}</b>` : w).join(' ');   // « push-up » ne se coupe pas au tiret
 const navStrip = id => {
-  const card = (x, cur) => `<button class="nv${cur ? ' cur' : ''}" ${cur ? '' : `data-go="${x}"`} style="--dc:${DIFFC[byId[x].tier] || '#888'}">${thumb(x)}<span>${esc(byId[x].name)}</span></button>`;
+  const card = (x, cur) => `<button class="nv${cur ? ' cur' : ''}${byId[x].name.length > 24 ? ' lg' : ''}" ${cur ? '' : `data-go="${x}"`} style="--dc:${DIFFC[byId[x].tier] || '#888'}">${cur ? '<em>Actuel</em>' : ''}${thumb(x)}<span>${whole(byId[x].name)}</span><i></i></button>`;
   return `<div class="nav-strip" id="navstrip">${byId[id].prerequisites.map(x => card(x)).join('')}${card(id, true)}${kids[id].map(x => card(x)).join('')}</div><div class="nav-dots" id="navdots">${Array.from({ length: byId[id].prerequisites.length + 1 + kids[id].length }, () => '<i></i>').join('')}</div>`;
 };
 const pickStep = (id, dir) => { const list = dir === 'easy' ? byId[id].prerequisites : kids[id]; return list.length ? list[Math.floor(Math.random() * list.length)] : null; };
@@ -290,6 +307,7 @@ function openSheet(id) {
   const from = sheet.classList.contains('open') ? null : originBox || nodeBox(id); originBox = null;
   if (!sheet.classList.contains('open')) { sheet.classList.add('enter'); setTimeout(() => sheet.classList.remove('enter'), 460); }   // montée un peu plus lente à l'ouverture
   sheet.classList.add('open');
+  cropFigures(sheet);
   { const ns = $('#navstrip'), cu = ns?.querySelector('.cur'); if (cu) ns.scrollLeft = cu.offsetLeft - (ns.clientWidth - cu.offsetWidth) / 2;
     const dots = [...$('#navdots')?.children || []], cards = [...ns?.children || []];
     let seen = -1; const upd = e => { const mid = ns.scrollLeft + ns.clientWidth / 2; let bi = 0, bd = 1e9; cards.forEach((c, i) => { const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid); if (d < bd) { bd = d; bi = i; } }); dots.forEach((d, i) => d.classList.toggle('on', i === bi)); if (e && seen >= 0 && seen !== bi) haptic('tick'); seen = bi; };
