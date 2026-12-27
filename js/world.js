@@ -46,6 +46,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
   // Étiquette « collante » : dès que sa place sort de l'écran, elle glisse vers la partie visible de son îlot.
   const spans = (Q, y) => { const xs = []; Q.forEach(P => P.forEach((p, i) => { const q = P[(i + 1) % P.length]; if ((p[1] > y) !== (q[1] > y)) xs.push(p[0] + (y - p[1]) / (q[1] - p[1]) * (q[0] - p[0])); })); return xs.sort((a, b) => a - b); };
   let pills = [];   // étiquettes déjà posées dans cette image : la suivante les évite
+  let before = [];  // celles de l'image précédente : sert à celle qui doit faire de la place à une autre
   let busy = [];    // ronds et noms visibles : les étiquettes les évitent
   const onSkills = (x, y, w, h) => busy.reduce((t, b) => {
     const dx = Math.max(x - b.x, b.x - x - w, 0), dy = Math.max(y - b.y, b.y - y - h, 0), d = b.r + 3 - Math.hypot(dx, dy);
@@ -71,7 +72,8 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
     const spot = (cx, cy) => { const w = w0, h = h0, x = X + sk * cx - w / 2, y = Y + sk * cy - h / 2; return on && seen ? [stick(x, w, L, R, x0 + 5, x1 - 5), stick(y, h, T, B, y0 + 5, y1 - 5), w, h] : [x, y, w, h]; };
     if (on && seen) {
       let P = null; const poly = () => P ||= e.poly.map(l => l.map(q => [X + sk * q[0], Y + sk * q[1]]));
-      const clash = (x, y, w, h) => pills.reduce((t, p) => t + (x < p[2] + 4 && x + w > p[0] - 4 && y < p[3] + 4 && y + h > p[1] - 4 ? 400 : 0), 0);
+      const others = e.yield === still && still ? [...pills, ...before.filter(p => p[4] !== e && !pills.some(o => o[4] === p[4]))] : pills;
+      const clash = (x, y, w, h) => others.reduce((t, p) => t + (x < p[2] + 4 && x + w > p[0] - 4 && y < p[3] + 4 && y + h > p[1] - 4 ? 400 : 0), 0);
       const inside = (x, y, w, h) => [y + 2, y + h - 2].every(yy => { const s = spans(poly(), yy); for (let i = 0; i + 1 < s.length; i += 2) if (s[i] <= x + 2 && s[i + 1] >= x + w - 2) return true; return false; });
       const bad = (x, y, w, h) => onSkills(x, y, w, h) * 2.5 + clash(x, y, w, h) + (inside(x, y, w, h) ? 0 : 200) + (x > L - 2 && x + w < R + 2 && y > T - 2 && y + h < B + 2 ? 0 : 300);   // hors de l'îlot, ou coupée par l'écran
       const rest = still && e.at !== still, lost = !still && frameAt - (e.at || 0) > 400 && !inside(...spot(e.tx, e.ty));
@@ -95,13 +97,15 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
           };
           for (let yy = hy; yy <= B - h; yy += 8) row(yy); for (let yy = hy - 8; yy >= T; yy -= 8) row(yy);
           if (top && top.q < now * .6) { e.tx = (top.x - X) / sk; e.ty = (top.y - Y) / sk; }   // on ne bouge que si c'est nettement mieux
+          // pas de place libre : l'étiquette gênante cherche à son tour, une seule fois par pause
+          if (still) { const [x, y] = spot(e.tx, e.ty); for (const p of pills) if (p[4].yield !== still && x < p[2] + 4 && x + w > p[0] - 4 && y < p[3] + 4 && y + h > p[1] - 4) { p[4].yield = still; p[4].at = 0; schedule(); } }
         }
       }
     }
     if (e.o < .1 || calmer.matches) { e.cx = e.tx; e.cy = e.ty; e.v = {}; }
     else if (Math.hypot(e.tx - e.cx, e.ty - e.cy) * sk > .4) { damp(e, 'cx', e.tx); damp(e, 'cy', e.ty); schedule(); }
     else { e.cx = e.tx; e.cy = e.ty; e.v = {}; }
-    if (on && seen) { const [x, y, w, h] = spot(e.tx, e.ty); pills.push([x, y, x + w, y + h]); }
+    if (on && seen) { const [x, y, w, h] = spot(e.tx, e.ty); pills.push([x, y, x + w, y + h, e]); }
     const [x, y] = spot(e.cx, e.cy), tf = `translate(${((x - X) / sk).toFixed(2)} ${((y - Y) / sk).toFixed(2)}) scale(${g0.toFixed(3)})`;
     if (x > W + 4 || y > H + 4 || x + w0 < -4 || y + h0 < -4) return false;   // hors de l'écran : pas dessinée
     if (tf !== e.tfm) { e.tfm = tf; e.el.setAttribute('transform', tf); }
@@ -144,7 +148,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
       const g = Math.round(Math.max(1, 5 / (e.rad * NODE_X * sk)) * NODE_X * e.sc * 1000) / 1000;
       if (g !== e.g) { e.g = g; const tf = `translate(${e.x} ${e.y}) scale(${g})`; e.el.setAttribute('transform', tf); e.tag?.setAttribute('transform', tf); }
     }
-    watch(performance.now()); pills = []; busy = [];
+    watch(performance.now()); before = pills; pills = []; busy = [];
     if (st.rid) for (const e of lodEls) if (e.skill && e.rid === st.rid && e.o > .06) { const x = st.x + st.k * e.wx, y = st.y + st.k * e.wy, sc = st.k * localScale(), r = e.rad * NODE_X * sc; if (x > -r * 3 && x < W + r * 3 && y > -r * 3 && y < H + r * 2) busy.push({ x, y, r, w: e.nw * sc / 2, h: e.nh * sc }); }
     const ew = (1.6 / sk).toFixed(3), at = {};   // traits de largeur constante à l'écran, quel que soit le zoom
     for (const e of lodEls) {
