@@ -266,15 +266,20 @@ function paint(S, id, detail) {
   S.palette.needsUpdate = true;
 }
 
-const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion();
+// Entre deux images, on suit une courbe (Catmull-Rom) qui tient compte des images voisines : la vitesse ne change jamais d'un coup.
+// (Le slerp de three.js, lui, se fige quand l'angle est minuscule : le corps avançait par saccades.)
+const _w = [0, 0, 0, 0], _o = [0, 0, 0, 0];
+function curve(out, a, b, c, d, n) {
+  for (let i = 0; i < n; i++) out[i] = 0;
+  [a, b, c, d].forEach((k, j) => { let s = _w[j]; if (n === 4 && k[0] * b[0] + k[1] * b[1] + k[2] * b[2] + k[3] * b[3] < 0) s = -s; for (let i = 0; i < n; i++) out[i] += k[i] * s; });
+  return out;
+}
 function applyClip(S, clip, t) {
-  const pos = Math.min(Math.max(t, 0), clip.duration) * clip.fps, f = Math.min(Math.floor(pos), clip.frames - 1), n = (f + 1) % clip.frames, u = Math.min(1, pos - f);   // la dernière image rejoint la première sans temps mort
-  for (const [j, qs] of Object.entries(clip.rotations)) {
-    const b = S.bones[j]; if (!b) continue;
-    q1.fromArray(qs[f]); q2.fromArray(qs[n]); b.quaternion.copy(q1.slerp(q2, u));
-  }
-  const a = clip.rootTranslation[f], c = clip.rootTranslation[n];
-  S.bones.root.position.set(S.restRoot.x + a[0] + (c[0] - a[0]) * u, S.restRoot.y + a[1] + (c[1] - a[1]) * u, S.restRoot.z + a[2] + (c[2] - a[2]) * u);
+  const N = clip.frames, pos = Math.min(Math.max(t, 0), clip.duration) * clip.fps, f = Math.min(Math.floor(pos), N - 1), u = Math.min(1, pos - f), e = (f + N - 1) % N, n = (f + 1) % N, m = (f + 2) % N;   // la dernière image rejoint la première
+  _w[0] = ((2 - u) * u - 1) * u / 2; _w[1] = ((3 * u - 5) * u * u + 2) / 2; _w[2] = ((4 - 3 * u) * u + 1) * u / 2; _w[3] = (u - 1) * u * u / 2;
+  for (const [j, qs] of Object.entries(clip.rotations)) S.bones[j]?.quaternion.fromArray(curve(_o, qs[e], qs[f], qs[n], qs[m], 4)).normalize();
+  const r = clip.rootTranslation; curve(_o, r[e], r[f], r[n], r[m], 3);
+  S.bones.root.position.set(S.restRoot.x + _o[0], S.restRoot.y + _o[1], S.restRoot.z + _o[2]);
 }
 function applyPose(S, pose) {
   for (const [j, q] of Object.entries(pose.rotations)) S.bones[j]?.quaternion.fromArray(q);
