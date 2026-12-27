@@ -82,19 +82,28 @@ async function addShade(mesh) {
   try { const b = new Uint8Array(await (await fetch('./assets/muscle/ao.bin')).arrayBuffer()); if (b.length === n) ao = b; } catch (e) { /* hors ligne */ }
   mesh.geometry.setAttribute('ao1', new THREE.BufferAttribute(ao || new Uint8Array(n).fill(255), 1, true));
 }
+// Fête d'un palier : un front de lumière part des appuis et traverse le corps ; pour un skill maîtrisé, la peau devient du métal poli derrière lui.
+// f : rayon du front, rayon du front de retour, force de la lumière, métal ; o : point de départ ; c : couleur.
+const FETE = { f: { value: new THREE.Vector4(0, 0, 0, 0) }, o: { value: new THREE.Vector3() }, c: { value: new THREE.Color(0x3df07c) } };
 // Matière : fibres, vernis satiné, creux assombris dans la teinte du muscle, muscles actifs légèrement lumineux.
 function bodyMaterial(map) {
   const mat = fibreMaterial(new THREE.MeshPhysicalMaterial({ map, roughness: .38, clearcoat: .5, clearcoatRoughness: .2, side: THREE.DoubleSide })), fibres = mat.onBeforeCompile;
   mat.onBeforeCompile = s => {
-    fibres(s);
-    s.vertexShader = 'attribute float ao1; varying float vAo;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vAo = ao1;');
-    s.fragmentShader = 'varying float vAo;\n' + s.fragmentShader.replace('#include <aomap_fragment>', `float A = smoothstep(.12, .92, vAo); vec3 AC = mix(diffuseColor.rgb * .55, vec3(1.), A);
+    fibres(s); Object.assign(s.uniforms, { uF: FETE.f, uFo: FETE.o, uFc: FETE.c });
+    s.vertexShader = 'attribute float ao1; varying float vAo; varying vec3 vWp;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vAo = ao1;').replace('#include <project_vertex>', '#include <project_vertex>\n vWp = (modelMatrix * vec4(transformed, 1.)).xyz;');
+    s.fragmentShader = 'varying float vAo; varying vec3 vWp; uniform vec4 uF; uniform vec3 uFo, uFc;\n' + s.fragmentShader.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+ float fd = distance(vWp, uFo), gild = uF.w * (1. - smoothstep(uF.x - .1, uF.x, fd)) * smoothstep(uF.y - .1, uF.y, fd);
+ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.80, .90, .86), gild); metalnessFactor = mix(metalnessFactor, 1., gild); roughnessFactor = mix(roughnessFactor, .24, gild);`).replace('#include <aomap_fragment>', `float A = smoothstep(.12, .92, vAo); vec3 AC = mix(diffuseColor.rgb * .55, vec3(1.), A);
  reflectedLight.indirectDiffuse *= AC; reflectedLight.indirectSpecular *= A; reflectedLight.directDiffuse *= mix(vec3(.3), vec3(1.), AC); reflectedLight.directSpecular *= A;
 #ifdef USE_CLEARCOAT
  clearcoatSpecularIndirect *= A; clearcoatSpecularDirect *= A;
 #endif
  float cMax = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), cMin = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
- totalEmissiveRadiance += diffuseColor.rgb * smoothstep(.85, .94, (cMax - cMin) / max(cMax, .01)) * .08;`);
+ totalEmissiveRadiance += diffuseColor.rgb * smoothstep(.85, .94, (cMax - cMin) / max(cMax, .01)) * .08 * (1. - gild);
+ if (uF.z > 0.) {
+  float back = uF.x - fd, band = exp(-pow(back / .055, 2.)), tail = back > 0. ? exp(-back / .3) : 0., fres = pow(1. - abs(dot(normal, normalize(vViewPosition))), 2.2);
+  totalEmissiveRadiance += uF.z * (mix(uFc, vec3(1.), .65) * band * 1.5 + uFc * (tail * .2 + fres * (tail * 1.5 + gild * .5)));
+ }`);
   };
   return mat;
 }
@@ -448,6 +457,34 @@ function glide(S, dt) {
   if (u === 1) { S.glide = null; fadeProps(S, 1); }
 }
 const _p2 = new THREE.Vector3();
+// Lance la fête : `grand` pour un skill maîtrisé (métal poli et tour complet), `wait` le temps que la lumière monte jusqu'à la figure.
+export function celebrate(grand, wait = 0) {
+  const S = st; if (!S?.host || !S.cur) return;
+  const low = ['foot_l', 'foot_r', 'hand_l', 'hand_r'].map(n => S.bones[n].getWorldPosition(new THREE.Vector3())).sort((a, b) => a.y - b.y)[0];
+  FETE.o.value.copy(low); S.fete = { t: -wait, grand };
+  S.host.querySelector('.bloom')?.remove();
+  const b = document.createElement('canvas'); b.className = 'bloom'; b.setAttribute('aria-hidden', 'true'); S.host.append(b); S.fete.bloom = b; S.fete.cx = b.getContext('2d');
+}
+const endFete = S => { if (!S.fete) return; S.fete.bloom.remove(); S.fete = null; FETE.f.value.set(0, 0, 0, 0); };
+const ease = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+// Avance la fête ; renvoie la rotation et le rapprochement à ajouter à la caméra.
+function fete(S, dt) {
+  const F = S.fete; if (!F) return [0, 1];
+  F.t += dt; const t = Math.max(0, F.t), T = F.grand ? 3.4 : 1.25; if (t >= T) { endFete(S); return [0, 1]; }
+  const r1 = 2.7 * (F.grand ? 1 - (1 - Math.min(1, t / 1.5)) ** 1.6 : Math.min(1, t / 1.15)), back = F.grand ? 2.7 * ease((t - 2.3) / 1) : 0;
+  // au retour, un second front rend sa matière au corps
+  FETE.f.value.set(r1, back, F.t < 0 ? 0 : F.grand ? 1 : .85, F.grand && F.t > 0 ? 1 : 0);
+  F.look = F.t < 0 ? 0 : Math.sin(Math.PI * Math.min(1, t / T)) ** .6;
+  // tour complet, sauf avec un mur ou une caisse qui passerait devant la figure : simple balancement
+  const turn = /wall|box/i.test(S.cur.mv.prop || '') ? .5 * Math.sin(2 * Math.PI * ease(t / 3.2)) : 2 * Math.PI * ease(t / 3.1);
+  return F.grand ? [turn, 1 - .1 * F.look] : [0, 1 + .03 * F.look];
+}
+// Halo : l'image du corps, réduite puis floutée en CSS par-dessus, fait rayonner les parties les plus claires.
+function halo(S) {
+  const F = S.fete; if (!F) return; const w = 200, h = Math.round(200 * S.host.clientHeight / S.host.clientWidth);
+  if (F.bloom.width !== w || F.bloom.height !== h) { F.bloom.width = w; F.bloom.height = h; }
+  F.cx.clearRect(0, 0, w, h); F.cx.drawImage(S.renderer.domElement, 0, 0, w, h); F.bloom.style.opacity = (F.look * .85).toFixed(2);
+}
 // La figure est arrivée dans la pose de l'icône : elle glisse jusqu'à la position de départ, puis joue le mouvement en entier.
 export const release = () => {
   if (!st?.hold) return; st.hold = false; const m = st.cur; if (st.begin || !m?.clipData) return;
@@ -484,17 +521,18 @@ function frame(now) {
   } else if (st.pitchT != null) { st.pitch += (st.pitchT - st.pitch) * .1; if (Math.abs(st.pitchT - st.pitch) < .005) st.pitchT = null; }   // muscle relâché : la caméra revient à hauteur
   st.zoom += (st.zoomT - st.zoom) * .14;
   pulse(st, t);
-  const a = st.yaw + (st.touched ? 0 : Math.sin(t * .4) * .6), r = 2.55 * Math.max(1, 1.15 / st.camera.aspect, st.span / 1.26) / st.zoom;
+  const [spin, near] = fete(st, dt), a = st.yaw + spin + (st.touched ? 0 : Math.sin(t * .4) * .6), r = 2.55 * Math.max(1, 1.15 / st.camera.aspect, st.span / 1.26) / st.zoom / near;
   // hauteur de la caméra : réglable au doigt ; elle ne passe sous le sol que pour montrer un muscle
   const el = st.mf || st.pitchT != null ? st.pitch : Math.max(st.pitch, Math.asin(Math.max(-1, Math.min(0, (.08 - ly) / r))));
   st.camera.position.set(lx + Math.sin(a) * Math.cos(el) * r, ly + Math.sin(el) * r, lz + Math.cos(a) * Math.cos(el) * r);
   st.camera.lookAt(lx, ly, lz);
   st.shift += (st.shiftT[st.mf ? 1 : 0] - st.shift) * .16;
   st.pan = st.pan.map((p, i) => p + (st.panT[i] - p) * .16);
-  const ox = st.shift + st.pan[0], oy = st.pan[1];
+  const ox = st.shift + st.pan[0], oy = st.pan[1] - (st.fete?.grand ? 24 * (st.fete.look || 0) : 0);   // pendant la fête, la figure remonte pour laisser la place au mot
+ 
   if (Math.abs(ox) > .3 || Math.abs(oy) > .3) { const w = st.host.clientWidth, h = st.host.clientHeight; st.camera.setViewOffset(w, h, -ox, -oy, w, h); } else if (st.camera.view?.enabled) st.camera.clearViewOffset();
   aim(st, a, st.mf || st.pitchT != null ? el - PITCH : 0);
-  st.renderer.render(st.scene, st.camera);
+  st.renderer.render(st.scene, st.camera); halo(st);
   st.raf = requestAnimationFrame(frame);
   adapt(now);
 }
@@ -512,7 +550,7 @@ function adapt(now) {
   slow = seen = 0;
 }
 
-export function stop() { if (st) { cancelAnimationFrame(st.raf); st.raf = 0; } }
+export function stop() { if (st) { endFete(st); cancelAnimationFrame(st.raf); st.raf = 0; } }
 
 // Monte la visionneuse dans `host` pour la compétence `id`. Renvoie false si pas de version 3D.
 // Affiche ou cache les noms des muscles : toucher sur le modèle, ou bouton « Muscles » de la fiche.
@@ -531,7 +569,7 @@ export async function show(host, id, hold = false, smooth = false) {
   const clipData = mv.clip ? await loadClip(mv.clip).catch(() => null) : null;
   if (!host.isConnected || (turn && s.turn !== turn)) return false;
   const was = on ? capture(s) : null, again = on && s.id === id;
-  cancelAnimationFrame(s.raf); s.glide = null; fadeProps(s, 1);
+  cancelAnimationFrame(s.raf); if (!again) endFete(s); s.glide = null; fadeProps(s, 1);
   Object.values(s.bones).forEach(b => b.quaternion.identity());
   s.bones.root.position.copy(s.restRoot);
   if (mv.pose) applyPose(s, s.meta.poses[mv.pose]);

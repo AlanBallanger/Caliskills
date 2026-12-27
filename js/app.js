@@ -1,7 +1,7 @@
 // Routeur, fiche de compétence, objectifs, réglages.
 import { MUSCLES_OF, MUSCLE_LABEL, MOVE3D } from './muscles.js';
 import * as S from './state.js';
-import { burst, ring as wave, stamp } from './fx.js';
+import { beams, dust, crown, hush } from './fx.js';
 import { haptic, hapticsOn, setHaptics } from './haptics.js';
 import { REGION, FOND, TIER_NAMES, byId, kids, regionOf, store, level, status, setLevel, toggleGoal, goalSteps, closure, MASTER_LEVEL, UNLOCK_LEVEL, MAX_GOALS } from './state.js';
 import { mountRegion } from './region.js';
@@ -208,7 +208,7 @@ const TABS = [   // clé, nom, icône : marches, traction à la barre, chronomè
   ['gear', 'Matériel', '<path d="M2 12h13M4.500 12v8M12.500 12v8M2.800 20h3.400M10.800 20h3.400M9 4.500h13M11.500 4.500v4M19.500 4.500v8M17.800 12.500h3.400"/>'],
   ['vid', 'Vidéos', '<rect x="3" y="5" width="18" height="14" rx="4"/><path d="M10.500 9.500v5l4-2.500z" fill="currentColor"/>'],
 ];
-let redrawT = 0, tab = 'lv', won = null;   // onglet conservé d'une fiche à l'autre ; won : ce que la dernière validation a débloqué
+let redrawT = 0, redraw = null, tab = 'lv', won = null;   // onglet conservé d'une fiche à l'autre ; won : ce que la dernière validation a débloqué
 // Tuiles de niveau, skills débloqués et bouton principal. `fresh` : niveau tout juste validé (sa coche se dessine).
 function paintLevels(id, fresh = 0) {
   const s = byId[id], l = level(id), ok = S.isUnlocked(id), miss = s.prerequisites.filter(p => level(p) < UNLOCK_LEVEL);
@@ -229,25 +229,25 @@ function paintLevels(id, fresh = 0) {
     paintLevels(id, up ? n : 0);
     if (up) cheer(n, at);
     if (won?.list.length) $('#won').scrollIntoView({ block: 'end', behavior: 'smooth' });
-    clearTimeout(redrawT); redrawT = setTimeout(() => refresh(id), 700);   // la carte se redessine après l'animation
+    clearTimeout(redrawT); redraw = () => { redraw = null; clearTimeout(redrawT); refresh(id); }; redrawT = setTimeout(() => redraw?.(), up ? n === 3 ? 4000 : 1900 : 500);   // la carte se redessine après l'animation, ou à la fermeture
   };
   $('#levels').querySelectorAll('[data-lv]').forEach(b => b.onclick = e => { const i = +b.dataset.lv; i > l ? set(i, true, e) : set(l === i ? i - 1 : i, false); });
   $('#won').querySelectorAll('[data-won]').forEach(b => b.onclick = () => showOnMap(id, b.dataset.won));
 }
 // Palier réussi : la carte se remplit depuis le doigt, éclats et onde. Skill maîtrisé : la figure est fêtée aussi.
 function cheer(n, at) {
-  const el = $(`#levels [data-lv="${n}"]`), b = el.getBoundingClientRect(), OK = '#3df07c', c = getComputedStyle(sheet).getPropertyValue('--c').trim() || '#8fd0ff';
+  const el = $(`#levels [data-lv="${n}"]`), b = el.getBoundingClientRect(), OK = '#3df07c';
   const x = at?.clientX || b.x + b.width / 2, y = at?.clientY || b.y + b.height / 2;
   el.style.setProperty('--px', x - b.x + 'px'); el.style.setProperty('--py', y - b.y + 'px');
-  const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
-  wave(cx, cy, n === 3 ? 190 : 120, OK, { r0: 24 }); burst(cx, cy, [OK, OK, '#fff', c], { n: 16 + n * 8, power: 400 + n * 50 });
-  const box = $('#v3dbox'); if (!box) return;
-  box.classList.remove('yes', 'big'); void box.offsetWidth; box.classList.add('yes'); box.classList.toggle('big', n === 3);
-  if (n < 3) return;
-  const s = box.getBoundingClientRect(), mx = s.x + s.width / 2, my = Math.max(0, s.y) + s.height * .5;
-  wave(mx, my, 260, OK, { r0: 40, w: 12, wait: .22, life: .9 }); wave(mx, my, 200, '#fff', { r0: 30, w: 5, wait: .36, life: .8 });
-  burst(mx, my, [OK, c, '#fff', '#f28c3c'], { n: 90, power: 760, wait: .22, confetti: true });
-  stamp(`${TICK}<b>Maîtrisé</b>`, Math.max(0, s.y) + s.height * .72);
+  // la lumière part du palier, monte jusqu'à la figure et traverse le corps
+  const box = $('#v3dbox'); if (!box || calm()) { if (n === 3) crown('Maîtrisé', innerHeight * .2); return; }
+  const s = box.getBoundingClientRect(), top = Math.max(0, s.y), mx = s.x + s.width / 2, my = top + (s.bottom - top) * .52, big = n === 3;
+  beams(b.x + b.width / 2, b.y + 8, mx, my, OK, big ? { n: 9, spread: 130, life: .62 } : { n: 3 + n, spread: 80, life: .56 });
+  v3d?.celebrate(big, .42);
+  box.classList.remove('yes', 'big'); void box.offsetWidth; box.classList.add('yes'); box.classList.toggle('big', big);
+  if (!big) return;
+  dust(mx, my, s.width * .42, (s.bottom - top) * .4, OK, { n: 34, wait: .6 });
+  crown('Maîtrisé', top + (s.bottom - top) * .77);
 }
 // Ferme la fiche et montre sur la carte le skill qui vient de s'ouvrir.
 function showOnMap(from, to) {
@@ -515,6 +515,7 @@ let guard = false;
 addEventListener('popstate', () => { if (guard) { guard = false; closeSheet(); } });
 addEventListener('keydown', e => { if (e.key === 'Escape' && sheet.classList.contains('open')) closeSheet(); });
 function closeSheet(plain = false) {
+  redraw?.(); hush();
   if (guard) { guard = false; if (!plain) history.back(); }
   const host = $('#v3d'), to = !plain && selected && host && sheet.classList.contains('open') && !calm() && nodeBox(selected);
   flyer?.remove(); flyer = null; if (!to) rim.clear();
