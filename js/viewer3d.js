@@ -225,7 +225,7 @@ function followHands(S) {
   gripPole(S);
   const wg = S.props.children.find(o => o.visible && o.name === 'wheelH');
   if (wg) { S.bones.hand_r.getWorldPosition(_hp); S.bones.hand_l.getWorldPosition(_hq); wg.position.set((_hp.x + _hq.x) / 2, .09, (_hp.z + _hq.z) / 2); }
-  const g = S.props.children.find(o => o.visible && (o.name === 'ringsH' || o.name === 'ringH1')); if (!g) return;
+  const g = S.props.children.find(o => o.visible && ['ringsH', 'ringsT', 'ringH1'].includes(o.name)); if (!g) return;
   curlFingers(S); S.model.updateMatrixWorld(true);
   g.traverse(h => {
     if (!h.userData.side) return;
@@ -233,6 +233,9 @@ function followHands(S) {
     S.bones['hand_' + h.userData.side].getWorldPosition(_hp); S.bones['middle_01_' + h.userData.side].getWorldPosition(_hq); _hp.lerp(_hq, .75);
     const top = Math.max(_hp.y + .45, 3.0), cy = _hp.y + .07;
     h.position.set(_hp.x, cy, _hp.z);
+    if (g.name === 'ringsT') { // la barre de l'anneau suit la ligne des articulations
+      S.bones['index_01_' + h.userData.side].getWorldPosition(_hp); S.bones['little_01_' + h.userData.side].getWorldPosition(_hq); _hq.sub(_hp); h.rotation.y = Math.atan2(_hq.x, _hq.z);
+    }
     h.userData.strap.scale.y = top - cy - .104; h.userData.strap.position.y = (top - cy - .104) / 2 + .104;
   });
 }

@@ -20,7 +20,7 @@ const BASE = [
   [/^knuckle-push-up$/, 'Pompe réalisée sur les poings, poignets alignés avec l’avant-bras, ce qui soulage les poignets.'],
   [/^hand-release-push-up$/, 'Pompe où l’on décolle les mains du sol en bas du mouvement avant de repousser, pour repartir sans élan.'],
   [/^backhanded-push-up$/, 'Pompe avec les mains tournées vers l’arrière, doigts vers les pieds, qui sollicite davantage les épaules et les poignets.'],
-  [/^bulgarian-push-up$/, 'Variante avancée de pompe avec un appui en déséquilibre, qui accentue le travail des stabilisateurs.'],
+  [/^bulgarian-push-up$/, 'Pompe aux anneaux réglés près du sol, pieds au sol : les coudes s’ouvrent et la poitrine descend entre les mains, pour un grand étirement des pectoraux.'],
   [/^(clap|slap)-push-up$/, 'Pompe explosive : on se propulse assez haut pour décoller les mains du sol et frapper dans ses paumes avant de réceptionner.'],
   [/^push-up-360$/, 'Pompe explosive avec un tour complet du corps en l’air avant de retomber en position de pompe.'],
   [/^russian-push-up$/, 'Pompe fluide qui enchaîne une descente vers l’avant, un passage au-dessus des mains et une poussée sur les bras tendus.'],

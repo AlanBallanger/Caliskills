@@ -59,6 +59,7 @@ export const MOVE3D = {
 export const PROPS = {
   pbar: [['hbar', 2.3, 0]],
   ringsH: [['ringsH']],
+  ringsT: [['ringsH']],   // anneaux qui tournent avec les mains
   ringH1: [['ringsH', 'r']],   // un seul anneau, sous la main qui travaille
   wheelH: [['wheelH']],   // roue à abdos sous les mains
   rope: [['pole', 0, 0.02]],   // corde verticale (rope climb)
@@ -86,7 +87,7 @@ Object.assign(MOVE3D, {
   'ring-wide-push-up': { clip: 'push_up', yaw: 1.15, prop: 'ringsH' },
   'ring-push-up': { clip: 'push_up', yaw: 1.15, prop: 'ringsH' },
   'rto-push-up': { clip: 'push_up', yaw: 1.15, prop: 'ringsH' },
-  'bulgarian-push-up': { clip: 'push_up', yaw: 1.15 },
+  'bulgarian-push-up': { clip: 'c_bulgarian', yaw: .75, prop: 'ringsT' },
   'clap-push-up': { clip: 'c_push_clap', yaw: 1.15 },
   'slap-push-up': { clip: 'c_push_clap', yaw: 1.15 },
   'push-up-360': { clip: 'c_push_360', yaw: 1 },
