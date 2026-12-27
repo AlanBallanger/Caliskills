@@ -9,8 +9,10 @@ const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
 export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit, insets = () => ({ top: 90, bottom: 0 }) }) {
-  host.innerHTML = `<svg class="world" id="world" role="group" aria-label="Carte des compétences"><g id="cam"><g id="hub-layer" class="hub"></g><g id="reg-layer"></g></g></svg>`;
-  const svg = host.querySelector('#world'), cam = svg.querySelector('#cam');
+  // La caméra est une transformation CSS posée sur le <svg> entier, pas sur un groupe à l'intérieur : dans le SVG,
+  // chaque changement d'échelle ferait remesurer tous les textes, à chaque image. Sans will-change : la carte resterait floue après un zoom.
+  host.innerHTML = `<div class="world" id="world" role="group" aria-label="Carte des compétences"><svg id="cam"><g id="hub-layer" class="hub"></g><g id="reg-layer"></g></svg></div>`;
+  const svg = host.querySelector('#world'), cam = svg.querySelector('#cam');   // svg : la fenêtre, fixe ; cam : la carte
   const hubL = svg.querySelector('#hub-layer'), regL = svg.querySelector('#reg-layer');
   let W = 0, H = 0, hs = 1, ox = 0, oy = 0, wheel = 1;
   const st = { mode: 'hub', rid: null, k: 1, x: 0, y: 0, sel: null };
@@ -21,7 +23,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
   const regionCam = rid => { const [ax, ay] = anchor(rid); return { k: ZOOM, x: W / 2 - ZOOM * ax, y: H * .5 - ZOOM * ay }; };
 
   // Éléments à niveau de détail : mis en cache une fois, positions monde recalculées à chaque mise en page.
-  let lodEls = [], rings = [], rads = [];
+  let lodEls = [], rings = [], rads = [], strokes = [];
   const collectLod = () => {
     const byNode = {};
     lodEls = [...regL.querySelectorAll('[data-lod]')].map(el => {
@@ -32,6 +34,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
     });
     lodEls.forEach(e => { if (!e.skill && e.a) { e.na = byNode[e.rid + ':' + e.a]; e.nb = byNode[e.rid + ':' + e.b]; } });
     rings = [...regL.querySelectorAll('.ring, .ring-label')]; rads = [...regL.querySelectorAll('.rad')];
+    strokes = [...regL.querySelectorAll('.groups, .edges, .names')]; lastEw = '';
     place();
   };
   // position monde (coordonnées de la caméra) de chaque nœud
@@ -102,7 +105,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
   const calmer = matchMedia('(prefers-reduced-motion: reduce)');
   let topH = 0; const topPx = () => topH || (topH = (document.querySelector('.top')?.offsetHeight || 78));
   let hubCache = null; const hubParts = () => hubCache || (hubCache = [...hubL.children].filter(e => !e.matches('.center, defs')));
-  let lastHub = -1, lastRing = -1, lastFs = '', lastZoom = '', lastFar = '';
+  let lastHub = -1, lastRing = -1, lastEw = '', lastZoom = '', lastFar = '';
   // Outil de debug : affiche le taux de zoom (Réglages → « Afficher le taux de zoom »).
   let dbg = null;
   const setDebug = on => { if (on && !dbg) { dbg = document.createElement('pre'); dbg.className = 'zoom-dbg'; host.appendChild(dbg); queueMicrotask(() => schedule()); } else if (!on && dbg) { dbg.remove(); dbg = null; } };
@@ -110,7 +113,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
   function apply() {
     const k = st.k, r = .4 + .6 * (k - 1) / Math.max(.3, ZOOM - 1), ls = localScale(), far = r < .55;   // 0,4 à l'accueil, 1 quand une région remplit l'écran
     if (dbg) requestAnimationFrame(() => { if (!dbg) return; const vis = lodEls.reduce((n, e) => n + (e.skill && e.vis ? 1 : 0), 0); dbg.textContent = `zoom k ${k.toFixed(2)} · relatif r ${r.toFixed(2)}\nrégion ${ZOOM.toFixed(2)} · max ${(ZOOM * 10).toFixed(1)}\nskills affichés ${vis}`; });
-    cam.setAttribute('transform', `translate(${st.x.toFixed(2)} ${st.y.toFixed(2)}) scale(${k.toFixed(4)})`);
+    cam.style.transform = `translate(${st.x.toFixed(2)}px, ${st.y.toFixed(2)}px) scale(${k.toFixed(4)})`;
     // La plaque de catégorie s'efface en zoomant ; les compétences clés restent à leur place, les autres apparaissent autour.
     const hubOp = 1 - smooth((r - .5) / .3), ringOp = smooth((r - .5) / .35);
     // le grand cercle central reste toujours là ; le reste de l'accueil s'efface
@@ -156,13 +159,9 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
       if (g._lc !== lc) { g._lc = lc; g.classList.toggle('lblc', lc); }
       if (g._lm !== lm) { g._lm = lm; g.classList.toggle('lblm', lm); }
     });
-    // textes et traits de taille constante à l'écran, quel que soit le zoom
-    const fs = (Math.min(12.5, Math.max(9.5, 11.5 * sk)) / sk).toFixed(3) + 'px';
-    if (fs !== lastFs) {
-      lastFs = fs;
-      svg.style.setProperty('--fs', fs); svg.style.setProperty('--fm', (Math.min(14, Math.max(11, 14 * sk)) / sk).toFixed(3) + 'px');
-      svg.style.setProperty('--ew', (1.6 / sk).toFixed(3)); svg.style.setProperty('--ed', (5 / sk).toFixed(3)); svg.style.setProperty('--hw', (2.2 / sk).toFixed(3));
-    }
+    // traits de largeur constante à l'écran, quel que soit le zoom ; posé sur les seuls calques qui s'en servent (sur la racine, tout serait recalculé)
+    const ew = (1.6 / sk).toFixed(3);
+    if (ew !== lastEw) { lastEw = ew; strokes.forEach(e => e.style.setProperty('--ew', ew)); }
     const z = r >= 1.4 ? 'near' : 'mid', fa = far ? '1' : '0';
     if (z !== lastZoom) { lastZoom = z; svg.dataset.zoom = z; }
     if (fa !== lastFar) { lastFar = fa; svg.dataset.far = fa; }
@@ -171,7 +170,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
   let pend = 0; const schedule = () => { if (!pend) pend = requestAnimationFrame(() => { pend = 0; apply(); }); };
   function layout(snap = false) {
     const r = svg.getBoundingClientRect(); W = r.width; H = r.height;
-    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    cam.setAttribute('viewBox', `0 0 ${W} ${H}`);
     // la vue d'ensemble s'adapte à l'étendue réelle des catégories
     const bs = radialRegions().map(regionSize), x0 = Math.min(...bs.map(b => b.x - b.w / 2)), x1 = Math.max(...bs.map(b => b.x + b.w / 2)), y0 = Math.min(...bs.map(b => b.y - b.h / 2)), y1 = Math.max(...bs.map(b => b.y + b.h / 2));
     hs = Math.min(W * .95 / (x1 - x0), (H - 150) / (y1 - y0), W / 400, H / 800 * 1.15); 
