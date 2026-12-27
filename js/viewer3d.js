@@ -154,6 +154,7 @@ function buildProps() {
   // mur : translucide, pour ne jamais cacher le corps quand il passe devant la caméra
   const glass = new THREE.MeshStandardMaterial({ color: 0x8fb0e6, roughness: .5, transparent: true, opacity: .2, depthWrite: false, side: THREE.DoubleSide });
   const metal = new THREE.MeshStandardMaterial({ color: 0x93a0b8, roughness: .26, metalness: 1 });
+  const band = new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: .6 });
   for (const [name, parts] of Object.entries(PROPS)) {
     const g = new THREE.Group(); g.name = name; g.visible = false;
     for (const p of parts) {
@@ -182,6 +183,19 @@ function buildProps() {
         const w = new THREE.Mesh(new THREE.CylinderGeometry(.09, .09, .07, 28), metal); w.rotation.z = Math.PI / 2;
         const ax = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, .3, 10), metal); ax.rotation.z = Math.PI / 2;
         m.add(w, ax); m.userData.wheel = true;
+      }
+      else if (p[0] === 'link') { // élastique, corde, bâton : va d'un point à l'autre (point fixe [x, y, z] ou nom d'os) : p = [type, de, vers, rayon, couleur]
+        m = new THREE.Mesh(new THREE.CylinderGeometry(p[3] || .008, p[3] || .008, 1, 10), p[4] === 'metal' ? metal : p[4] === 'wood' ? wood : band); m.userData.link = [p[1], p[2]];
+      }
+      else if (p[0] === 'at') { // charge portée : p = [type, os (ou deux os : milieu), rayon, épaisseur, décalage]
+        m = new THREE.Mesh(new THREE.CylinderGeometry(p[2], p[2], p[3], 28), metal); m.rotation.x = p[5] ? 0 : Math.PI / 2; m.userData.at = [p[1], p[4]];
+      }
+      else if (p[0] === 'jrope') { // corde à sauter : demi-ellipse tendue entre les mains, tournée par leur orientation
+        const pts = []; for (let i = 0; i <= 24; i++) { const a = Math.PI * i / 24; pts.push(new THREE.Vector3(Math.cos(a) * .5, Math.sin(a), 0)); }
+        m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, .008, 8), band); m.userData.jrope = p[1];
+      }
+      else if (p[0] === 'slab') { // caisse inclinée (rampe) : p = [type, dimensions, centre, angle]
+        m = new THREE.Mesh(new THREE.BoxGeometry(...p[1]), wood); m.position.set(...p[2]); m.rotation.x = p[3];
       }
       else if (p[0] === 'box') { m = new THREE.Mesh(new THREE.BoxGeometry(...p[1]), p[1][1] > 1.4 ? glass : wood); m.position.set(...p[2]); }
       else if (p[0] === 'bar') { m = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, p[3], 20), metal); m.rotation.x = Math.PI / 2; m.position.set(p[1], p[2], 0); }
@@ -221,10 +235,19 @@ function gripPole(S) {
   }
   curlFingers(S); S.model.updateMatrixWorld(true);
 }
+const UP = new THREE.Vector3(0, 1, 0), _k = new THREE.Vector3(), _k2 = new THREE.Vector3();
+const spot = (S, w, v) => { if (typeof w[0] === 'number') return v.set(...w); if (Array.isArray(w[1])) return S.bones[w[0]].getWorldPosition(v).add(_k.set(...w[1])); const n = typeof w === 'string' ? [w] : w; v.set(0, 0, 0); for (const b of n) v.add(S.bones[b].getWorldPosition(_k)); return v.divideScalar(n.length); };
+function followLinks(S) {
+  for (const g of S.props.children) if (g.visible) for (const m of g.children) {
+    if (m.userData.jrope) { spot(S, 'hand_r', _hp); spot(S, 'hand_l', _hq); m.position.copy(_hp).add(_hq).multiplyScalar(.5); m.scale.set(_hp.distanceTo(_hq), m.userData.jrope, 1); spot(S, 'middle_01_r', _k2).sub(_hp).setX(0).normalize(); m.rotation.set(Math.atan2(_k2.z, _k2.y), 0, 0); }
+    else if (m.userData.link) { spot(S, m.userData.link[0], _hp); spot(S, m.userData.link[1], _hq); m.position.copy(_hp).add(_hq).multiplyScalar(.5); _hq.sub(_hp); m.scale.y = Math.max(.01, _hq.length()); m.quaternion.setFromUnitVectors(UP, _hq.normalize()); }
+    else if (m.userData.at) { spot(S, m.userData.at[0], _hp); const o = m.userData.at[1] || [0, 0, 0]; m.position.set(_hp.x + o[0], _hp.y + o[1], _hp.z + o[2]); }
+  }
+}
 function followHands(S) {
-  gripPole(S);
+  gripPole(S); followLinks(S);
   const wg = S.props.children.find(o => o.visible && o.name === 'wheelH');
-  if (wg) { S.bones.hand_r.getWorldPosition(_hp); S.bones.hand_l.getWorldPosition(_hq); wg.position.set((_hp.x + _hq.x) / 2, .09, (_hp.z + _hq.z) / 2); }
+  if (wg) { spot(S, 'hand_r', _hp); spot(S, 'hand_l', _hq); if (Math.abs(_hp.y - _hq.y) > .15) _hq.copy(_hp); wg.position.set((_hp.x + _hq.x) / 2, S.props.children.some(o => o.visible && o.name === 'ramp') ? (_hp.y + _hq.y) / 2 : .09, (_hp.z + _hq.z) / 2); }
   const g = S.props.children.find(o => o.visible && ['ringsH', 'ringsT', 'ringH1'].includes(o.name)); if (!g) return;
   curlFingers(S); S.model.updateMatrixWorld(true);
   g.traverse(h => {
@@ -278,7 +301,7 @@ function curve(out, a, b, c, d, n) {
   return out;
 }
 function applyClip(S, clip, t) {
-  const N = clip.frames, pos = Math.min(Math.max(t, 0), clip.duration) * clip.fps, f = Math.min(Math.floor(pos), N - 1), u = Math.min(1, pos - f), e = (f + N - 1) % N, n = (f + 1) % N, m = (f + 2) % N;   // la dernière image rejoint la première
+  const N = clip.frames, pos = Math.min(Math.max(t, 0), clip.duration) * clip.fps, f = Math.min(Math.floor(pos), N - 1), u = Math.min(1, pos - f), at = clip.loop === false ? k => Math.min(N - 1, Math.max(0, k)) : k => (k + N) % N, e = at(f - 1), n = at(f + 1), m = at(f + 2);   // la dernière image rejoint la première, sauf mouvement à sens unique
   _w[0] = ((2 - u) * u - 1) * u / 2; _w[1] = ((3 * u - 5) * u * u + 2) / 2; _w[2] = ((4 - 3 * u) * u + 1) * u / 2; _w[3] = (u - 1) * u * u / 2;
   for (const [j, qs] of Object.entries(clip.rotations)) S.bones[j]?.quaternion.fromArray(curve(_o, qs[e], qs[f], qs[n], qs[m], 4)).normalize();
   const r = clip.rootTranslation; curve(_o, r[e], r[f], r[n], r[m], 3);
@@ -286,11 +309,13 @@ function applyClip(S, clip, t) {
 }
 // Négative : seule la descente est jouée (phases neg = [haut, bas] de l'animation), pause en bas, fondu, puis on repart d'en haut.
 const NEG = { top: .7, down: 3.6, low: .5, fade: .28 };
-export const START = mv => mv.neg ? (mv.neg[0] + (mv.neg[1] - mv.neg[0]) * .45) % 1 : .45;   // instant montré par l'icône et au départ
+// Mouvement à sens unique (once = durée en secondes) : même principe, l'animation est jouée du début à la fin, fondu, puis elle recommence.
+const range = mv => mv.neg || (mv.once ? [0, .999] : null);
+export const START = mv => { const r = range(mv), k = mv.at ?? .45; return r ? (r[0] + (r[1] - r[0]) * k) % 1 : k; };   // instant montré par l'icône et au départ (at)
 function clock(mv, clip, t) {
-  const d = clip.duration; if (!mv.neg) return { t: (t + d * .45) % d, o: 1 };
-  const { top, down, low, fade } = NEG, T = top + down + low + fade, x = (t + top + down * .45) % T, u = Math.max(0, Math.min(1, (x - top) / down));
-  return { t: (mv.neg[0] + (mv.neg[1] - mv.neg[0]) * u) % 1 * d, o: Math.max(0, Math.min(1, x / fade, (T - x) / fade)) };
+  const d = clip.duration, r = range(mv), k = mv.at ?? .45; if (!r) return { t: (t + d * k) % d, o: 1 };
+  const { low, fade } = NEG, top = mv.once ? .35 : NEG.top, down = mv.once || NEG.down, T = top + down + low + fade, x = (t + top + down * k) % T, u = Math.max(0, Math.min(1, (x - top) / down));
+  return { t: (r[0] + (r[1] - r[0]) * u) % 1 * d, o: Math.max(0, Math.min(1, x / fade, (T - x) / fade)) };
 }
 const fadeTo = (el, o) => { const v = o < 1 ? o.toFixed(2) : ''; if (el.style.opacity !== v) el.style.opacity = v; };
 function applyPose(S, pose) {
