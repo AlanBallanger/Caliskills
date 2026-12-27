@@ -141,7 +141,7 @@ async function init() {
     const uv = mesh.geometry.getAttribute('uv'), vCell = new Uint16Array(uv.count);
     for (let i = 0; i < uv.count; i++) vCell[i] = Math.min(P.cells - 1, Math.floor(uv.getX(i) * P.cells));
     await addFibres(mesh, vCell, meta.layers[0].cells);
-    st = { rigL, scene, props, model, bones, meta, data, palette, renderer, camera, restRoot, mesh, vCell, yaw: 1, cur: null, t0: 0, raf: 0, host: null, zoom: 1, zoomT: 1, mf: null, roleCol: {} };
+    st = { rigL, scene, props, model, bones, meta, data, palette, renderer, camera, restRoot, mesh, vCell, yaw: 1, pan: [0, 0], panT: [0, 0], cur: null, t0: 0, raf: 0, host: null, zoom: 1, zoomT: 1, mf: null, roleCol: {} };
     return st;
   })();
   return loading;
@@ -395,6 +395,7 @@ export const setShift = (whole, close) => { if (st) st.shiftT = [whole, close]; 
 // Met un muscle en avant (même touche = le relâcher) : la caméra tourne vers lui, zoome et il scintille.
 export function focusMuscle(key) {
   const S = st; if (!S || !S.host) return;
+  S.panT = [0, 0];   // un muscle choisi ou relâché ramène la figure au centre
   if (!key || (S.mf && S.mf.key === key)) { S.mf = null; S.zoomT = 1; S.pitchT = PITCH; paint(S, S.id, true); S.host.dispatchEvent(new CustomEvent('musclefocus', { detail: null })); return; }
   const cells = new Set();
   for (const g of GROUPS_OF[key] || []) for (const c of S.meta.groups[g] || []) cells.add(c);
@@ -429,7 +430,7 @@ export function snapshot() {
 const GLIDE = .75;
 function capture(S) {   // tout ce qui est à l'écran à cet instant
   const q = {}; for (const [n, b] of Object.entries(S.bones)) q[n] = b.quaternion.clone();
-  return { q, root: S.bones.root.position.clone(), yaw: S.yaw + (S.touched ? 0 : Math.sin(S.time * .4) * .6), pitch: S.pitch, zoom: S.zoom, shift: S.shift, focus: S.focus?.clone(), span: S.span, prop: S.cur.mv.prop || '', ink: S.data.slice(), t: 0 };
+  return { q, root: S.bones.root.position.clone(), yaw: S.yaw + (S.touched ? 0 : Math.sin(S.time * .4) * .6), pitch: S.pitch, zoom: S.zoom, shift: S.shift, pan: [...S.pan], focus: S.focus?.clone(), span: S.span, prop: S.cur.mv.prop || '', ink: S.data.slice(), t: 0 };
 }
 function glide(S, dt) {
   const g = S.glide; g.t = Math.min(1, g.t + dt / GLIDE); const u = g.t, e = u * u * u * (u * (u * 6 - 15) + 10), same = g.prop === (S.cur.mv.prop || '');
@@ -489,7 +490,9 @@ function frame(now) {
   st.camera.position.set(lx + Math.sin(a) * Math.cos(el) * r, ly + Math.sin(el) * r, lz + Math.cos(a) * Math.cos(el) * r);
   st.camera.lookAt(lx, ly, lz);
   st.shift += (st.shiftT[st.mf ? 1 : 0] - st.shift) * .16;
-  if (Math.abs(st.shift) > .3) { const w = st.host.clientWidth, h = st.host.clientHeight; st.camera.setViewOffset(w, h, -st.shift, 0, w, h); } else if (st.camera.view?.enabled) st.camera.clearViewOffset();
+  st.pan = st.pan.map((p, i) => p + (st.panT[i] - p) * .16);
+  const ox = st.shift + st.pan[0], oy = st.pan[1];
+  if (Math.abs(ox) > .3 || Math.abs(oy) > .3) { const w = st.host.clientWidth, h = st.host.clientHeight; st.camera.setViewOffset(w, h, -ox, -oy, w, h); } else if (st.camera.view?.enabled) st.camera.clearViewOffset();
   aim(st, a, st.mf || st.pitchT != null ? el - PITCH : 0);
   st.renderer.render(st.scene, st.camera);
   st.raf = requestAnimationFrame(frame);
@@ -535,31 +538,35 @@ export async function show(host, id, hold = false, smooth = false) {
   showProp(s, mv.prop);
   s.id = id; s.panel = false; s.mf = null; s.zoom = s.zoomT = 1; paint(s, id, true);
   host.dispatchEvent(new CustomEvent('muscledetail', { detail: false }));
-  s.focus = null; s.cur = { clipData, mv }; s.host = host; s.touched = false; s.yaw = mv.yaw ?? 1; s.pitch = PITCH; s.pitchT = null; s.shift = 0; s.shiftT = [0, 0]; s.camera.clearViewOffset();
+  s.focus = null; s.cur = { clipData, mv }; s.host = host; s.touched = false; s.yaw = mv.yaw ?? 1; s.pitch = PITCH; s.pitchT = null; s.shift = 0; s.shiftT = [0, 0]; s.pan = [0, 0]; s.panT = [0, 0]; s.camera.clearViewOffset();
   host.appendChild(s.renderer.domElement);
   s.renderer.domElement.className = 'v3d-canvas';
   resize();
   if (was) {
-    Object.assign(s, { zoom: was.zoom, shift: was.shift, focus: was.focus || null, span: was.span });
+    Object.assign(s, { zoom: was.zoom, shift: was.shift, pan: was.pan, focus: was.focus || null, span: was.span });
     if (!again) { s.glide = { ...was, to: s.yaw, goal: s.data.slice() }; s.data.set(was.ink); s.yaw = was.yaw; s.pitch = was.pitch; }
   }
   if (!host._bound) {
     host._bound = true;
     new ResizeObserver(() => resize()).observe(host);
-    const ptr = new Map(); let moved = 0, pinch = 0, gesture = 0;
+    const ptr = new Map(); let moved = 0, pinch = 0, gesture = 0, mid = null;
     host.addEventListener('pointerdown', e => {
       ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); host.setPointerCapture(e.pointerId);
       if (ptr.size === 1) { moved = 0; gesture = 0; }
-      if (ptr.size === 2) { const [a, b] = [...ptr.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); gesture = 1; }
+      if (ptr.size === 2) { const [a, b] = [...ptr.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); mid = [(a.x + b.x) / 2, (a.y + b.y) / 2]; gesture = 1; }
       if (!s.touched) { s.yaw += Math.sin(s.time * .4) * .6; s.touched = true; }
     });
     host.addEventListener('pointermove', e => {
       const p = ptr.get(e.pointerId); if (!p) return;
-      if (ptr.size === 1) { const dx = e.clientX - p.x, dy = e.clientY - p.y; moved += Math.abs(dx) + Math.abs(dy); s.yaw -= dx * .012; s.pitchT = null; s.pitch = Math.max(s.mf ? -1.35 : -.5, Math.min(1.35, s.pitch + dy * .009)); if (s.mf && moved > 8) s.mf.free = true; p.x = e.clientX; p.y = e.clientY; }
+      if (ptr.size === 1 && gesture) { p.x = e.clientX; p.y = e.clientY; }   // un doigt levé avant l'autre ne fait pas tourner la figure
+      else if (ptr.size === 1) { const dx = e.clientX - p.x, dy = e.clientY - p.y; moved += Math.abs(dx) + Math.abs(dy); s.yaw -= dx * .012; s.pitchT = null; s.pitch = Math.max(s.mf ? -1.35 : -.5, Math.min(1.35, s.pitch + dy * .009)); if (s.mf && moved > 8) s.mf.free = true; p.x = e.clientX; p.y = e.clientY; }
       else if (ptr.size === 2) {
         p.x = e.clientX; p.y = e.clientY; const [a, b] = [...ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
-        if (pinch) { s.zoomT = Math.min(3.2, Math.max(.8, s.zoomT * d / pinch)); s.zoom = s.zoomT; }
-        pinch = d; gesture = 1;
+        const z = s.zoom; if (pinch) { s.zoomT = Math.min(3.2, Math.max(.8, s.zoomT * d / pinch)); s.zoom = s.zoomT; }
+        // deux doigts : la figure suit leur milieu, et le zoom se fait autour de lui
+        const r = host.getBoundingClientRect(), m = [(a.x + b.x) / 2, (a.y + b.y) / 2], k = pinch ? s.zoom / z : 1, c = [r.left + r.width / 2 + s.shift, r.top + r.height / 2], lim = [r.width * .45, r.height * .45];
+        if (mid) s.pan = s.pan.map((v, i) => Math.max(-lim[i], Math.min(lim[i], m[i] - c[i] - (mid[i] - c[i] - v) * k)));
+        s.panT = [...s.pan]; mid = m; pinch = d; gesture = 1;
       }
     });
     host.addEventListener('wheel', e => { e.preventDefault(); s.zoomT = Math.min(3.2, Math.max(.8, s.zoomT * Math.exp(-e.deltaY * .0015))); }, { passive: false });
