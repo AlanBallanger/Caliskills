@@ -217,13 +217,18 @@ body.has-stage .rad .node.sel { opacity: 0; } body.has-stage .rad .node.dim { op
 .card p, .empty p { margin: 6px 0 12px; color: #b6c6e0; }
 .card a { color: var(--text); }
 .idea { border: 0; border-radius: 24px; padding: 6px 20px 6px 12px; min-height: 100px; background: var(--panel); display: flex; align-items: center; gap: 14px; text-align: left; } .idea svg { flex: none; } .idea span { flex: 1; min-width: 0; } .idea b { display: block; font-size: 18px; font-weight: 700; } .idea small { font-size: 14px; color: var(--muted); }
-.goal header { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; } .goal .icon-btn { background: var(--up); width: 44px; height: 44px; }
-.goal .bar { height: 6px; border-radius: 3px; background: var(--bg); margin: 12px 0 8px; overflow: hidden; } .goal .bar i { display: block; height: 100%; background: var(--c); border-radius: 3px; }
+.goal { display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 8px; }
+.g3 { position: relative; flex: none; width: 116px; height: 116px; border: 0; padding: 0; border-radius: 18px; background: color-mix(in srgb, var(--c) 20%, var(--bg)); overflow: hidden; } .g3 svg, .g3 canvas { position: absolute; inset: 0; width: 100%; height: 100%; } .g3 canvas { opacity: 0; transition: opacity .25s; } .g3 svg { transition: opacity .25s; } .g3.live canvas { opacity: 1; } .g3.live svg { opacity: 0; }
+.gb { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.goal header { display: flex; align-items: center; } .goal h2 { flex: 1; min-width: 0; margin: 0; font-size: 18px; line-height: 21px; }
+.gi { flex: none; width: 38px; height: 40px; border: 0; padding: 0; background: none; color: var(--muted); display: grid; place-items: center; }
+.gp { display: flex; align-items: center; gap: 10px; padding-right: 8px; } .gp b { font-size: 14px; line-height: 16px; } .gp small { font-size: 13px; font-weight: 500; color: var(--muted); }
+.goal .bar { flex: 1; height: 6px; border-radius: 3px; background: var(--bg); overflow: hidden; } .goal .bar i { display: block; height: 100%; background: var(--c); border-radius: 3px; }
+.gn { display: flex; gap: 7px; } .gn button { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--d); padding: 0; background: var(--bg); display: grid; place-items: center; overflow: hidden; } .gn svg { width: 36px; height: 36px; }
+.gok { color: var(--c); height: 44px; display: flex; align-items: center; } .gok svg { width: 30px; height: 30px; }
 .goal.gone { overflow: hidden; opacity: 0; transform: translateX(-30%); transition: all .28s ease-in; }
 .sub2 { color: var(--muted); font-size: 14px; } p.sub2 { margin: 0; } .sub { font-size: 15px; font-weight: 700; margin: 14px 0 8px; }
-.links { display: flex; flex-wrap: wrap; gap: 8px; } .links button, .steps button { border: 0; background: var(--up); border-radius: 999px; min-height: 40px; padding: 8px 15px; font-size: 14px; line-height: 18px; font-weight: 600; text-align: left; }
-.goal details { margin: 12px 0; } summary { cursor: pointer; font-weight: 700; padding: 8px 0; } .adv summary { font-size: 17px; padding: 0; } .adv[open] summary { margin-bottom: 16px; }
-.steps { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; } .steps li { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .steps li:not(.ready) button { color: var(--muted); background: var(--bg); } .steps small { color: var(--muted); font-size: 13px; text-align: right; }
+summary { cursor: pointer; font-weight: 700; padding: 8px 0; } .adv summary { font-size: 17px; padding: 0; } .adv[open] summary { margin-bottom: 16px; }
 .switch { display: flex; gap: 12px; align-items: flex-start; margin-top: 14px; } .switch input { width: 24px; height: 24px; accent-color: #4aa8ff; flex: none; margin: 0; }
 
 /* Recherche */

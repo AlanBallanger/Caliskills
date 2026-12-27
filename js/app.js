@@ -35,7 +35,7 @@ function parse() {
 }
 const go = hash => { if (location.hash === hash) render(); else location.hash = hash; };
 addEventListener('hashchange', () => { closeSheet(true); render(); });
-S.onChange(() => { if (route.name !== 'region') return; });
+S.onChange(() => { if (route.name === 'goals' && sheet.classList.contains('open')) renderGoals(); });   // une étape validée depuis la fiche met la liste à jour
 
 function setNav() {
   document.querySelectorAll('nav a').forEach(a => {
@@ -437,6 +437,11 @@ function goSkill(id) {
 }
 
 // ---------- Objectifs ----------
+// Les modèles 3D animés de la page Objectifs ; l'image fixe reste affichée tant qu'ils ne sont pas prêts.
+async function playMinis() {
+  const list = [...view.querySelectorAll('[data-mini]')]; if (!list.length || calm()) return;
+  try { v3d ||= await import('./viewer3d.js'); await v3d.minis(list.filter(c => V3D_IDS.has(c.dataset.mini)).map(c => ({ id: c.dataset.mini, canvas: c }))); } catch (e) { /* les images fixes suffisent */ }
+}
 function renderGoals() {
   title.innerHTML = '<span>Objectifs</span>'; headRight.innerHTML = `<span class="cnt"><b>${store.goals.length}</b> / ${MAX_GOALS}</span>`;
   if (!store.goals.length) {
@@ -448,19 +453,20 @@ function renderGoals() {
     view.querySelectorAll('[data-idea]').forEach(b => b.onclick = () => { toggleGoal(b.dataset.idea); renderGoals(); });
     $('#to-hub').onclick = () => go('#/'); return;
   }
+  const ico = d => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   view.innerHTML = `<div class="page">${store.goals.map(g => {
-    const s = byId[g], r = REGION[regionOf[g]], steps = goalSteps(g);
-    const total = closure(g, 'pre').size + 1, left = steps.length;
-    const next = steps.filter(i => S.isUnlocked(i));
-    return `<section class="goal" style="--c:${r.color}">
-      <header><div><h2>${esc(s.name)}</h2><span class="sub2">${r.name} · ${TIER_NAMES[s.tier]}</span></div><button class="icon-btn" data-rm="${g}" aria-label="Retirer l'objectif">✕</button></header>
-      <div class="bar"><i style="width:${Math.round(100 * (total - left) / total)}%"></i></div>
-      <p class="sub2">${left ? `${left} étape${left > 1 ? 's' : ''} restante${left > 1 ? 's' : ''} sur ${total}` : 'Objectif atteint'}</p>
-      ${next.length ? `<div class="sub">À travailler maintenant</div><div class="links">${next.slice(0, 6).map(i => `<button data-open="${i}" style="--c:${REGION[regionOf[i]].color}">${esc(byId[i].name)}</button>`).join('')}</div>` : ''}
-      <details><summary>Toutes les étapes</summary><ol class="steps">${steps.map(i => `<li class="${S.isUnlocked(i) ? 'ready' : ''}"><button data-open="${i}" style="--c:${REGION[regionOf[i]].color}">${esc(byId[i].name)}</button><small>${regionName(i)} · ${S.isUnlocked(i) ? 'prête' : 'verrouillée'}</small></li>`).join('')}</ol></details>
-      <button class="btn quiet" data-map="${g}">Voir sur la carte</button>
+    const s = byId[g], steps = goalSteps(g), total = closure(g, 'pre').size + 1, done = total - steps.length;
+    const next = steps.filter(i => S.isUnlocked(i)).slice(0, 4);   // seulement ce qui se travaille aujourd'hui
+    return `<section class="goal" style="--c:${REGION[regionOf[g]].color}">
+      <button class="g3" data-open="${g}" aria-label="Ouvrir ${esc(s.name)}">${pictogram(g, 116)}<canvas data-mini="${g}"></canvas></button>
+      <div class="gb">
+        <header><h2 data-open="${g}">${esc(s.name)}</h2><button class="gi" data-map="${g}" aria-label="Voir sur la carte">${ico('M12 21s-6.500-5.600-6.500-11a6.500 6.500 0 0 1 13 0c0 5.400-6.500 11-6.500 11zM12 12.300a2.300 2.300 0 1 0 0-4.600 2.300 2.300 0 0 0 0 4.600z')}</button><button class="gi" data-rm="${g}" aria-label="Retirer l'objectif">${ico('M6.500 6.500l11 11M17.500 6.500l-11 11')}</button></header>
+        <div class="gp" role="img" aria-label="${done} étapes franchies sur ${total}"><div class="bar"><i style="width:${Math.round(100 * done / total)}%"></i></div><b>${done}<small>/${total}</small></b></div>
+        ${next.length ? `<div class="gn">${next.map(i => `<button data-open="${i}" aria-label="À travailler : ${esc(byId[i].name)}" style="--d:${DIFFC[byId[i].tier]}">${pictogram(i, 40)}</button>`).join('')}</div>` : `<div class="gok">${ico('M5 12.500l4.500 4.500L19 7.500')}</div>`}
+      </div>
     </section>`;
   }).join('')}</div>`;
+  playMinis();
   view.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
     // la carte glisse, puis la liste se referme sur l'espace libéré
     const c = b.closest('.goal'); c.style.height = c.offsetHeight + 'px'; void c.offsetHeight; c.classList.add('gone');

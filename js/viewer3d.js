@@ -497,6 +497,48 @@ export async function show(host, id, hold = false) {
   host.classList.remove('loading');
   return true;
 }
+// Petits modèles animés de la page Objectifs : le même modèle prend tour à tour chaque pose, et l'image est recopiée dans chaque carte.
+let miniRun = 0;
+function miniPose(S, m, t) {
+  Object.values(S.bones).forEach(b => b.quaternion.identity()); S.bones.root.position.copy(S.restRoot);
+  if (m.clip) applyClip(S, m.clip, t % m.clip.duration); else applyPose(S, S.meta.poses[m.mv.pose]);
+  showProp(S, m.mv.prop); S.model.updateMatrixWorld(true); followHands(S); S.model.updateMatrixWorld(true);
+}
+function miniBox(S, m) {   // place du corps vue par la caméra : centre et demi-taille
+  const b = [9, -9, 9, -9, 9, -9], p = new THREE.Vector3(), add = () => m.axes.forEach((d, i) => { const v = p.dot(d); b[i * 2] = Math.min(b[i * 2], v); b[i * 2 + 1] = Math.max(b[i * 2 + 1], v); });
+  S.bones.root.traverse(o => { if (o.isBone && o !== S.bones.root) { o.getWorldPosition(p); add(); } });
+  const h = S.bones.head.getWorldPosition(new THREE.Vector3()); p.copy(h).sub(S.bones.neck_01.getWorldPosition(new THREE.Vector3())).normalize().multiplyScalar(.24).add(h); add();
+  const at = new THREE.Vector3(); m.axes.forEach((d, i) => at.addScaledVector(d, (b[i * 2] + b[i * 2 + 1]) / 2));
+  return { at, half: Math.max(b[1] - b[0], b[3] - b[2]) / 2 + .06, deep: (b[5] - b[4]) / 2 };
+}
+function miniFrame(S, m) {   // distance fixe, assez loin pour la pose la plus grande du mouvement
+  const a = m.yaw = m.mv.yaw ?? 1.15, dir = new THREE.Vector3(Math.sin(a) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(a) * Math.cos(PITCH)), right = new THREE.Vector3(Math.cos(a), 0, -Math.sin(a));
+  m.axes = [right, dir.clone().cross(right), dir]; m.dist = 0;
+  for (const ph of m.clip ? [0, .15, .3, .45, .6, .75, .9] : [0]) { miniPose(S, m, m.clip ? m.clip.duration * ph : 0); const b = miniBox(S, m); m.dist = Math.max(m.dist, b.half / Math.tan(Math.PI / 12) + b.deep); }
+}
+export async function minis(list) {
+  const run = ++miniRun, S = await init();
+  for (const m of list) { m.mv = MOVE3D[m.id]; m.clip = m.mv.clip ? await loadClip(m.mv.clip).catch(() => null) : null; }
+  const cam = new THREE.PerspectiveCamera(30, 1, .1, 50); let k = 0, idle = 0, before = 0;
+  const tick = now => {
+    if (run !== miniRun || !list.some(m => m.canvas.isConnected)) return;
+    requestAnimationFrame(tick);
+    if (S.raf) { idle = now; return; }   // une fiche est ouverte : le modèle lui est réservé
+    if (now - idle < 450 || document.hidden) return;
+    const seen = list.filter(m => { const r = m.canvas.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight && (m.clip || !m.done); }); if (!seen.length) return;
+    const quick = now - before < 24; before = now;
+    for (let i = 0; i < Math.min(quick ? 2 : 1, seen.length); i++) {   // une ou deux cartes par image selon la fluidité
+      const m = seen[k++ % seen.length]; if (!m.dist) miniFrame(S, m);
+      miniPose(S, m, m.clip ? now / 1000 + m.clip.duration * .45 : 0); paint(S, m.id, true);
+      const css = m.canvas.clientWidth, R = S.renderer; R.setSize(css, css, false);
+      const c = miniBox(S, m).at; m.at ? m.at.lerp(c, .3) : m.at = c; cam.position.copy(m.at).addScaledVector(m.axes[2], m.dist); cam.lookAt(m.at); aim(S, m.yaw); R.render(S.scene, cam);
+      const src = R.domElement; if (m.canvas.width !== src.width) m.canvas.width = m.canvas.height = src.width;
+      const x = m.canvas.getContext('2d'); x.clearRect(0, 0, src.width, src.width); x.drawImage(src, 0, 0);
+      m.done = true; m.canvas.parentElement.classList.add('live');
+    }
+  };
+  requestAnimationFrame(tick);
+}
 // Image fixe (fond transparent) d'un mouvement à l'instant t : sert d'icône. Muscles non colorés.
 export async function renderStill(id, t, yaw = 1.15, size = 256) {
   const mv = MOVE3D[id], S = await init();
