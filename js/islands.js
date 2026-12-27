@@ -82,7 +82,7 @@ export function regionIslands(groups, poly) {
       if (!inside(x + w / 2, y + h / 2, P)) continue;
       for (const m of all) { const d = boxDist(m.x, m.y, b) - m.r; if (d < .8) c += (.8 - d) * (m.big ? 4 : 2); }
       for (const p of placed) { const ox = Math.min(b[2], p[2]) - Math.max(b[0], p[0]) + 5, oy = Math.min(b[3], p[3]) - Math.max(b[1], p[1]) + 4; if (ox > 0 && oy > 0) c += 40 + ox * oy; }
-      for (const px of [0, .25, .5, .75, 1]) for (const py of [0, 1]) { const X1 = x + w * px, Y1 = y + h * py; if (o.at(X1, Y1) > 0) c += at(edge, X1, Y1) > 0 ? 6 : G.some(b2 => b2 !== o && b2.at(X1, Y1) < 0) ? 2.5 : .6; }
+      for (const px of [0, .25, .5, .75, 1]) for (const py of [0, 1]) { const X1 = x + w * px, Y1 = y + h * py; if (o.at(X1, Y1) > 0) c += at(edge, X1, Y1) > 0 ? 20 : G.some(b2 => b2 !== o && b2.at(X1, Y1) < 0) ? 2.5 : .6; }
       if (!best || c < best.c) best = { c, b };
     }
     o.box = best ? best.b : [X[0], Y[0], X[0] + w, Y[0] + h]; placed.push(o.box);
