@@ -423,8 +423,9 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onIsle,
     if (e.type === 'pointerup' && moved < 8) {
       const hit = document.elementFromPoint(e.clientX, e.clientY);
       const b = svg.getBoundingClientRect(), near = st.k >= ZOOM * .75 && !st.sel, label = near && pillAt(e.clientX, e.clientY);
-      const el = hit?.closest('[data-skill]'), rg = hit?.closest('[data-region]');
-      // de loin, toucher une compétence zoome sur sa région ; de près, on l'ouvre
+      const on = hit?.closest('[data-skill]'), el = on?.closest('.rad.other') ? null : on, rg = hit?.closest('[data-region]');
+      // de loin, toucher une compétence zoome sur sa région ; de près, on l'ouvre, mais seulement dans la catégorie active :
+      // celles d'à côté, estompées, ne réagissent qu'une fois la carte glissée jusqu'à elles
       if (label && focusIsle(label)) return;
       if (el && el.closest('.rad') && st.k < ZOOM * .75) onRegion(el.closest('.rad').dataset.rid);
       else if (el && el.closest('.rad')) onSelect(el.dataset.skill);
