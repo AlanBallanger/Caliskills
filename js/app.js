@@ -305,7 +305,7 @@ function openSheet(id) {
   const isGoal = store.goals.includes(id);
   for (const k of ['color', 'mid', 'dim']) { sheet.style.setProperty(k === 'color' ? '--c' : '--' + k, r[k]); $('#scrim').style.setProperty(k === 'color' ? '--c' : '--' + k, r[k]); }
   sheet.innerHTML = `
-    ${V3D_IDS.has(id) ? '<div class="v3dbox" id="v3dbox"><div class="v3d loading" id="v3d" aria-label="Démonstration 3D du mouvement"></div>' + muscleChips(id) + '</div>' : ''}
+    ${V3D_IDS.has(id) ? '<div class="v3dbox" id="v3dbox"><div class="v3d loading" id="v3d" aria-label="Démonstration 3D du mouvement"></div>' + muscleChips(id) + WIDE() + '</div>' : ''}
     <div class="sh-band" id="band"><button class="grab" id="grab" aria-label="Fermer la fiche"></button>
       <div class="sh-head"><h2>${solid(s.name)}</h2><button class="goal-mini${isGoal ? ' on' : ''}" id="goal" aria-pressed="${isGoal}" aria-label="${isGoal ? 'Retirer des objectifs' : 'Ajouter aux objectifs'}">${isGoal ? TICK : '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>'}Objectif</button></div></div>
     <div class="sheet-in" id="sheet-in">
@@ -369,6 +369,17 @@ function muscleChips(id) {
   const chip = (k, c) => `<button type="button" class="mus ${c}" data-m="${k}">${MUSCLE_LABEL[k]}</button>`;
   return `<button type="button" class="mbtn" id="mbtn" aria-pressed="false" aria-label="Voir les muscles"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M7.2 2.6c1.500-.7 3.600-.6 4.500.3.700.8.500 2.100-.300 2.800-.700.600-1.600.700-2.300.500l-.500 5.200c1.600-1.700 3.900-2.500 6.300-2.100 3.700.600 6.400 3.500 6.400 6.900 0 3.300-3.200 5.300-8.300 5.300-3.900 0-7.300-.900-9.300-2.400-.700-.500-.900-1.200-.800-2C3.500 12.400 4.600 7.500 5.700 4.200c.300-.800.800-1.300 1.500-1.600z"/></svg><span>Muscles</span></button><div class="muscles${m[0].length + m[1].length > 6 ? " many" : ""}">${m[0].length ? '<b>Principaux</b>' : ''}${m[0].map(k => chip(k, 'p')).join('')}${m[1].length ? '<b>Secondaires</b>' : ''}${m[1].map(k => chip(k, 's')).join('')}</div>`;
 }
+// ---------- Figure en plein écran ----------
+const WIDE = () => `<button type="button" class="wbtn" id="wbtn" aria-label="${isWide() ? 'Quitter le plein écran' : 'Voir en plein écran'}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="o" d="M14.500 4H20v5.500M20 4l-6.500 6.500M9.500 20H4v-5.500M4 20l6.500-6.500"/><path class="c" d="M19 10.500h-5.500V5M13.500 10.500L20 4M5 13.500h5.500V19M10.500 13.500L4 20"/></svg></button>`;
+const isWide = () => sheet.classList.contains('wide');
+function setWide(on) {
+  if (on === isWide() || !v3d || $('#v3d')?.classList.contains('loading')) return;
+  haptic('tap'); const stage = sheet.getBoundingClientRect().top;
+  sheet.classList.toggle('wide', on); document.body.classList.toggle('wide3d', on); if (on) sheet.classList.add('big');
+  $('#wbtn')?.setAttribute('aria-label', on ? 'Quitter le plein écran' : 'Voir en plein écran');
+  v3d.expand(on, stage, () => sheet.classList.remove('big'));
+}
+const dropWide = () => { if (!sheet.classList.contains('big')) return; sheet.classList.remove('wide', 'big'); document.body.classList.remove('wide3d'); v3d?.shrink(); };
 // Glisser la fiche vers le bas (depuis la poignée, ou depuis le haut du texte) pour revenir au graphe.
 (() => {
   let y0 = null, x0 = 0, dy = 0, on = false, up = false, armed = false, strip = false, slid = 0;   // armed : assez tirée pour se fermer si on lâche
@@ -415,6 +426,7 @@ function shiftFor(host) {
 async function mount3d(id, hold = false) {
   const host = $('#v3d'); if (!host) { v3d?.stop(); return false; }
   host.addEventListener('muscledetail', e => { v3d?.setShift(e.detail ? shiftFor(host) : 0, e.detail ? (22 + ($('.muscles')?.offsetWidth || 0)) / 2 : 0); $('#v3dbox')?.classList.toggle('detail', !!e.detail); $('#mbtn')?.setAttribute('aria-pressed', !!e.detail); });
+  $('#wbtn').onclick = () => setWide(!isWide());
   if ($('#mbtn')) $('#mbtn').onclick = () => { haptic('tap'); v3d?.togglePanel?.(); };
   host.addEventListener('musclefocus', e => { document.querySelectorAll('.mus').forEach(b => b.classList.toggle('on', b.dataset.m === e.detail)); });
   document.querySelectorAll('.mus').forEach(b => { b.onclick = ev => { ev.stopPropagation(); haptic('tick'); v3d?.focusMuscle(b.dataset.m); }; });
@@ -557,10 +569,10 @@ async function flyIn(id, from, shown) {
 }
 // Le retour du téléphone (ou Échap) ferme la fiche : elle occupe une étape d'historique tant qu'elle est ouverte.
 let guard = false;
-addEventListener('popstate', () => { if (guard && ungate()) { history.pushState(history.state, ''); return; } if (guard) { guard = false; closeSheet(); } });
-addEventListener('keydown', e => { if (e.key === 'Escape' && ungate()) return; if (e.key === 'Escape' && sheet.classList.contains('open')) closeSheet(); });
+addEventListener('popstate', () => { if (guard && (ungate() || (isWide() && (setWide(false), true)))) { history.pushState(history.state, ''); return; } if (guard) { guard = false; closeSheet(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && ungate()) return; if (e.key === 'Escape' && isWide()) { setWide(false); return; } if (e.key === 'Escape' && sheet.classList.contains('open')) closeSheet(); });
 function closeSheet(plain = false) {
-  ungate(); redraw?.(); hush(); v3d?.home();
+  ungate(); dropWide(); redraw?.(); hush(); v3d?.home();
   if (guard) { guard = false; if (!plain) history.back(); }
   const host = $('#v3d'), to = !plain && selected && host && sheet.classList.contains('open') && !calm() && nodeBox(selected);
   flyer?.remove(); flyer = null; if (!to) rim.clear();

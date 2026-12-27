@@ -338,7 +338,29 @@ function applyPose(S, pose) {
 function resize() {
   const { renderer, camera, host } = st; if (!host) return;
   const w = host.clientWidth, h = host.clientHeight;
-  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  const c = renderer.domElement, k = renderer.getPixelRatio(); if (c.width !== Math.floor(w * k) || c.height !== Math.floor(h * k)) renderer.setSize(w, h, false);   // changer la taille efface l'image : seulement si besoin
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+// Plein écran : la toile occupe tout l'écran d'un coup, et c'est le cadrage qui glisse de la scène (`stage` px de haut) à l'écran entier.
+const EXPAND = .42;
+export function expand(on, stage, done) {
+  const s = st; if (!s?.host) return;
+  s.panT = [0, 0]; s.zoomT = 1;
+  s.wide = { u: s.wide?.u ?? (on ? 0 : 1), to: on ? 1 : 0, stage, reach: s.wide?.reach, tall: s.wide?.tall, done };
+  resize(); redraw();
+}
+export const shrink = () => { if (!st?.wide) return; st.wide = null; resize(); if (st.raf) redraw(); };   // retour immédiat (la fiche se ferme)
+// Recul qui fait tenir le corps entier dans l'écran, quel que soit le côté d'où on le regarde.
+function wideFit(S, r, dt) {
+  const f = S.wide; f.u = f.to ? Math.min(1, f.u + dt / EXPAND) : Math.max(0, f.u - dt / EXPAND);
+  if (!f.to && !f.u) { const end = f.done; S.wide = null; end?.(); resize(); return r; }
+  const w = S.host.clientWidth, H = S.host.clientHeight, t = 2 * Math.tan(S.camera.fov * Math.PI / 360);
+  let reach = 0, tall = 0; for (const n of [...FOCUS_BONES, 'toes_r', 'toes_l']) { const p = S.bones[n].getWorldPosition(_p2); reach = Math.max(reach, Math.hypot(p.x - S.focus.x, p.z - S.focus.z)); tall = Math.max(tall, Math.abs(p.y - S.focus.y) + (n === 'head' ? .26 : .12)); }
+  // le cadre s'élargit vite et se resserre lentement : il ne suit pas chaque répétition
+  const hold = (k, v) => { f[k] = f[k] ? f[k] + (v - f[k]) * (v > f[k] ? .2 : .003) : v; }; hold('reach', reach); hold('tall', tall);
+  const full = Math.max(2 * (f.tall + .06) / t, 2 * (f.reach + .14) / (t * w / H)) / S.zoom;
+  const e = f.u * f.u * f.u * (f.u * (f.u * 6 - 15) + 10), h = f.h = f.stage + (H - f.stage) * e, scale = (f.stage / r) ** (1 - e) * (H / full) ** e;
+  S.camera.aspect = w / h; return h / scale;
 }
 // Scintillement : les muscles principaux respirent doucement vers le blanc ; le muscle choisi passe nettement du rouge (ou orange) au blanc.
 const WHITE = [255, 255, 255], mixc = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
@@ -524,7 +546,7 @@ function frame(now) {
   } else if (st.pitchT != null) { st.pitch += (st.pitchT - st.pitch) * .1; if (Math.abs(st.pitchT - st.pitch) < .005) st.pitchT = null; }   // muscle relâché : la caméra revient à hauteur
   st.zoom += (st.zoomT - st.zoom) * .14;
   pulse(st, t);
-  const [spin, near] = fete(st, dt), a = st.yaw + spin + (st.touched ? 0 : Math.sin(t * .4) * .6), r = 2.55 * Math.max(1, 1.15 / st.camera.aspect, st.span / 1.26) / st.zoom / near;
+  const [spin, near] = fete(st, dt), a = st.yaw + spin + (st.touched ? 0 : Math.sin(t * .4) * .6), r0 = 2.55 * Math.max(1, 1.15 / (st.wide ? st.host.clientWidth / st.wide.stage : st.camera.aspect), st.span / 1.26) / st.zoom / near, r = st.wide ? wideFit(st, r0, dt) : r0;
   // hauteur de la caméra : libre au doigt, de l'aplomb du dessus à l'aplomb du dessous ; seule, elle reste au-dessus du sol
   const free = st.touched || st.glide || st.mf || st.pitchT != null, el = free ? st.pitch : Math.max(st.pitch, Math.asin(Math.max(-1, Math.min(0, (.08 - ly) / r))));
   st.camera.position.set(lx + Math.sin(a) * Math.cos(el) * r, ly + Math.sin(el) * r, lz + Math.cos(a) * Math.cos(el) * r);
@@ -534,7 +556,8 @@ function frame(now) {
   st.pan = st.pan.map((p, i) => p + (st.panT[i] - p) * .16);
   const ox = st.shift + st.pan[0], oy = st.pan[1] - (st.fete?.grand ? 24 * (st.fete.look || 0) : 0);   // pendant la fête, la figure remonte pour laisser la place au mot
  
-  if (Math.abs(ox) > .3 || Math.abs(oy) > .3) { const w = st.host.clientWidth, h = st.host.clientHeight; st.camera.setViewOffset(w, h, -ox, -oy, w, h); } else if (st.camera.view?.enabled) st.camera.clearViewOffset();
+  if (st.wide) st.camera.setViewOffset(st.host.clientWidth, st.wide.h, -ox, -oy, st.host.clientWidth, st.host.clientHeight);
+  else if (Math.abs(ox) > .3 || Math.abs(oy) > .3) { const w = st.host.clientWidth, h = st.host.clientHeight; st.camera.setViewOffset(w, h, -ox, -oy, w, h); } else if (st.camera.view?.enabled) st.camera.clearViewOffset();
   aim(st, a, free ? el - PITCH : 0);   // la lumière suit, le dessous est éclairé aussi
   st.renderer.render(st.scene, st.camera); halo(st);
   st.raf = requestAnimationFrame(frame);
