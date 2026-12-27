@@ -1,4 +1,5 @@
 import { BASES, MODS } from './guide-bases.js';
+import { MOVE3D } from './muscles.js';
 // Contenu pédagogique d'une fiche : technique, erreurs, critères, entraînement, matériel, vidéos.
 // Le texte est écrit par famille de mouvements (reconnue à l'identifiant) ; quelques mouvements ont un texte propre.
 // Provisoire : à relire et affiner mouvement par mouvement.
@@ -133,20 +134,23 @@ const OWN = {
   'squat': { steps: ['Pieds à largeur d’épaules, pointes légèrement ouvertes.', 'Assieds-toi vers l’arrière et le bas, genoux dans l’axe des pieds, talons au sol.', 'Descends jusqu’à ce que les hanches passent sous les genoux.', 'Remonte en poussant dans les talons et le milieu du pied.'] },
 };
 
-const EQUIP = [
-  [/ring/, 'Anneaux'], [/ab-wheel/, 'Roue abdominale'], [/weighted/, 'Lest'], [/band|pallof/, 'Élastique'],
-  [/\bbox\b|box-|step-up|deep-step|elevated/, 'Box ou marche stable'], [/wall|chest-to-wall|box-handstand/, 'Mur'],
-  [/dip|support-hold|l-sit|v-sit|manna|planche|handstand|push-up/, 'Parallettes ou barres parallèles'],
-  [/pull|chin|hang|lever|muscle-up|toes-to-bar|kip|swing|felge|giant|hefesto|victorian|flag|cross|skin|german|row|bar-|tkatchev|kovacs|gienger|tornado|caruso|butterfly|elevator|slap/, 'Barre de traction'],
-  [/nordic/, 'Appui pour les chevilles'], [/rope/, 'Corde'],
+// Le matériel affiché est celui que l'on voit dans la 3D (accessoires `prop` de MOVE3D) ; sinon, le mouvement se fait au sol.
+const FROM_PROP = [
+  [/^ring|^strapP/, 'Anneaux'], [/^bars$/, 'Barres parallèles'], [/^paral$/, 'Parallettes ou barres parallèles'],
+  [/^(pbar|bar_|barJ|barM)/, 'Barre de traction'], [/^(lowbar|barI|barV|barD|barS|dbar)$/, 'Barre basse'], [/^pole/, 'Barre verticale'],
+  [/^wall/, 'Mur'], [/^(box|steps)/, 'Box ou marche stable'], [/^(bnch|bench)/, 'Banc'], [/^ghd$/, 'Banc à lombaires'],
+  [/^wheel/, 'Roue abdominale'], [/^ramp$/, 'Plan incliné'], [/^(belt|ankles|plate)/, 'Lest'], [/^band/, 'Élastique'],
+  [/^ankB$/, 'Appui pour les chevilles'], [/^rope$/, 'Corde lisse'], [/^jr$/, 'Corde à sauter'], [/^stick$/, 'Bâton'],
 ];
+// Fiches sans 3D : d'après le nom.
+const FROM_NAME = [[/ring|rto/, 'Anneaux'], [/pull|chin|hang|lever|muscle-up|bar-|row/, 'Barre de traction'], [/dip/, 'Barres parallèles'], [/wall/, 'Mur'], [/box/, 'Box ou marche stable']];
 
 export function equipmentOf(s) {
-  const out = [];
-  EQUIP.forEach(([re, label]) => { if (re.test(s.id) && !out.includes(label)) out.push(label); });
-  if (/handstand|bridge|roll|cartwheel|roundoff|kip-up|jump|squat|crunch|plank|hollow|split|stretch/.test(s.id) || !out.length) out.push('Tapis ou sol propre');
-  if (!out.some(x => /Aucun/.test(x)) && out.length === 1 && out[0].startsWith('Tapis')) return ['Aucun matériel', ...out];
-  return out;
+  const mv = MOVE3D[s.id], out = new Set();
+  if (mv) (mv.prop || '').split('+').forEach(p => { const hit = FROM_PROP.find(([re]) => re.test(p)); if (hit) out.add(hit[1]); });
+  else FROM_NAME.forEach(([re, label]) => { if (re.test(s.id)) out.add(label); });
+  if (/slide/.test(s.id)) out.add('Serviette qui glisse');
+  return out.size ? [...out] : ['Aucun matériel', 'Tapis ou sol propre'];
 }
 
 export function guideOf(s) {
