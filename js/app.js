@@ -356,16 +356,23 @@ function muscleChips(id) {
 }
 // Glisser la fiche vers le bas (depuis la poignée, ou depuis le haut du texte) pour revenir au graphe.
 (() => {
-  let y0 = null, dy = 0, on = false, up = false, armed = false;   // armed : assez tirée pour se fermer si on lâche
+  let y0 = null, x0 = 0, dy = 0, on = false, up = false, armed = false, strip = false, slid = 0;   // armed : assez tirée pour se fermer si on lâche
+  sheet.addEventListener('scroll', e => { if (e.target.id === 'navstrip') slid = performance.now(); }, { capture: true, passive: true });
   const inner = () => $('#sheet-in');
   sheet.addEventListener('touchstart', e => {
     if (e.touches.length !== 1 || e.target.closest('#v3dbox')) { y0 = null; return; }   // sur la 3D, le doigt tourne le modèle
     const onGrab = e.target.closest('#band'), top = (inner()?.scrollTop || 0) <= 0;
-    y0 = onGrab || top ? e.touches[0].clientY : null; dy = 0; on = up = armed = false;
+    strip = !!e.target.closest('#navstrip');
+    if (strip && performance.now() - slid < 300) { y0 = null; return; }   // les cartes défilent encore : ce geste les concerne
+    y0 = onGrab || top ? e.touches[0].clientY : null; x0 = e.touches[0].clientX; dy = 0; on = up = armed = false;
   }, { passive: true });
   sheet.addEventListener('touchmove', e => {
     if (y0 == null) return;
-    const d = e.touches[0].clientY - y0; if (Math.abs(d - dy) > 1) up = d < dy; dy = d;
+    if (e.touches.length > 1 && !on) { y0 = null; return; }
+    const d = e.touches[0].clientY - y0, dx = Math.abs(e.touches[0].clientX - x0);
+    // le sens se décide au début du geste et ne change plus : parti sur le côté, il ne peut plus réduire la fiche
+    if (!on && dx > 6 && dx * (strip ? 1.6 : 1) > Math.abs(d)) { y0 = null; return; }
+    if (Math.abs(d - dy) > 1) up = d < dy; dy = d;
     if (!on && dy > 6 && (inner()?.scrollTop || 0) <= 0) { on = true; pull.start(); }
     if (on) { e.preventDefault(); pull.to(Math.max(0, dy)); if (armed !== dy > 90) { armed = !armed; haptic(armed ? 'snap' : 'tick'); } }   // la fiche suit le doigt dans les deux sens
     else if (dy < 0) y0 = null;
