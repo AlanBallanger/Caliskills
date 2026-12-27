@@ -1,15 +1,16 @@
 // Forme des sous-catégories : des îlots souples dessinés autour des skills, là où ils sont (rien n'est déplacé).
-// Unités accueil. Un membre = { x, y, r }. Deux îlots voisins se partagent le vide à mi-chemin, avec un petit écart.
+// Unités accueil. Un membre = { x, y, r }. Deux îlots voisins ont exactement la même frontière.
+import { FAMILY_FR } from './names.js';
 export const PILL_F = 4.6, PILL_H = 8.4;
 // Règle du tracé :
 //   1. une marge constante (M) autour de chaque skill, et MN autour de son nom ;
 //   2. les skills voisins d'une même famille sont reliés par un bras, sauf si un skill d'une autre famille est sur le chemin ;
 //   3. rien que des arrondis : rayon R dans les creux, jamais d'angle ;
-//   4. deux familles trop proches partagent l'espace à mi-chemin (écart GAP), mais un skill est toujours entier dans la sienne.
-const M = 5.4, MN = 2.2, R = 26, GAP = .9, SOFT = 2, CLEAR = 3.2, ST = 1;
+//   4. deux familles proches se touchent (vide de moins de 2 × SEAM comblé) et partagent une seule et même frontière, à mi-chemin.
+const M = 5.4, MN = 2.2, R = 26, SEAM = 9, SOFT = 2, BLUR = 14, CLEAR = 3.2, ST = 1;
 // largeur du nom, estimée par type de lettre
-const textW = s => [...s].reduce((t, c) => t + (/[ilj.,' ]/.test(c) ? .28 : /[ftr-]/.test(c) ? .39 : /[mwMW]/.test(c) ? .9 : /[A-Z]/.test(c) ? .69 : .59), 0);
-const pillW = name => textW(name) * PILL_F + PILL_H * 1.7;
+export const textW = s => [...s].reduce((t, c) => t + (/[ilj.,' ]/.test(c) ? .28 : /[ftr-]/.test(c) ? .39 : /[mwMW]/.test(c) ? .9 : /[A-Z]/.test(c) ? .69 : .59), 0);
+const pillW = name => Math.max(textW(name), textW(FAMILY_FR[name] || '')) * PILL_F + PILL_H * 1.7;
 const boxDist = (x, y, b) => { const dx = Math.max(b[0] - x, x - b[2]), dy = Math.max(b[1] - y, y - b[3]); return dx > 0 || dy > 0 ? Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) : Math.max(dx, dy); };
 const segDist = (x, y, s) => { const vx = s[2] - s[0], vy = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * vx + (y - s[1]) * vy) / (vx * vx + vy * vy || 1))); return Math.hypot(x - s[0] - t * vx, y - s[1] - t * vy); };
 // distance signée au bord de la catégorie (négative dedans)
@@ -50,23 +51,25 @@ export function regionIslands(groups, poly) {
     return { g, D, A, T, ms: g.ms };
   });
   const edge = new Float32Array(N); for (let q = 0; q < N; q++) edge[q] = polyDist(x0 + q % W * ST, y0 + Math.floor(q / W) * ST, poly) + 1.5;
+  // 1. territoire commun : chaque famille avec ses creux arrondis, puis les interstices étroits entre voisines sont comblés
+  const w = W, h = H, some = f => { const u = new Uint8Array(N); for (let q = 0; q < N; q++) u[q] = f(q) ? 1 : 0; return u; };
+  const grow = (u, r) => { const d = distTo(q => u[q], w, h); return some(q => d[q] <= r); }, shrink = (u, r) => { const d = distTo(q => !u[q], w, h); return some(q => d[q] > r); }, close = (u, r) => shrink(grow(u, r), r);
+  let U = new Uint8Array(N); G.forEach(o => { const c = close(some(q => o.A[q] <= M || o.T[q] <= MN), R); for (let q = 0; q < N; q++) U[q] |= c[q]; });
+  U = close(U, SEAM); for (let q = 0; q < N; q++) if (edge[q] > 0) U[q] = 0; U = grow(shrink(U, SOFT), SOFT);
+  // 2. chaque point va à la famille la plus proche ; -1 = hors de tout îlot
+  const near = new Int16Array(N), lab = new Int16Array(N);
+  for (let q = 0; q < N; q++) { let k = 0; for (let b = 1; b < G.length; b++) if (G[b].A[q] < G[k].A[q]) k = b; near[q] = k; lab[q] = U[q] || G[k].D[q] < .7 ? k : -1; }
+  tidy(lab, near, all, w, h, (x, y) => Math.round((y - y0) / ST) * w + Math.round((x - x0) / ST));
+  // 3. lissage commun : toutes les familles sont adoucies ensemble, leurs frontières restent donc confondues
+  const soft = u => { for (let it = 0; it < BLUR; it++) { const v = new Float32Array(N); for (let q = 1; q < N - 1; q++) v[q] = (u[q - 1] + 2 * u[q] + u[q + 1]) / 4; for (let q = w; q < N - w; q++) u[q] = (v[q - w] + 2 * v[q] + v[q + w]) / 4; } return u; };
+  const val = [...G, null].map((o, a) => soft(Float32Array.from(lab, l => l === (o ? a : -1) ? 1 : 0)));
+  G.forEach((o, a) => { for (let q = 0; q < N; q++) if (o.D[q] < 1.2 && near[q] === a) val[a][q] = Math.max(val[a][q], 1.5 - .4 * Math.max(0, o.D[q])); });   // un skill reste entier chez lui
+  for (let q = 0; q < N; q++) { let k = G.length; for (let b = 0; b < G.length; b++) if (val[b][q] > val[k][q]) k = b; lab[q] = k; }
+  // 4. contours
+  const lines = borders(lab, val, w, h, x0, y0);
   G.forEach((o, a) => {
-    // fenêtre de travail : la famille et de quoi loger les arrondis
-    const P = R + M + 6, i0 = Math.floor((Math.min(...o.ms.map(m => m.x - m.r)) - P - x0) / ST), j0 = Math.floor((Math.min(...o.ms.map(m => m.y - m.r)) - P - y0) / ST), w = Math.ceil((Math.max(...o.ms.map(m => m.x + m.r)) + P - x0) / ST) - i0 + 1, h = Math.ceil((Math.max(...o.ms.map(m => m.y + m.r + m.h)) + P - y0) / ST) - j0 + 1, n = w * h;
-    const lim = new Float32Array(n).fill(FAR), F0 = new Float32Array(n).fill(FAR), D = new Float32Array(n).fill(FAR);
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-      const gi = i + i0, gj = j + j0; if (gi < 0 || gj < 0 || gi > nx || gj > ny) continue;
-      const g = gj * W + gi, q = j * w + i; let u = FAR; for (let b = 0; b < G.length; b++) if (b !== a && G[b].A[g] < u) u = G[b].A[g];
-      lim[q] = Math.max((o.A[g] - u + GAP) / 2, edge[g]); F0[q] = Math.min(o.A[g] - M, o.T[g] - MN); D[q] = o.D[g];
-    }
-    const close = (F, r) => { const d = distTo(q => F[q] <= 0, w, h), e = distTo(q => d[q] > r, w, h), out = new Float32Array(n); for (let q = 0; q < n; q++) out[q] = Math.min(F[q], d[q] > r ? d[q] - r : r - e[q]); return out; };
-    let F = close(F0, R); for (let q = 0; q < n; q++) F[q] = Math.max(F[q], lim[q]);
-    const inn = distTo(q => F[q] > 0, w, h), op = distTo(q => inn[q] > SOFT, w, h); for (let q = 0; q < n; q++) F[q] = op[q] - SOFT;   // angles sortants arrondis
-    F = close(F, 5);                                                                                                              // angles rentrants arrondis
-    for (let it = 0; it < 4; it++) { for (let q = 0; q < n; q++) F[q] = Math.min(F[q], D[q] - .7); const B = F.slice(); for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) { const q = j * w + i; F[q] = (4 * B[q] + 2 * (B[q - 1] + B[q + 1] + B[q - w] + B[q + w]) + B[q - w - 1] + B[q - w + 1] + B[q + w - 1] + B[q + w + 1]) / 16; } }
-    for (let q = 0; q < n; q++) F[q] = Math.min(F[q], D[q] - .5);
-    const L = loops(F, w - 1, h - 1, x0 + i0 * ST, y0 + j0 * ST).sort((p, q) => Math.abs(q.area) - Math.abs(p.area)), s = Math.sign(L[0]?.area || 1);
-    o.at = (x, y) => { const i = Math.round((x - x0) / ST) - i0, j = Math.round((y - y0) / ST) - j0; return i < 0 || j < 0 || i >= w || j >= h ? 40 : F[j * w + i]; };
+    const L = lines(a).sort((p, q) => Math.abs(q.area) - Math.abs(p.area)), s = Math.sign(L[0]?.area || 1);
+    o.at = (x, y) => { const i = Math.round((x - x0) / ST), j = Math.round((y - y0) / ST); return i < 0 || j < 0 || i >= w || j >= h ? 40 : lab[j * w + i] === a ? -1 : 1; };
     o.outer = L.filter(l => l.area * s > 0); o.holes = L.filter(l => l.area * s < 0 && all.some(m => m.a !== a && inside(m.x, m.y, l.pts)));
     o.outer.forEach(l => { l.ms = o.ms.filter(m => inside(m.x, m.y, l.pts)); }); o.outer.sort((p, q) => q.ms.length - p.ms.length);
   });
@@ -86,23 +89,54 @@ export function regionIslands(groups, poly) {
   });
   return G.map(o => ({ ...o.g, box: o.box, area: size(o), loops: o.outer.filter(l => l.ms.length).concat(o.holes).map(l => l.pts) })).sort((a, b) => b.area - a.area);
 }
-// Contours (carrés marchants), lissés, un point tous les 2,4 environ.
-function loops(v, nx, ny, x0, y0) {
-  const at = (i, j) => v[j * (nx + 1) + i], next = {}, pts = {};
-  const H = (i, j) => { const k = `h${i},${j}`; pts[k] ||= [x0 + (i + at(i, j) / (at(i, j) - at(i + 1, j))) * ST, y0 + j * ST]; return k; }, V = (i, j) => { const k = `v${i},${j}`; pts[k] ||= [x0 + i * ST, y0 + (j + at(i, j) / (at(i, j) - at(i, j + 1))) * ST]; return k; };
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const c = [at(i, j) < 0, at(i + 1, j) < 0, at(i + 1, j + 1) < 0, at(i, j + 1) < 0]; if (c[0] === c[1] && c[1] === c[2] && c[2] === c[3]) continue;
-    const e = [() => H(i, j), () => V(i + 1, j), () => H(i, j + 1), () => V(i, j)], ins = [], outs = [];
-    for (let q = 0; q < 4; q++) { const a = c[q], b = c[(q + 1) % 4]; if (a && !b) outs.push(q); if (!a && b) ins.push(q); }
-    outs.forEach(q => { const t = ins.slice().sort((a, b) => ((a - q + 4) % 4) - ((b - q + 4) % 4)).pop(); next[e[q]()] = e[t](); });
+// Morceaux sans skill rendus à la voisine, trous comblés.
+function tidy(lab, near, all, w, h, cell) {
+  const N = w * h, home = new Set(all.map(m => cell(m.x, m.y)));
+  for (let pass = 0; pass < 2; pass++) {
+    const seen = new Uint8Array(N);
+    for (let s = 0; s < N; s++) {
+      if (seen[s]) continue; const l = lab[s], C = [s], touch = {}; let has = false, rim = false; seen[s] = 1;
+      for (let n = 0; n < C.length; n++) {
+        const q = C[n], i = q % w; if (home.has(q)) has = true; if (i === 0 || i === w - 1 || q < w || q >= N - w) rim = true;
+        for (const e of [i ? q - 1 : -1, i < w - 1 ? q + 1 : -1, q - w, q + w]) { if (e < 0 || e >= N) continue; if (lab[e] !== l) touch[lab[e]] = (touch[lab[e]] || 0) + 1; else if (!seen[e]) { seen[e] = 1; C.push(e); } }
+      }
+      const by = Object.keys(touch).sort((a, b) => touch[b] - touch[a]);
+      if (l >= 0 ? !has && by.length : !rim && by.length === 1) C.forEach(q => { lab[q] = +by[0]; });
+      else if (l < 0 && !rim && C.length < 150) C.forEach(q => { lab[q] = near[q]; });
+    }
   }
-  const seen = new Set(), out = [];
-  for (const k0 in next) {
-    if (seen.has(k0)) continue; let l = [], k = k0; while (k && !seen.has(k)) { seen.add(k); l.push(pts[k]); k = next[k]; }
-    const area = l.reduce((t, p, i) => { const q = l[(i + 1) % l.length]; return t + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
-    for (let it = 0; it < 2; it++) l = l.map((p, i) => { const a = l[(i + l.length - 1) % l.length], b = l[(i + 1) % l.length]; return [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4]; });
-    const o = [l[0]]; l.forEach(p => { const e = o[o.length - 1]; if (Math.hypot(p[0] - e[0], p[1] - e[1]) >= 2.4) o.push(p); });
-    if (o.length > 4) out.push({ area, pts: o });
-  }
-  return out;
+}
+// Contours. Un trait entre deux familles est calculé une seule fois, toujours dans le même sens : les deux îlots reprennent les mêmes points.
+function borders(lab, val, w, h, x0, y0) {
+  const pts = {}, side = {};
+  const cut = (k, p, q, dx, dy) => { if (!pts[k]) { const a = lab[p], b = lab[q], u = val[a][p] - val[b][p], v = val[b][q] - val[a][q], t = u + v > 1e-6 ? u / (u + v) : .5; pts[k] = [x0 + (p % w + t * dx) * ST, y0 + (Math.floor(p / w) + t * dy) * ST]; side[k] = [a, b]; } return k; };
+  const arc = (P, flip, shut) => {   // points intérieurs lissés puis espacés, extrémités fixes
+    let l = flip ? P.slice().reverse() : P; const n = l.length;
+    for (let it = 0; it < 4; it++) l = l.map((p, i) => { if (!shut && (i === 0 || i === n - 1)) return p; const a = l[(i + n - 1) % n], b = l[(i + 1) % n]; return [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4]; });
+    const o = [l[0]], z = l[n - 1]; for (let i = 1; i < n; i++) { const p = l[i], e = o[o.length - 1]; if (Math.hypot(p[0] - e[0], p[1] - e[1]) >= 2.4 && (shut || i === n - 1 || Math.hypot(p[0] - z[0], p[1] - z[1]) >= 1.4)) o.push(p); }
+    if (!shut && o[o.length - 1] !== z) o.push(z);
+    return flip ? o.reverse() : o;
+  };
+  return a => {
+    const next = {}, via = {};
+    for (let j = 0; j < h - 1; j++) for (let i = 0; i < w - 1; i++) {
+      const q = j * w + i, c = [q, q + 1, q + w + 1, q + w], l = c.map(k => lab[k]); if (!l.includes(a) || l.every(k => k === a)) continue;
+      const e = [() => cut(`h${i},${j}`, c[0], c[1], 1, 0), () => cut(`v${i + 1},${j}`, c[1], c[2], 0, 1), () => cut(`h${i},${j + 1}`, c[3], c[2], 1, 0), () => cut(`v${i},${j}`, c[0], c[3], 0, 1)], X = [0, 1, 2, 3].filter(k => l[k] !== l[(k + 1) % 4]);
+      const mid = X.length > 2 ? X.map(k => pts[e[k]()]).reduce((s, p) => [s[0] + p[0] / X.length, s[1] + p[1] / X.length], [0, 0]) : null;   // point de rencontre
+      const outs = X.filter(k => l[k] === a), ins = X.filter(k => l[(k + 1) % 4] === a);
+      outs.forEach(k => { const t = ins.slice().sort((x, y) => ((x - k + 4) % 4) - ((y - k + 4) % 4)).pop(), o = e[k](); next[o] = e[t](); if (mid) via[o] = mid; });
+    }
+    const seen = new Set(), out = [];
+    for (const k0 in next) {
+      if (seen.has(k0)) continue; let K = [], k = k0; while (k && !seen.has(k)) { seen.add(k); K.push(k); k = next[k]; }
+      const area = K.reduce((t, p, i) => { const u = pts[p], v = pts[K[(i + 1) % K.length]]; return t + u[0] * v[1] - v[0] * u[1]; }, 0) / 2, other = p => side[p][0] === a ? side[p][1] : side[p][0], j0 = K.findIndex(p => via[p]); let o = [];
+      if (j0 < 0) { const s = K.indexOf(K.slice().sort()[0]), P = K.slice(s).concat(K.slice(0, s)).map(p => pts[p]), flip = a > other(K[0]); o = arc(flip ? [...P.slice(1), P[0]] : P, flip, true); }
+      else {
+        K = K.slice(j0 + 1).concat(K.slice(0, j0 + 1)); let from = via[K[K.length - 1]], run = [];
+        K.forEach(p => { run.push(p); if (via[p]) { o.push(...arc([from, ...run.map(r => pts[r]), via[p]], a > other(run[0]), false).slice(0, -1)); from = via[p]; run = []; } });
+      }
+      if (o.length > 4) out.push({ area, pts: o });
+    }
+    return out;
+  };
 }

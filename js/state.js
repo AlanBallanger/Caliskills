@@ -10,11 +10,14 @@ export const REGIONS = [
   { id: 'push',    name: 'Push',        color: '#45b4ff', mid: '#1a76c6', dim: '#173f66' },
   { id: 'pull',    name: 'Pull',        color: '#ff7fb0', mid: '#b23e72', dim: '#54284c' },
   { id: 'core',    name: 'Core',        color: '#43d092', mid: '#1a8c60', dim: '#184a41' },
-  { id: 'legs',    name: 'Jambes',      color: '#ab8cff', mid: '#6c4fc8', dim: '#3a3070' },
+  { id: 'legs',    name: 'Legs',      color: '#ab8cff', mid: '#6c4fc8', dim: '#3a3070' },
 ];
 export const REGION = Object.fromEntries(REGIONS.map(r => [r.id, r]));
 export const FOND = { id: 'fond', name: 'Fondations', color: '#8fb4ff', mid: '#3a5a8c', dim: '#1f3556' };
 
+import { FR, namesLang } from './names.js';
+export const nameOf = (s, l = namesLang()) => (l === 'fr' && FR[s.id]) || s.en;
+export const applyNames = () => { skills.forEach(s => { s.name = nameOf(s); }); REGION.legs.name = namesLang() === 'fr' ? 'Jambes' : 'Legs'; };
 export let skills = [], byId = {}, kids = {}, regionOf = {}, depthOf = {};
 const ancCache = new Map(), descCache = new Map();
 
@@ -23,6 +26,7 @@ export async function loadData() {
   skills = await res.json();
   // Les compétences isolées (sans prérequis ni suite : échauffements, mobilité…) sont retirées : il ne reste que quatre catégories.
   { const hasKid = new Set(skills.flatMap(s => s.prerequisites)); skills = skills.filter(s => s.prerequisites.length || hasKid.has(s.id)); }
+  skills.forEach(s => { s.en = s.name; }); applyNames();
   byId = Object.fromEntries(skills.map(s => [s.id, s]));
   skills.forEach(s => { kids[s.id] = []; });
   skills.forEach(s => s.prerequisites.forEach(p => kids[p].push(s.id)));

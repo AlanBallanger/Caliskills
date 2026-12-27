@@ -26,7 +26,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
     const byNode = {};
     lodEls = [...regL.querySelectorAll('[data-lod]')].map(el => {
       const e = { el, thr: +el.dataset.lod, key: el.dataset.key === '1', x: +el.dataset.x, y: +el.dataset.y, rad: +el.dataset.r, sc: +el.dataset.sc || 1,
-        cls: el.classList.contains('big') ? 'big' : el.classList.contains('small') ? 'small' : 'mid', skill: el.dataset.skill, pill: +el.dataset.pill || 0, pw: +el.dataset.w, ph: +el.dataset.h, poly: el.dataset.poly?.split('|').map(l => l.split(' ').map(q => q.split(',').map(Number))), rid: el.closest('.rad')?.dataset.rid, a: el.dataset.a, b: el.dataset.b, o: -1, g: -1, vis: null, wx: 0, wy: 0 };
+        cls: el.classList.contains('big') ? 'big' : el.classList.contains('small') ? 'small' : 'mid', skill: el.dataset.skill, pill: +el.dataset.pill || 0, nw: +el.dataset.nw || 0, nh: +el.dataset.nh || 0, pw: +el.dataset.w, ph: +el.dataset.h, poly: el.dataset.poly?.split('|').map(l => l.split(' ').map(q => q.split(',').map(Number))), rid: el.closest('.rad')?.dataset.rid, a: el.dataset.a, b: el.dataset.b, o: -1, g: -1, vis: null, wx: 0, wy: 0 };
       if (e.skill) { byNode[e.rid + ':' + e.skill] = e; e.tag = el.closest('.rad').querySelector(`[data-tag="${e.skill}"]`); }
       return e;
     });
@@ -39,22 +39,39 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
   // Étiquette « collante » : dès que sa place sort de l'écran, elle glisse vers la partie visible de son îlot.
   const spans = (Q, y) => { const xs = []; Q.forEach(P => P.forEach((p, i) => { const q = P[(i + 1) % P.length]; if ((p[1] > y) !== (q[1] > y)) xs.push(p[0] + (y - p[1]) / (q[1] - p[1]) * (q[0] - p[0])); })); return xs.sort((a, b) => a - b); };
   let pills = [];   // étiquettes déjà posées dans cette image : la suivante les évite
+  let busy = [];    // ronds et noms visibles : les étiquettes les évitent
+  const onSkills = (x, y, w, h) => busy.reduce((t, b) => {
+    const dx = Math.max(x - b.x, b.x - x - w, 0), dy = Math.max(y - b.y, b.y - y - h, 0), d = b.r + 3 - Math.hypot(dx, dy);
+    const ox = Math.min(x + w, b.x + b.w) - Math.max(x, b.x - b.w) + 2, oy = Math.min(y + h, b.y + b.r + b.h) - Math.max(y, b.y + b.r) + 2;
+    return t + (d > 0 ? 60 + d * 3 : 0) + (ox > 0 && oy > 0 ? 60 + Math.min(ox, oy) * 3 : 0);
+  }, 0);
   const placePill = (e, g, sk) => {
-    const [ax, ay] = anchor(e.rid), X = st.x + st.k * ax, Y = st.y + st.k * ay, w = e.pw * g * sk, h = e.ph * g * sk;
+    const [ax, ay] = anchor(e.rid), X = st.x + st.k * ax, Y = st.y + st.k * ay; let w = e.pw * g * sk, h = e.ph * g * sk;
     const hx = X + sk * (e.x + e.pw * (1 - g) / 2), hy = Y + sk * (e.y + e.ph * (1 - g) / 2), L = 8, R = W - 8, T = topPx() + 6, B = H - 8;   // sa place, et la fenêtre utile
     let x = hx, y = hy;
-    if (e.rid === st.rid && (hx < L || hx + w > R || hy < T || hy + h > B)) {
+    if (e.rid === st.rid && (hx < L || hx + w > R || hy < T || hy + h > B || onSkills(hx, hy, w, h) > 0)) {
       const P = e.poly.map(l => l.map(q => [X + sk * q[0], Y + sk * q[1]])), px = P.flat().map(q => q[0]), py = P.flat().map(q => q[1]);
       if (Math.min(...px) < R - 26 && Math.max(...px) > L + 26 && Math.min(...py) < B - 20 && Math.max(...py) > T + 20) {
-        let best = null; const y0 = Math.max(T, Math.min(B - h, hy)), try1 = yy => {
+        let best = null, last = null; const g0 = g, w0 = w, h0 = h;
+        for (const f of [1, .84, .72]) {   // pas de place libre : l'étiquette rétrécit un peu
+        g = Math.round(g0 * f * 100) / 100; w = w0 * f; h = h0 * f; last = best; best = null;
+        const y0 = Math.max(T, Math.min(B - h, hy)), try1 = yy => {
           const a = spans(P, yy + 2), b = spans(P, yy + h - 2);
           for (let i = 0; i + 1 < a.length; i += 2) for (let j = 0; j + 1 < b.length; j += 2) {
             const lo = Math.max(L, Math.max(a[i], b[j]) + 5), hi = Math.min(R, Math.min(a[i + 1], b[j + 1]) - 5); if (hi - lo < 16) continue;
-            const miss = Math.max(0, w - (hi - lo)), xx = miss ? Math.max(L, Math.min(R - w, (lo + hi - w) / 2)) : Math.max(lo, Math.min(hi - w, hx)), c = Math.abs(xx - hx) * .3 + Math.abs(yy - hy) + miss * 5 + pills.reduce((t, p) => t + (xx < p[2] + 4 && xx + w > p[0] - 4 && yy < p[3] + 4 && yy + h > p[1] - 4 ? 400 : 0), 0);
-            if (!best || c < best.c) best = { c, x: xx, y: yy, lo, hi, miss };
+            const miss = Math.max(0, w - (hi - lo)), near = Math.max(lo, Math.min(hi - w, hx)), xs = miss ? [Math.max(L, Math.min(R - w, (lo + hi - w) / 2))] : [near, lo, hi - w, ...Array.from({ length: Math.floor((hi - w - lo) / 24) }, (_, i) => lo + 24 * (i + 1))];
+            for (const xx of xs) {
+              let c = Math.abs(xx - hx) * .3 + Math.abs(yy - hy) * .6 + miss * 5; if (best && c >= best.c) continue;
+              c += pills.reduce((t, p) => t + (xx < p[2] + 4 && xx + w > p[0] - 4 && yy < p[3] + 4 && yy + h > p[1] - 4 ? 400 : 0), 0) ; const hit = onSkills(xx, yy, w, h); c += hit * 2.5;
+              if (!best || c < best.c) best = { c, hit, x: xx, y: yy, lo, hi, miss };
+            }
           }
         };
         for (let yy = y0; yy <= B - h; yy += 8) try1(yy); for (let yy = y0 - 8; yy >= T; yy -= 8) try1(yy);
+        if (best) best.f = f; if (last && (!best || best.hit > last.hit * .5)) { best = last; }   // rétrécir seulement si ça libère vraiment
+        if (!best || !best.hit) break;
+        }
+        if (best) { g = Math.round(g0 * best.f * 100) / 100; w = w0 * best.f; h = h0 * best.f; } else { g = g0; w = w0; h = h0; }
         if (best) {
           x = best.x; y = best.y;
           if (best.miss) { const s = Math.max(.7, 1 - best.miss / w); g = Math.round(g * s * 100) / 100; x = Math.max(L, Math.min(R - w * s, (best.lo + best.hi - w * s) / 2)); }   // petit bout d'îlot : étiquette réduite
@@ -64,7 +81,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
     // étiquettes voisines : on s'écarte juste assez pour ne pas se recouvrir
     if (e.rid === st.rid) {
       const pw = e.pw * g * sk, ph = e.ph * g * sk, clash = yy => pills.some(p => x < p[2] + 3 && x + pw > p[0] - 3 && yy < p[3] + 3 && yy + ph > p[1] - 3);
-      if (clash(y)) for (let d = 3; d <= 45; d += 3) { if (!clash(y + d)) { y += d; break; } if (!clash(y - d)) { y -= d; break; } }
+      if (clash(y) && !busy.length) for (let d = 3; d <= 45; d += 3) { if (!clash(y + d)) { y += d; break; } if (!clash(y - d)) { y -= d; break; } }
     }
     if (e.rid === st.rid) pills.push([x, y, x + e.pw * g * sk, y + e.ph * g * sk]);
     // position dans l'îlot ; un grand saut (l'îlot visible change de forme) se fait en glissant
@@ -108,7 +125,8 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
       const g = Math.round(Math.max(1, 5 / (e.rad * NODE_X * sk)) * NODE_X * e.sc * 1000) / 1000;
       if (g !== e.g) { e.g = g; const tf = `translate(${e.x} ${e.y}) scale(${g})`; e.el.setAttribute('transform', tf); e.tag?.setAttribute('transform', tf); }
     }
-    pills = [];
+    pills = []; busy = [];
+    if (st.rid) for (const e of lodEls) if (e.skill && e.rid === st.rid && e.o > .3) { const x = st.x + st.k * e.wx, y = st.y + st.k * e.wy, sc = st.k * localScale(), r = e.rad * NODE_X * sc; if (x > -r * 3 && x < W + r * 3 && y > -r * 3 && y < H + r * 2) busy.push({ x, y, r, w: e.nw * sc / 2, h: e.nh * sc }); }
     for (const e of lodEls) {
       if (e.skill) continue;
       const o = smooth((k - e.thr) / Math.max(.3, e.thr * .18)), v = o >= .02 && (!e.na || e.na.on || (e.nb && e.nb.on));
@@ -253,8 +271,8 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
     const p = radialPos(st.rid, id); if (!p) return;
     const [ax, ay] = anchor(st.rid), ls = localScale();
     const X = ax + ls * p.x, Y = ay + ls * p.y;
-    // Zoom sur le skill (k ≈ 15, plafonné au zoom maximal), centré dans la partie que la fiche ne recouvre pas.
-    const k = Math.max(st.k, Math.min(kMax(), 15));
+    // Zoom sur le skill (k ≈ 20, plafonné au zoom maximal), centré dans la partie que la fiche ne recouvre pas.
+    const k = Math.max(st.k, Math.min(kMax(), 20));
     tween({ k, x: W / 2 - k * X, y: (visibleH || H) / 2 - k * Y }, 600);
   }
 
@@ -264,7 +282,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
 
   // ----- Gestes (uniquement dans la vue région) -----
   let wt = 0; const ptrs = new Map(); let moved = 0, pinch = 0;
-  const kMin = 1, kMax = () => ZOOM * 10;   // assez pour lire les plus petites compétences des grandes régions
+  const kMin = 1, kMax = () => ZOOM * 13.5;   // assez pour lire les plus petites compétences des grandes régions
   const clamp = () => {   // on ne s'éloigne pas de la carte
     Object.assign(st, inside(st));
   };

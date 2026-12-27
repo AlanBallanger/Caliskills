@@ -263,3 +263,4 @@ summary { cursor: pointer; font-weight: 700; padding: 8px 0; } .adv summary { fo
   .cta { padding-block: 8px calc(12px + var(--sab)); } .cta .btn, .mastered { min-height: 50px; }
   .next { padding: 12px 14px; } .nx-t small:last-child, .nx-bar { display: none; } .nx-main svg { width: 84px; height: 84px; } .nx-go { min-height: 46px; margin-top: 4px; }
 }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 12px; padding: 6px; border-radius: 22px; background: var(--bg); } .seg button { border: 0; background: none; font: inherit; display: grid; gap: 2px; padding: 11px 8px; border-radius: 17px; text-align: center; color: var(--muted); } .seg b { font-size: 16px; } .seg small { font-size: 13px; } .seg button[aria-checked=true] { background: var(--up); color: #fff; }

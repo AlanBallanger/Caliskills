@@ -9,6 +9,7 @@ import { radialHas, curatedIds } from './radial.js';
 import { esc, icon } from './ui.js';
 import * as G from './guides.js';
 import { describe } from './descriptions.js';
+import { searchSkills, namesLang, setNamesLang } from './names.js';
 import { gearIcon } from './gear.js';
 import { pictogram, hasPictogram } from './figures.js';
 
@@ -486,6 +487,7 @@ function renderSettings() {
       <p>${t.done} compétences maîtrisées sur ${t.total}. Les données restent sur cet appareil, sans compte.</p>
       <label class="switch"><input type="checkbox" id="auto" ${store.auto ? 'checked' : ''}><span>Valider automatiquement les prérequis quand j'atteins le niveau ${UNLOCK_LEVEL}</span></label>
     </section>
+    <section class="card"><h2>Noms des mouvements</h2><div class="seg" id="lang" role="radiogroup" aria-label="Langue des noms">${[['en', 'English', 'Push-up'], ['fr', 'Français', 'Pompe']].map(([l, n, ex]) => `<button role="radio" data-l="${l}" aria-checked="${namesLang() === l}"><b>${n}</b><small>${ex}</small></button>`).join('')}</div></section>
     <section class="card"><h2>Accueil</h2><label class="switch"><input type="checkbox" id="next-on" ${nextOff() ? '' : 'checked'}><span>Afficher le prochain palier</span></label></section>
     <section class="card"><h2>Sauvegarde</h2>
       <div class="actions"><button class="btn" id="export">Exporter</button><label class="btn ghost file">Importer<input type="file" id="import" accept="application/json" hidden></label></div>
@@ -499,6 +501,7 @@ function renderSettings() {
     </details>
     <section class="card"><h2>Réinitialiser</h2><p>Efface tous les niveaux et objectifs de cet appareil.</p><button class="btn hold" id="reset"><span>Maintenir pour tout effacer</span></button></section>
   </div>`;
+  $('#lang').onclick = e => { const l = e.target.closest('[data-l]')?.dataset.l; if (!l || l === namesLang()) return; setNamesLang(l); S.applyNames(); renderSettings(); };
   $('#auto').onchange = e => S.setAuto(e.target.checked);
   $('#next-on').onchange = e => { localStorage.setItem(LS_NEXT, e.target.checked ? '1' : '0'); paintNext(); };
   $('#dbg-zoom').onchange = e => { localStorage.setItem('caliskills.dbg', e.target.checked ? '1' : '0'); world?.setDebug(e.target.checked); };
@@ -530,7 +533,7 @@ function openSearch() {
   const input = $('#q'), out = $('#results');
   const show = () => {
     const q = input.value.trim().toLowerCase();
-    const list = (q ? S.skills.filter(s => s.name.toLowerCase().includes(q)) : S.skills.filter(s => s.landmark)).slice(0, 40);
+    const list = (searchSkills(S.skills, q) || S.skills.filter(s => s.landmark)).slice(0, 60);
     out.innerHTML = list.map(s => `<li><button data-id="${s.id}" style="--c:${REGION[regionOf[s.id]].color}">${pictogram(s.id, 52)}<span>${esc(s.name)}</span><small>${regionName(s.id)} · ${TIER_NAMES[s.tier]}</small></button></li>`).join('') || '<li class="none">Aucune compétence trouvée</li>';
   };
   input.value = ''; show(); input.focus(); input.oninput = show;
