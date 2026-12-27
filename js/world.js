@@ -59,48 +59,44 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
     const L = 8, R = W - 8, T = topPx() + 6, B = H - 8;   // la fenêtre utile
     const bb = e.bb ||= (q => [Math.min(...q.map(p => p[0])), Math.min(...q.map(p => p[1])), Math.max(...q.map(p => p[0])), Math.max(...q.map(p => p[1]))])(e.poly.flat());
     const x0 = X + sk * bb[0], y0 = Y + sk * bb[1], x1 = X + sk * bb[2], y1 = Y + sk * bb[3], seen = x0 < W && x1 > 0 && y0 < H && y1 > T - 40;
-    if (e.cx == null || !seen) { e.cx = e.tx = e.x + e.pw / 2; e.cy = e.ty = e.y + e.ph / 2; e.f = e.tf = 1; e.v = {}; e.at = 0; }
+    if (e.cx == null || !seen) { e.cx = e.tx = e.x + e.pw / 2; e.cy = e.ty = e.y + e.ph / 2; e.v = {}; e.at = 0; }
     // collée au bord de l'écran, puis emportée par le bord de son îlot quand il s'en va
-    const stick = (v, s, lo, hi, a, b) => { v = Math.max(lo, Math.min(hi - s, v)); return b - a < s ? (a + b - s) / 2 : Math.max(a, Math.min(b - s, v)); };
-    const spot = (cx, cy, f) => { const w = w0 * f, h = h0 * f, x = X + sk * cx - w / 2, y = Y + sk * cy - h / 2; return on && seen ? [stick(x, w, L, R, x0 + 5, x1 - 5), stick(y, h, T, B, y0 + 5, y1 - 5), w, h] : [x, y, w, h]; };
+    const stick = (v, s, lo, hi, a, b) => { const o = Math.min(s / 2, Math.max(s * .42, (s - (b - a)) * 1.5)); return Math.max(a - o, Math.min(b - s + o, Math.max(lo, Math.min(hi - s, v)))); };   // au bord de l'écran, un nom peut dépasser un peu de son îlot plutôt que d'être coupé
+    const spot = (cx, cy) => { const w = w0, h = h0, x = X + sk * cx - w / 2, y = Y + sk * cy - h / 2; return on && seen ? [stick(x, w, L, R, x0 + 5, x1 - 5), stick(y, h, T, B, y0 + 5, y1 - 5), w, h] : [x, y, w, h]; };
     if (on && seen) {
       let P = null; const poly = () => P ||= e.poly.map(l => l.map(q => [X + sk * q[0], Y + sk * q[1]]));
       const clash = (x, y, w, h) => pills.reduce((t, p) => t + (x < p[2] + 4 && x + w > p[0] - 4 && y < p[3] + 4 && y + h > p[1] - 4 ? 400 : 0), 0);
       const inside = (x, y, w, h) => [y + 2, y + h - 2].every(yy => { const s = spans(poly(), yy); for (let i = 0; i + 1 < s.length; i += 2) if (s[i] <= x + 2 && s[i + 1] >= x + w - 2) return true; return false; });
-      const bad = (x, y, w, h) => onSkills(x, y, w, h) * 2.5 + clash(x, y, w, h) + (inside(x, y, w, h) && x > L - 2 && x + w < R + 2 && y > T - 2 && y + h < B + 2 ? 0 : 200);   // hors de l'îlot, ou coupée par l'écran
-      const rest = still && e.at !== still, lost = !still && frameAt - (e.at || 0) > 400 && !inside(...spot(e.tx, e.ty, e.tf));
+      const bad = (x, y, w, h) => onSkills(x, y, w, h) * 2.5 + clash(x, y, w, h) + (inside(x, y, w, h) ? 0 : 200) + (x > L - 2 && x + w < R + 2 && y > T - 2 && y + h < B + 2 ? 0 : 300);   // hors de l'îlot, ou coupée par l'écran
+      const rest = still && e.at !== still, lost = !still && frameAt - (e.at || 0) > 400 && !inside(...spot(e.tx, e.ty));
       if (rest || lost) {
         e.at = still || frameAt;
-        const [ux, uy, uw, uh] = spot(e.tx, e.ty, e.tf), now = bad(ux, uy, uw, uh), mx = ux + uw / 2, my = uy + uh / 2;
+        const [ux, uy, uw, uh] = spot(e.tx, e.ty), now = bad(ux, uy, uw, uh), mx = ux + uw / 2, my = uy + uh / 2;
         if (now) {
-          let best = null;
-          for (const f of [1, .84, .72]) {   // pas de place libre : l'étiquette rétrécit un peu
-            const w = w0 * f, h = h0 * f, hx = mx - w / 2, hy = Math.max(T, Math.min(B - h, my - h / 2)); let top = null;
-            const row = yy => {
-              const a = spans(poly(), yy + 2), b = spans(poly(), yy + h - 2);
-              for (let i = 0; i + 1 < a.length; i += 2) for (let j = 0; j + 1 < b.length; j += 2) {
-                const lo = Math.max(L, Math.max(a[i], b[j]) + 5), hi = Math.min(R, Math.min(a[i + 1], b[j + 1]) - 5); if (hi - lo < 16) continue;
-                const miss = Math.max(0, w - (hi - lo)), near = Math.max(lo, Math.min(hi - w, hx)), xs = miss ? [Math.max(L, Math.min(R - w, (lo + hi - w) / 2))] : [near, lo, hi - w, ...Array.from({ length: Math.floor((hi - w - lo) / 24) }, (_, i) => lo + 24 * (i + 1))];
-                for (const x of xs) {
-                  const far = Math.abs(x - hx) * .3 + Math.abs(yy - hy) * .45; if (top && far + miss * 5 >= top.c) continue;
-                  const q = miss * 5 + clash(x, yy, w, h) + onSkills(x, yy, w, h) * 2.5, c = q + far;
-                  if (!top || c < top.c) top = { c, q, f: miss ? f * Math.max(.7, 1 - miss / w) : f, x: x + w / 2, y: yy + h / 2 };
-                }
+          const w = w0, h = h0, hx = mx - w / 2, hy = Math.max(T, Math.min(B - h, my - h / 2)); let top = null;
+          const row = yy => {
+            const a = spans(poly(), yy + 2), b = spans(poly(), yy + h - 2);
+            for (let i = 0; i + 1 < a.length; i += 2) for (let j = 0; j + 1 < b.length; j += 2) {
+              const lo = Math.max(L, Math.max(a[i], b[j]) + 5), hi = Math.min(R, Math.min(a[i + 1], b[j + 1]) - 5); if (hi - lo < 16) continue;
+              const fit = v => Math.max(L, Math.min(R - w, v)), miss = Math.max(0, w - (hi - lo)), near = Math.max(lo, Math.min(hi - w, hx));
+              const xs = miss ? [fit((lo + hi - w) / 2), fit(lo), fit(hi - w)] : [near, lo, hi - w, ...Array.from({ length: Math.floor((hi - w - lo) / 24) }, (_, i) => lo + 24 * (i + 1))];
+              for (const x of xs) {
+                const far = Math.abs(x - hx) * .3 + Math.abs(yy - hy) * .45, out = Math.min(150, miss * 2); if (top && far + out >= top.c) continue;
+                const q = out + clash(x, yy, w, h) + onSkills(x, yy, w, h) * 2.5, c = q + far;
+                if (!top || c < top.c) top = { c, q, x: x + w / 2, y: yy + h / 2 };
               }
-            };
-            for (let yy = hy; yy <= B - h; yy += 8) row(yy); for (let yy = hy - 8; yy >= T; yy -= 8) row(yy);
-            if (top && (!best || top.q < best.q * .5)) best = top;   // rétrécir seulement si ça libère vraiment
-            if (best && !best.q) break;
-          }
-          if (best && best.q < now * .6) { e.tx = (best.x - X) / sk; e.ty = (best.y - Y) / sk; e.tf = best.f; }   // on ne bouge que si c'est nettement mieux
-        } else if (e.tf < 1 && !bad(...spot(e.tx, e.ty, 1))) e.tf = 1;
+            }
+          };
+          for (let yy = hy; yy <= B - h; yy += 8) row(yy); for (let yy = hy - 8; yy >= T; yy -= 8) row(yy);
+          if (top && top.q < now * .6) { e.tx = (top.x - X) / sk; e.ty = (top.y - Y) / sk; }   // on ne bouge que si c'est nettement mieux
+        }
       }
     }
-    if (e.o < .1 || calmer.matches) { e.cx = e.tx; e.cy = e.ty; e.f = e.tf; e.v = {}; }
-    else if (Math.hypot(e.tx - e.cx, e.ty - e.cy) * sk > .4 || Math.abs(e.tf - e.f) > .004) { damp(e, 'cx', e.tx); damp(e, 'cy', e.ty); damp(e, 'f', e.tf); schedule(); }
-    else { e.cx = e.tx; e.cy = e.ty; e.f = e.tf; e.v = {}; }
-    if (on && seen) { const [x, y, w, h] = spot(e.tx, e.ty, e.tf); pills.push([x, y, x + w, y + h]); }
-    const [x, y] = spot(e.cx, e.cy, e.f), tf = `translate(${((x - X) / sk).toFixed(2)} ${((y - Y) / sk).toFixed(2)}) scale(${(g0 * e.f).toFixed(3)})`;
+    if (e.o < .1 || calmer.matches) { e.cx = e.tx; e.cy = e.ty; e.v = {}; }
+    else if (Math.hypot(e.tx - e.cx, e.ty - e.cy) * sk > .4) { damp(e, 'cx', e.tx); damp(e, 'cy', e.ty); schedule(); }
+    else { e.cx = e.tx; e.cy = e.ty; e.v = {}; }
+    if (on && seen) { const [x, y, w, h] = spot(e.tx, e.ty); pills.push([x, y, x + w, y + h]); }
+    const [x, y] = spot(e.cx, e.cy), tf = `translate(${((x - X) / sk).toFixed(2)} ${((y - Y) / sk).toFixed(2)}) scale(${g0.toFixed(3)})`;
     if (tf !== e.tfm) { e.tfm = tf; e.el.setAttribute('transform', tf); }
   };
   const calmer = matchMedia('(prefers-reduced-motion: reduce)');
@@ -146,8 +142,8 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onEdit,
       if (e.skill) continue;
       const o = smooth((k - e.thr) / Math.max(.3, e.thr * .18)), v = o >= .02 && (!e.na || e.na.on || (e.nb && e.nb.on));
       show(e, v); if (!v) continue;
-      // étiquette d'îlot : elle suit le zoom, mais reste entre 9,5 et 14,5 px à l'écran
-      if (e.pill) { const px = e.pill * sk, g = Math.max(12.5, Math.min(17, px)) / px; placePill(e, g, sk); }
+      // étiquette d'îlot : la même taille pour toutes, qui ne dépend que du zoom (11,5 à 17 px à l'écran)
+      if (e.pill) { const px = e.pill * sk, g = Math.max(11.5, Math.min(17, px)) / px; placePill(e, g, sk); }
       const oq = Math.round(o * 50) / 50;
       if (oq !== e.o) { e.o = oq; e.el.style.setProperty('--lod', oq); e.el.classList.toggle('off', oq < .12); }
     }

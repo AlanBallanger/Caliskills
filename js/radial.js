@@ -472,7 +472,7 @@ export function radialMarkup(rid) {
   const names = [], look = {};   // look : fond et bordure des ronds, accordés à leur îlot
   const groups = gs.map((g, gi) => {
     const [dh, li] = SHADES[shade[gi]], hue = ((rh + dh + 360) % 360).toFixed(0), hsl = (s, l) => `hsl(${hue} ${Math.round(s * 100)}% ${(l * 100).toFixed(1)}%)`, sat = Math.min(.5, rs * .5);
-    const [x, y] = loc(g.box), w = (g.box[2] - g.box[0]) * k, h = PILL_H * k, s = h * .92;
+    const [bx, y] = loc(g.box), w = (textW(familyLabel(g.name)) * PILL_F + PILL_H * 1.7) * k, x = bx + ((g.box[2] - g.box[0]) * k - w) / 2, h = PILL_H * k, s = h * .92;
     names[gi] = `<g class="pill" data-lod="1.2" data-pill="${PILL_F * k}" data-x="${f(x)}" data-y="${f(y)}" data-w="${f(w)}" data-h="${f(h)}" data-poly="${g.loops.map(l => l.map(p => loc(p).map(f).join()).join(' ')).join('|')}" transform="translate(${f(x)} ${f(y)})"><rect width="${f(w)}" height="${f(h)}" rx="${f(h / 2)}" fill="${hsl(Math.min(.85, rs), .74 + (li - .37) * .5)}"/><g class="sil" transform="translate(${f(h * .28)} ${f((h - s) / 2)})">${hasPictogram(g.icon) ? pictogram(g.icon, s) : ''}</g><text x="${f(h * 1.3)}" y="${f(h * .5)}" dy=".35em" font-size="${f(PILL_F * k)}">${esc(familyLabel(g.name))}</text></g>`;
     g.ids.forEach(id => { look[id] = `--c:${hsl(Math.min(.9, rs), li + .33)};--dim:${hsl(sat, li * .42)};`; });
     return `<path class="isle" data-lod="1.2" d="${g.loops.map(l => smoothPath(l.map(loc))).join('')}" style="fill:${hsl(sat, li)};stroke:${hsl(Math.min(.8, rs * .85), li + .27)}"/>`;
