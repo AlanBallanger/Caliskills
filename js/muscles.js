@@ -510,7 +510,7 @@ Object.assign(MOVE3D, {
   'german-hang': { pose: 'german', yaw: 1.15, prop: 'bar_german', hold: true },
   'german-hang-pullout': { clip: 'm_gh_out', yaw: 1.2, prop: 'pbar', at: .25 },
   'back-lever-tuck': { pose: 'bl_tuck', yaw: 1.15, prop: 'pbar', hold: true },
-  'bent-arm-pull-up-to-back-lever': { clip: 'm_bent_bl', yaw: 1.2, prop: 'pbar', once: 4.2, at: .97 },
+  'bent-arm-pull-up-to-back-lever': { clip: 'm_bent_bl', yaw: 1.2, prop: 'pbar', once: 5.9, at: .97 },
   'hang-pull-to-back-lever': { clip: 'm_hang_bl', yaw: 1.2, prop: 'ringsT', at: .5 },
   'back-lever-advanced-tuck': { clip: 'h_bl_adv', yaw: 1.15, prop: 'pbar', hold: true },
   'entrada-de-angel': { clip: 'm_entrada', yaw: 2.4, prop: 'pbar', at: .3 },
