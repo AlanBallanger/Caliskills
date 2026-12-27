@@ -268,7 +268,7 @@ function paint(S, id, detail) {
 
 const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion();
 function applyClip(S, clip, t) {
-  const pos = Math.min(Math.max(t, 0), clip.duration) * clip.fps, f = Math.min(Math.floor(pos), clip.frames - 1), n = Math.min(f + 1, clip.frames - 1), u = pos - f;
+  const pos = Math.min(Math.max(t, 0), clip.duration) * clip.fps, f = Math.min(Math.floor(pos), clip.frames - 1), n = (f + 1) % clip.frames, u = Math.min(1, pos - f);   // la dernière image rejoint la première sans temps mort
   for (const [j, qs] of Object.entries(clip.rotations)) {
     const b = S.bones[j]; if (!b) continue;
     q1.fromArray(qs[f]); q2.fromArray(qs[n]); b.quaternion.copy(q1.slerp(q2, u));

@@ -1,6 +1,6 @@
 // Hors ligne : l'enveloppe de l'app et les données sont mises en cache à l'installation.
 // Changer VERSION à chaque livraison pour renouveler le cache.
-const VERSION = 'caliskills-v148';
+const VERSION = 'caliskills-v149';
 const SHELL = ['./', './index.html', './styles.css', './manifest.webmanifest',
   './js/app.js', './js/state.js', './js/hub.js', './js/region.js', './js/layout.js', './js/ui.js', './js/world.js', './js/radial.js', './js/islands.js', './js/figures.js',
   './js/viewer3d.js', './js/muscles.js', './js/guides.js', './js/gear.js', './js/descriptions.js', './js/families.js', './js/guide-bases.js', './vendor/jsm/loaders/GLTFLoader.js', './vendor/jsm/utils/BufferGeometryUtils.js', './vendor/jsm/libs/meshopt_decoder.module.js',
@@ -21,7 +21,7 @@ self.addEventListener('fetch', e => {
   const lourd = /\/(assets|vendor|icons|data)\//.test(url.pathname);
   if (lourd) {
     // Fichiers lourds et versionnés avec l'appli : le cache d'abord, le réseau seulement la première fois.
-    e.respondWith(caches.match(e.request).then(m => m || fetch(e.request).then(r => {
+    e.respondWith(caches.match(e.request).then(m => m || fetch(e.request, { cache: 'no-cache' }).then(r => {
       const copy = r.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); return r;
     })));
     return;
