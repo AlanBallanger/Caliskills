@@ -75,7 +75,7 @@ const jit = id => { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)
 export const lodOf = (rid, id) => {   // seuil en zoom brut k (celui affiché par l'outil de debug)
   const c = sizeClass(rid, id), j = jit(id);
   if (isKey(rid, id) || c === 'big') return 2 + .2 * j;
-  if (c === 'small') return 9 + 1.2 * j;
+  if (c === 'small') return 6.8 + 1 * j;
   return 4.6 + .6 * j;
 };
 const rad = a => a * Math.PI / 180;
