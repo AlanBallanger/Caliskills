@@ -1,5 +1,6 @@
 // Routeur, fiche de compétence, objectifs, réglages.
 import { MUSCLES_OF, MUSCLE_LABEL, MOVE3D } from './muscles.js';
+import { preciseName } from './muscle-parts.js';
 import * as S from './state.js';
 import { beams, dust, crown, hush } from './fx.js';
 import { haptic, hapticsOn, setHaptics } from './haptics.js';
@@ -258,15 +259,17 @@ const ungate = () => { const g = $('#gate'); if (!g) return false; g.id = ''; g.
 function gate(id, miss, already) {
   ungate(); haptic('snap');
   const g = document.createElement('div'); g.id = 'gate'; g.className = 'gate'; for (const k of ['color', 'mid', 'dim']) g.style.setProperty(k === 'color' ? '--c' : '--' + k, REGION[regionOf[id]][k]);
-  g.innerHTML = `<div class="gate-in" role="dialog" aria-modal="true" aria-labelledby="gate-t"><span class="gate-l">${LOCK}</span><h3 id="gate-t">À réussir d’abord</h3>
-    ${miss.map(p => `<button class="gate-go" data-p="${p}">${pictogram(p, 64)}<span><b>${esc(byId[p].name)}</b><small>${amount(byId[p], UNLOCK_LEVEL - 1)}</small></span><em>Y aller</em></button>`).join('')}
-    <button class="gate-ok">Je sais déjà faire ce skill</button></div>`;
+  const need = p => amount(byId[p], UNLOCK_LEVEL - 1), name = `<b>${esc(byId[id].name)}</b>`, know = '<button class="gate-ok">Je sais déjà le faire</button>', one = miss.length === 1 && miss[0];
+  g.innerHTML = `<div class="gate-in" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="gate-t">` + (one
+    ? `<div class="gate-way" aria-hidden="true"><span>${pictogram(one, 92)}</span><i></i><span>${pictogram(id, 60)}</span></div><h3 id="gate-t">${esc(byId[one].name)}</h3><p>${need(one)} pour débloquer ${name}</p>
+      <div class="gate-b">${know}<button class="gate-go" data-p="${one}">Y aller</button></div>`
+    : `<h3 id="gate-t">${miss.length} étapes avant</h3><p>${name}</p>${miss.map(p => `<button class="gate-row" data-p="${p}"><span>${pictogram(p, 50)}</span><span><b>${esc(byId[p].name)}</b><small>${need(p)}</small></span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`).join('')}<div class="gate-b">${know}</div>`) + '</div>';
   document.body.append(g);
   g.onclick = e => {
     const p = e.target.closest('[data-p]')?.dataset.p;
     if (p) { ungate(); goSkill(p); } else if (e.target.closest('.gate-ok')) { ungate(); already(); } else if (e.target === g) ungate();
   };
-  g.querySelector('.gate-go')?.focus({ preventScroll: true });
+  g.firstElementChild.focus({ preventScroll: true });
 }
 // Palier réussi : la carte se remplit depuis le doigt, éclats et onde. Skill maîtrisé : la figure est fêtée aussi.
 function cheer(n, at) {
@@ -367,7 +370,7 @@ const V3D_IDS = new Set(Object.keys(MOVE3D));
 function muscleChips(id) {
   const m = MUSCLES_OF[id]; if (!m) return '';
   const chip = (k, c) => `<button type="button" class="mus ${c}" data-m="${k}">${MUSCLE_LABEL[k]}</button>`;
-  return `<button type="button" class="mbtn" id="mbtn" aria-pressed="false" aria-label="Voir les muscles"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M7.2 2.6c1.500-.7 3.600-.6 4.500.3.700.8.500 2.100-.300 2.800-.700.600-1.600.700-2.300.500l-.500 5.200c1.600-1.700 3.900-2.500 6.300-2.100 3.700.600 6.400 3.500 6.400 6.900 0 3.300-3.200 5.300-8.300 5.300-3.900 0-7.300-.900-9.300-2.400-.700-.500-.900-1.200-.800-2C3.500 12.400 4.600 7.500 5.700 4.200c.300-.800.800-1.300 1.500-1.600z"/></svg><span>Muscles</span></button><div class="muscles${m[0].length + m[1].length > 6 ? " many" : ""}">${m[0].length ? '<b>Principaux</b>' : ''}${m[0].map(k => chip(k, 'p')).join('')}${m[1].length ? '<b>Secondaires</b>' : ''}${m[1].map(k => chip(k, 's')).join('')}</div>`;
+  return `<button type="button" class="mbtn" id="mbtn" aria-pressed="false" aria-label="Voir les muscles"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M7.2 2.6c1.500-.7 3.600-.6 4.500.3.700.8.500 2.100-.300 2.800-.700.600-1.600.700-2.300.500l-.500 5.200c1.600-1.700 3.900-2.500 6.300-2.100 3.700.600 6.400 3.500 6.400 6.900 0 3.300-3.200 5.300-8.300 5.300-3.900 0-7.300-.900-9.300-2.400-.700-.500-.900-1.200-.800-2C3.500 12.400 4.600 7.500 5.700 4.200c.300-.800.800-1.300 1.500-1.600z"/></svg><span>Muscles</span></button><div class="muscles${m[0].length + m[1].length > 5 ? " many" : ""}">${m[0].length ? '<b>Principaux</b>' : ''}${m[0].map(k => chip(k, 'p')).join('')}${m[1].length ? '<b>Secondaires</b>' : ''}${m[1].map(k => chip(k, 's')).join('')}</div>`;
 }
 // ---------- Figure en plein écran ----------
 const WIDE = () => `<button type="button" class="wbtn" id="wbtn" aria-label="${isWide() ? 'Quitter le plein écran' : 'Voir en plein écran'}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="o" d="M14.500 4H20v5.500M20 4l-6.500 6.500M9.500 20H4v-5.500M4 20l6.500-6.500"/><path class="c" d="M19 10.500h-5.500V5M13.500 10.500L20 4M5 13.500h5.500V19M10.500 13.500L4 20"/></svg></button>`;
@@ -429,7 +432,7 @@ async function mount3d(id, hold = false) {
   host.addEventListener('muscledetail', e => { v3d?.setShift(e.detail ? shiftFor(host) : 0, e.detail ? (22 + ($('.muscles')?.offsetWidth || 0)) / 2 : 0); $('#v3dbox')?.classList.toggle('detail', !!e.detail); $('#mbtn')?.setAttribute('aria-pressed', !!e.detail); });
   $('#wbtn').onclick = () => setWide(!isWide());
   if ($('#mbtn')) $('#mbtn').onclick = () => { haptic('tap'); v3d?.togglePanel?.(); };
-  host.addEventListener('musclefocus', e => { document.querySelectorAll('.mus').forEach(b => b.classList.toggle('on', b.dataset.m === e.detail)); });
+  host.addEventListener('musclefocus', e => { document.querySelectorAll('.mus').forEach(b => { const k = b.dataset.m, on = k === e.detail; b.classList.toggle('on', on); b.textContent = on ? preciseName(sheetId, k, MUSCLE_LABEL[k]) : MUSCLE_LABEL[k]; }); });   // touché, un muscle donne son nom précis
   document.querySelectorAll('.mus').forEach(b => { b.onclick = ev => { ev.stopPropagation(); haptic('tick'); v3d?.focusMuscle(b.dataset.m); }; });
   try { v3d ||= await import('./viewer3d.js'); return await v3d.show(host, id, hold, !calm()); } catch (e) { host.hidden = true; return false; }
 }

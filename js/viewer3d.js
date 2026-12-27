@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/jsm/utils/BufferGeometryUtils.js';
 import { MUSCLES_OF, GROUPS_OF, MOVE3D, PROPS } from './muscles.js';
+import { cellsOf } from './muscle-parts.js';
 
 export const HAS_3D = new Set(Object.keys(MOVE3D));
 let st = null, loading = null;
@@ -439,15 +440,15 @@ function wideFit(S, r, dt) {
   const e = f.u * f.u * f.u * (f.u * (f.u * 6 - 15) + 10), h = f.h = f.stage + (H - f.stage) * e, scale = (f.stage / r) ** (1 - e) * (H / full) ** e;
   S.camera.aspect = w / h; return h / scale;
 }
-// Scintillement : les muscles principaux respirent doucement vers le blanc ; le muscle choisi passe nettement du rouge (ou orange) au blanc.
+// Scintillement : les muscles principaux respirent doucement vers le blanc ; le muscle choisi bat plus fort, sans jamais perdre sa couleur.
 const WHITE = [255, 255, 255], mixc = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
 function pulse(S, t) {
   if (!S.panel && !S.mf) return;
   const breath = .5 + .5 * Math.sin(t * 3), flash = .5 + .5 * Math.sin(t * 6.5);
   for (const [c, col] of Object.entries(S.roleCol)) {
-    if (S.mf && S.mf.cells.has(+c)) paintCell(S, +c, mixc(col, WHITE, .88 * flash));
+    if (S.mf && S.mf.cells.has(+c)) paintCell(S, +c, mixc(col, WHITE, .5 * flash));
     else if (col === PRIM && !S.mf) paintCell(S, +c, mixc(col, WHITE, .3 * breath));
-    else if (S.mf) paintCell(S, +c, mixc(col, [70, 66, 100], .55));   // les autres s'effacent pendant la mise en avant
+    else if (S.mf) paintCell(S, +c, mixc(col, DEFAULT[1], .8));   // les autres s'effacent pendant la mise en avant
     else paintCell(S, +c, col);
   }
   S.palette.needsUpdate = true;
@@ -505,8 +506,7 @@ export function focusMuscle(key) {
   const S = st; if (!S || !S.host) return;
   S.panT = [0, 0];   // un muscle choisi ou relâché ramène la figure au centre
   if (!key || (S.mf && S.mf.key === key)) { S.mf = null; S.zoomT = 1; S.pitchT = PITCH; paint(S, S.id, true); S.host.dispatchEvent(new CustomEvent('musclefocus', { detail: null })); return; }
-  const cells = new Set();
-  for (const g of GROUPS_OF[key] || []) for (const c of S.meta.groups[g] || []) cells.add(c);
+  const cells = new Set(cellsOf(S.id, key) || (GROUPS_OF[key] || []).flatMap(g => S.meta.groups[g] || []));   // la partie qui travaille sur ce mouvement, sinon tout le muscle
   for (const p of S.meta.patches) if ([p.covering, ...p.deep].some(x => cells.has(x))) cells.add(p.cell);
   const idx = []; for (let i = 0; i < S.vCell.length; i++) if (cells.has(S.vCell[i])) idx.push(i);
   const step = Math.max(1, Math.floor(idx.length / 300)), sample = idx.filter((_, i) => i % step === 0);
