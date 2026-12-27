@@ -491,7 +491,7 @@ export function radialMarkup(rid) {
     const badge = st === 'mastered' ? `<path class="bigck" d="M${f(-r * .42)} ${f(r * .04)}l${f(r * .3)} ${f(r * .3)}l${f(r * .56)} ${f(-r * .6)}" stroke-width="${f(r * .2)}"/>` : '';   // montrée seulement en mode « Grosse coche »
     return `<g class="node st-${st}${main ? ' landmark main' : rid === 'prep' ? ' main' : ' sat'} ${cls}" data-skill="${id}" data-lod="${lodOf(rid, id).toFixed(2)}" data-nlod="${nameLodOf(rid, id).toFixed(2)}" data-key="${isKey(rid, id) ? 1 : 0}" data-r="${f(r * sc)}" data-nw="${f(nameSize(rid, id).w * L())}" data-nh="${f(nameSize(rid, id).h * L())}" data-sc="${sc.toFixed(3)}" data-x="${f(p.x)}" data-y="${f(p.y)}" transform="translate(${f(p.x)} ${f(p.y)}) scale(${sc.toFixed(3)})" style="${look[id] || `--c:${col};--dim:${meta.dim};`}--mid:${meta.mid};--sc:${sc.toFixed(3)};--lf:${main ? 24 : cls === 'mid' ? 16 : 11.5}px" role="button" aria-label="${esc(s.name)}">
       <circle class="body" r="${r}"/>
-      <circle class="rim" r="${r - 1.5}"/>
+      <circle class="rim" r="${r - 1.5}" fill="url(#sheen)"/>
       <g class="pic" transform="translate(${-picSize / 2} ${-picSize / 2})">${hasPictogram(id) ? pictogram(id, picSize).replace('/muscle/icons/', '/muscle/mini/') : icon(rid, picSize * .62, `x="${picSize * .19}" y="${picSize * .19}"`)}</g>
       ${badge}
       <circle class="track" r="${r + gap}"/>${progressArc(r + gap, l)}

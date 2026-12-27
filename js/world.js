@@ -11,7 +11,7 @@ const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onIsle, onEdit, insets = () => ({ top: 90, bottom: 0 }) }) {
   // La caméra est une transformation CSS posée sur le <svg> entier, pas sur un groupe à l'intérieur : dans le SVG,
   // chaque changement d'échelle ferait remesurer tous les textes, à chaque image. Sans will-change : la carte resterait floue après un zoom.
-  host.innerHTML = `<div class="world" id="world" role="group" aria-label="Carte des compétences"><svg id="cam"><g id="hub-layer" class="hub"></g><g id="reg-layer"></g></svg></div>`;
+  host.innerHTML = `<div class="world" id="world" role="group" aria-label="Carte des compétences"><svg id="cam"><defs><linearGradient id="sheen" x1=".15" y1=".05" x2=".85" y2=".95"><stop offset="0" stop-color="#fff" stop-opacity=".26"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#04101e" stop-opacity="0"/><stop offset="1" stop-color="#04101e" stop-opacity=".34"/></linearGradient></defs><g id="hub-layer" class="hub"></g><g id="reg-layer"></g></svg></div>`;
   const svg = host.querySelector('#world'), cam = svg.querySelector('#cam');   // svg : la fenêtre, fixe ; cam : la carte
   const hubL = svg.querySelector('#hub-layer'), regL = svg.querySelector('#reg-layer');
   let W = 0, H = 0, hs = 1, ox = 0, oy = 0, wheel = 1;

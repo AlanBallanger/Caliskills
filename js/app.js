@@ -210,11 +210,11 @@ let redrawT = 0, tab = 'lv', won = null;   // onglet conservé d'une fiche à l'
 function paintLevels(id, fresh = 0) {
   const s = byId[id], l = level(id), ok = S.isUnlocked(id), miss = s.prerequisites.filter(p => level(p) < UNLOCK_LEVEL);
   const host = $('#levels'); host.classList.toggle('shut', !ok);
-  host.style.gridTemplateColumns = [0, 1, 2].map(i => ok && i === l ? '1.7fr' : '1fr').join(' ');   // le palier à valider est le plus large
+  host.style.gridTemplateColumns = [0, 1, 2].map(i => ok && i === l ? '1.45fr' : '1fr').join(' ');   // le palier à valider est le plus large
   host.innerHTML = [1, 2, 3].map(i => { const st = l >= i ? 'on' : ok && l === i - 1 ? 'now' : 'later', n = s.levels[i - 1];
     return `<button class="lvt ${st}${fresh === i ? ' fresh' : ''}${fresh && st === 'now' ? ' wake' : ''}" data-lv="${i}" aria-pressed="${l >= i}" aria-label="${st === 'on' ? 'Retirer' : 'Valider'} le niveau ${i} : ${amount(s, i - 1)}" ${ok ? '' : 'disabled'}>
-      <span class="lvn"><b>${n}</b>${s.unit === 'seconds' ? 's' : n > 1 ? 'reps' : 'rep'}</span>
-      ${st === 'now' ? `<span class="lvgo"><i></i>Valider</span>` : `<span class="lvs">${ok ? TICK : LOCK}</span>`}</button>`; }).join('');
+      <span class="lvn${n > 99 ? ' long' : ''}"><b>${n}</b>${s.unit === 'seconds' ? 's' : n > 1 ? 'reps' : 'rep'}</span>
+      ${st === 'now' ? `<span class="lvgo"><i></i>Valider</span>` : `<span class="lvs">${ok || l >= i ? TICK : LOCK}</span>`}</button>`; }).join('');
   const rows = won?.id === id ? won.list : [];
   $('#won').innerHTML = rows.slice(0, 3).map(x => `<button class="won" data-won="${x}">${pictogram(x, 58)}<span><b>${esc(byId[x].name)} débloqué</b><small>Le voir sur la carte</small></span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>`).join('') + (rows.length > 3 ? `<p class="note">Et ${rows.length - 3} autre${rows.length > 4 ? 's' : ''}.</p>` : '');
   const set = (n, up, at) => {
@@ -423,6 +423,7 @@ const rim = {
   },
   clear() { this.el?.remove(); this.el = null; document.querySelectorAll('.node.landing').forEach(n => n.classList.remove('landing')); },
 };
+const sheen = p => `linear-gradient(143deg, rgb(255 255 255 / ${.26 * p}) 5%, transparent 50%, rgb(4 16 30 / ${.34 * p}) 95%)`;   // même dégradé que les ronds de la carte
 const VEIL = 'rgb(8 15 28 / .8)', tone = k => k ? `color-mix(in srgb, ${k.fill} ${k.fa * 100}%, transparent)` : 'transparent';   // fond de la scène ; fond du rond
 const ring = (h, r) => `circle(${r}px at ${h.x}px ${h.y}px)`;
 // Fiche tirée vers le bas : le cercle se resserre autour de la 3D au rythme du doigt, puis les deux rétrécissent ensemble jusqu'à la place
@@ -430,7 +431,7 @@ const ring = (h, r) => `circle(${r}px at ${h.x}px ${h.y}px)`;
 const pull = {
   h: null,
   // Le voile s'éclaircit au rythme du doigt : du fond sombre de la scène à la couleur du rond sur la carte.
-  veil(p) { const k = rim.look; $('#scrim').style.backgroundColor = p ? `color-mix(in srgb, ${tone(k)} ${(p * 100).toFixed(1)}%, ${VEIL})` : ''; },
+  veil(p) { const k = rim.look; $('#scrim').style.backgroundColor = p ? `color-mix(in srgb, ${tone(k)} ${(p * 100).toFixed(1)}%, ${VEIL})` : ''; if (rim.el) rim.el.firstChild.style.backgroundImage = sheen(p); },
   start() {
     $('#scrim').getAnimations().forEach(a => a instanceof CSSTransition || a.cancel()); this.h = document.body.classList.contains('has-stage') ? halo() : null; sheet.classList.add('pull');
     const h = this.h, box = $('#v3dbox'), n = h && rim.start(selected) && nodeBox(selected), k = rim.look; this.end = null;
@@ -465,6 +466,7 @@ function iris(box, open) {
   s.getAnimations().forEach(a => a instanceof CSSTransition || a.cancel());
   s.animate(open ? [small, big] : [big, small], { duration: open ? 480 : 340, easing: open ? 'cubic-bezier(.4, 0, .3, 1)' : EASE });
   if (!k) return;
+  if (!open) rim.el.firstChild.style.backgroundImage = sheen(1);
   const X = box.left + box.width / 2, Y = box.top + box.height / 2;
   if (open) rim.run([X, Y, nr], [X, Y, far], 480, 'cubic-bezier(.4, 0, .3, 1)');
   else { k.node.classList.add('landing'); rim.run([h.x + h.left, h.y, hr], [X, Y, nr], 340, EASE); }   // le vrai rond reparaît à l'arrivée
