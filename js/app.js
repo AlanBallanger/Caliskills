@@ -288,6 +288,7 @@ function openSheet(id) {
   paintLevels(id); pickTab(tab);
   $('#tabs').querySelectorAll('button').forEach(b => b.onclick = () => { if (tab !== b.dataset.tab) haptic('tick'); pickTab(b.dataset.tab); });
   const from = sheet.classList.contains('open') ? null : originBox || nodeBox(id); originBox = null;
+  if (!sheet.classList.contains('open')) { sheet.classList.add('enter'); setTimeout(() => sheet.classList.remove('enter'), 460); }   // montée un peu plus lente à l'ouverture
   sheet.classList.add('open');
   { const ns = $('#navstrip'), cu = ns?.querySelector('.cur'); if (cu) ns.scrollLeft = cu.offsetLeft - (ns.clientWidth - cu.offsetWidth) / 2;
     const dots = [...$('#navdots')?.children || []], cards = [...ns?.children || []];
@@ -467,11 +468,11 @@ function iris(box, open) {
   const held = !open && rim.el && rim.look, k = (held || rim.start(selected)) && rim.look, nr = k ? k.r : box.width * .58;
   const small = { clipPath: `circle(${nr}px ${at})`, opacity: 1, backgroundColor: tone(k) }, big = { clipPath: open ? `circle(${far}px ${at})` : ring(h, hr), opacity: 1, backgroundColor: open ? VEIL : getComputedStyle(s).backgroundColor };
   s.getAnimations().forEach(a => a instanceof CSSTransition || a.cancel());
-  s.animate(open ? [small, big] : [big, small], { duration: open ? 480 : 340, easing: open ? 'cubic-bezier(.4, 0, .3, 1)' : EASE });
+  s.animate(open ? [small, big] : [big, small], { duration: open ? 620 : 340, easing: open ? 'cubic-bezier(.4, 0, .3, 1)' : EASE });
   if (!k) return;
   if (!open) rim.el.firstChild.style.backgroundImage = sheen(1);
   const X = box.left + box.width / 2, Y = box.top + box.height / 2;
-  if (open) rim.run([X, Y, nr], [X, Y, far], 480, 'cubic-bezier(.4, 0, .3, 1)');
+  if (open) rim.run([X, Y, nr], [X, Y, far], 620, 'cubic-bezier(.4, 0, .3, 1)');
   else { k.node.classList.add('landing'); rim.run([h.x + h.left, h.y, hr], [X, Y, nr], 340, EASE); }   // le vrai rond reparaît à l'arrivée
 }
 function launch(el, rest, start, ms, back) {
@@ -500,11 +501,11 @@ async function flyIn(id, from, shown) {
   if (!host.isConnected || selected !== id || !sheet.classList.contains('open')) return;
   const shot = quick && v3d.snapshot();
   if (shot) {
-    const el = flyShot(shot, from, pageBox(shot.view.getBoundingClientRect(), sheetShift()), 440); await el.done;
+    const el = flyShot(shot, from, pageBox(shot.view.getBoundingClientRect(), sheetShift()), 570); await el.done;
     if (host.isConnected) { host.style.transition = 'none'; host.classList.remove('posed'); }
     if (flyer === el) { flyer = null; requestAnimationFrame(() => el.remove()); }
   } else {
-    const el = flyIcon(id, from, stageBox(), 440); await Promise.all([el.done, shown]);
+    const el = flyIcon(id, from, stageBox(), 570); await Promise.all([el.done, shown]);
     host.classList.remove('posed'); if (flyer === el) dropFlyer(el);
   }
   if (selected === id) v3d?.release();

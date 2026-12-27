@@ -343,7 +343,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onIsle,
     const X = ax + ls * p.x, Y = ay + ls * p.y;
     // Zoom sur le skill (k ≈ 11 : le skill et ses voisins ; on ne dézoome jamais), centré dans la partie que la fiche ne recouvre pas.
     const k = Math.max(st.k, Math.min(kMax(), 11));
-    tween({ k, x: W / 2 - k * X, y: (visibleH || H) / 2 - k * Y }, 600);
+    tween({ k, x: W / 2 - k * X, y: (visibleH || H) / 2 - k * Y }, 780);
   }
 
   function update() {
