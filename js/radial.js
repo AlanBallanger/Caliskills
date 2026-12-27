@@ -191,6 +191,13 @@ function convexHull(P) {
   return out;
 }
 // Courbe fermée lisse (Catmull-Rom) passant par les points.
+// Contour d'une catégorie : points resserrés puis adoucis, pour des angles ronds sans bosse.
+function roundPath(v) {
+  const len = v.reduce((s, p, i) => { const q = v[(i + 1) % v.length]; return s + Math.hypot(q[0] - p[0], q[1] - p[1]); }, 0), step = len / 260; let P = [];
+  v.forEach((p, i) => { const q = v[(i + 1) % v.length], n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / step)); for (let k = 0; k < n; k++) P.push([p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n]); });
+  for (let it = 0; it < 5; it++) P = P.map((p, i) => { const a = P[(i + P.length - 1) % P.length], b = P[(i + 1) % P.length]; return [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4]; });
+  return 'M' + P.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L') + 'Z';
+}
 export function smoothPath(v) {
   const n = v.length, f = x => x.toFixed(1); let d = `M${f(v[0][0])} ${f(v[0][1])}`;
   for (let i = 0; i < n; i++) {
@@ -448,7 +455,7 @@ export function radialMarkup(rid) {
   // Contour de la cellule et orbites des variations.
   hubLayout(rid);
   const blobLocal = BLOB[rid].map(([x, y]) => { const q = toLocal(rid, { x, y }); return [q.x, q.y]; });
-  const rings = `<path class="rhex ring" style="--dim:${meta.dim};--mid:${meta.mid}" d="${smoothPath(blobLocal)}"/>`;
+  const rings = `<path class="rhex ring" style="--dim:${meta.dim};--mid:${meta.mid}" d="${roundPath(blobLocal)}"/>`;
 
   // Sous-catégories : des îlots souples, dans des nuances proches de la couleur de la région.
   const gs = rid === 'prep' ? [] : islands(rid), loc = ([x, y]) => { const q = toLocal(rid, { x, y }); return [q.x, q.y]; }, k = L();
