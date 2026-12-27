@@ -485,11 +485,14 @@ function halo(S) {
   if (F.bloom.width !== w || F.bloom.height !== h) { F.bloom.width = w; F.bloom.height = h; }
   F.cx.clearRect(0, 0, w, h); F.cx.drawImage(S.renderer.domElement, 0, 0, w, h); F.bloom.style.opacity = (F.look * .85).toFixed(2);
 }
-// La figure est arrivée dans la pose de l'icône : elle glisse jusqu'à la position de départ, puis joue le mouvement en entier.
+// Le mouvement part de son début, tout de suite : l'image de l'icône se fond par-dessus (voir flyIn), le corps ne « rembobine » jamais.
 export const release = () => {
-  if (!st?.hold) return; st.hold = false; const m = st.cur; if (st.begin || !m?.clipData) return;
-  st.begin = true; if (!m.mv.hold) { st.glide = { ...capture(st), to: st.yaw, goal: st.data.slice() }; st.time = 0; }
+  if (!st?.hold) return; st.hold = false; st.begin = true; st.time = 0; st.rate = 1; st.focus = null; redraw();
 };
+const redraw = () => { cancelAnimationFrame(st.raf); st.t0 = performance.now(); frame(st.t0); };
+// Pendant l'ouverture, l'image vivante est posée dans la figure qui grandit ; `home` la remet à sa place dans la fiche.
+export const lend = el => { el.prepend(st.renderer.domElement); };
+export const home = () => { const c = st?.renderer?.domElement; if (!st?.host || !c || c.parentNode === st.host) return; st.host.appendChild(c); if (st.raf) redraw(); };
 const FOCUS_BONES = ['head', 'pelvis', 'hand_r', 'hand_l', 'foot_r', 'foot_l'];
 const PITCH = .17;
 function frame(now) {
@@ -551,7 +554,7 @@ function adapt(now) {
   slow = seen = 0;
 }
 
-export function stop() { if (st) { endFete(st); cancelAnimationFrame(st.raf); st.raf = 0; } }
+export function stop() { if (st) { home(); endFete(st); cancelAnimationFrame(st.raf); st.raf = 0; } }
 
 // Monte la visionneuse dans `host` pour la compétence `id`. Renvoie false si pas de version 3D.
 // Affiche ou cache les noms des muscles : toucher sur le modèle, ou bouton « Muscles » de la fiche.

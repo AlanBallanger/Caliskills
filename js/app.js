@@ -519,7 +519,7 @@ const flyShot = (shot, node, rest, ms, back) => {
 const dropFlyer = el => { if (!el) return; if (flyer === el) flyer = null; el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' }).finished.then(() => el.remove()); };
 const sheetShift = () => new DOMMatrix(getComputedStyle(sheet).transform).m42;   // décalage de la fiche (ouverture en cours, ou tirée vers le bas)
 const pageBox = (r, dy = 0) => ({ left: r.left, top: r.top - dy, width: r.width, height: r.height });
-// La figure grandit du rond jusqu'à la scène ; le modèle 3D prend le relais sur la même image, puis se met à bouger.
+// La figure grandit du rond jusqu'à la scène en bougeant déjà : l'image de l'icône se fond dans le modèle vivant, qui part du début du mouvement.
 async function flyIn(id, from, shown) {
   flyer?.remove(); flyer = null;
   const host = $('#v3d'); if (!from || !host || calm()) { if (host && !host.classList.contains('cont')) host.classList.add('soft'); return; }
@@ -528,21 +528,24 @@ async function flyIn(id, from, shown) {
   if (!host.isConnected || selected !== id || !sheet.classList.contains('open')) return;
   const shot = quick && v3d.snapshot();
   if (shot) {
-    const el = flyShot(shot, from, pageBox(shot.view.getBoundingClientRect(), sheetShift()), 570); await el.done;
+    const still = shot.canvas; shot.canvas = document.createElement('div'); shot.canvas.append(still); still.className = 'still'; still.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' });
+    const el = flyShot(shot, from, pageBox(shot.view.getBoundingClientRect(), sheetShift()), 570);
+    v3d.lend(el); v3d.release(); await el.done;
+    if (flyer === el) { v3d.home(); flyer = null; }
     if (host.isConnected) { host.style.transition = 'none'; host.classList.remove('posed'); }
-    if (flyer === el) { flyer = null; requestAnimationFrame(() => el.remove()); }
+    el.remove(); return;
   } else {
     const el = flyIcon(id, from, stageBox(), 570); await Promise.all([el.done, shown]);
+    if (selected === id) v3d?.release();
     host.classList.remove('posed'); if (flyer === el) dropFlyer(el);
   }
-  if (selected === id) v3d?.release();
 }
 // Le retour du téléphone (ou Échap) ferme la fiche : elle occupe une étape d'historique tant qu'elle est ouverte.
 let guard = false;
 addEventListener('popstate', () => { if (guard) { guard = false; closeSheet(); } });
 addEventListener('keydown', e => { if (e.key === 'Escape' && sheet.classList.contains('open')) closeSheet(); });
 function closeSheet(plain = false) {
-  redraw?.(); hush();
+  redraw?.(); hush(); v3d?.home();
   if (guard) { guard = false; if (!plain) history.back(); }
   const host = $('#v3d'), to = !plain && selected && host && sheet.classList.contains('open') && !calm() && nodeBox(selected);
   flyer?.remove(); flyer = null; if (!to) rim.clear();
