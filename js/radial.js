@@ -418,7 +418,6 @@ function progressArc(r, l) {
 }
 // Pastille de difficulté par palier : vert, jaune, orange, rouge, violet.
 const DIFF_COLOR = ['', '#4fd67f', '#ffd84a', '#ff9b3d', '#ff5a5a', '#b07bff'];
-const CHECK = '<path class="check" d="M-3.4 .2l2.2 2.3 4.4-4.6"/>';
 
 // Îlots d'une région : formes livrées toutes prêtes (data/islands.json) ; recalculées, puis gardées, seulement si un skill a bougé.
 // encombrement du nom affiché sous le rond (unités accueil)
@@ -489,14 +488,14 @@ export function radialMarkup(rid) {
     const lines = wrap(s.name, WRAP);
     // le nom vit dans un calque au-dessus de tous les ronds : un voisin ne le cache jamais
     tags.push(`<g class="node tag st-${st}${main || rid === 'prep' ? ' main' : ''} ${cls}" data-tag="${id}" transform="translate(${f(p.x)} ${f(p.y)}) scale(${sc.toFixed(3)})" style="display:none;--lf:${main ? 24 : cls === 'mid' ? 16 : 11.5}px"><text class="label" y="${r + gap + 1}" dy=".78em" text-anchor="middle">${lines.map((t, i) => `<tspan x="0"${i ? ' dy="1.1em"' : ''}>${esc(t)}</tspan>`).join('')}</text></g>`);
-    const badge = st === 'mastered' ? `<g class="badge ok" transform="translate(${f(r * .72)} ${f(-r * .72)})"><circle r="${f(Math.max(5, r * .25))}"/>${CHECK}</g>` : '';
+    const badge = st === 'mastered' ? `<path class="bigck" d="M${f(-r * .42)} ${f(r * .04)}l${f(r * .3)} ${f(r * .3)}l${f(r * .56)} ${f(-r * .6)}" stroke-width="${f(r * .2)}"/>` : '';   // montrée seulement en mode « Grosse coche »
     return `<g class="node st-${st}${main ? ' landmark main' : rid === 'prep' ? ' main' : ' sat'} ${cls}" data-skill="${id}" data-lod="${lodOf(rid, id).toFixed(2)}" data-nlod="${nameLodOf(rid, id).toFixed(2)}" data-key="${isKey(rid, id) ? 1 : 0}" data-r="${f(r * sc)}" data-nw="${f(nameSize(rid, id).w * L())}" data-nh="${f(nameSize(rid, id).h * L())}" data-sc="${sc.toFixed(3)}" data-x="${f(p.x)}" data-y="${f(p.y)}" transform="translate(${f(p.x)} ${f(p.y)}) scale(${sc.toFixed(3)})" style="${look[id] || `--c:${col};--dim:${meta.dim};`}--mid:${meta.mid};--sc:${sc.toFixed(3)};--lf:${main ? 24 : cls === 'mid' ? 16 : 11.5}px" role="button" aria-label="${esc(s.name)}">
       <circle class="body" r="${r}"/>
       <circle class="rim" r="${r - 1.5}"/>
       <g class="pic" transform="translate(${-picSize / 2} ${-picSize / 2})">${hasPictogram(id) ? pictogram(id, picSize).replace('/muscle/icons/', '/muscle/mini/') : icon(rid, picSize * .62, `x="${picSize * .19}" y="${picSize * .19}"`)}</g>
+      ${badge}
       <circle class="track" r="${r + gap}"/>${progressArc(r + gap, l)}
       <circle class="diff" cx="${f(r * .72)}" cy="${f(r * .72)}" r="${f(Math.max(3.2, r * .2))}" fill="${DIFF_COLOR[s.tier]}"><title>${TIER_LABEL[s.tier]}</title></circle>
-      ${badge}
     </g>`;
   }).join('');
 

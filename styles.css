@@ -2,7 +2,7 @@
 @font-face { font-family: Archivo; src: url(./assets/fonts/archivo.woff2) format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
 :root {
   --bg: #14223a; --surf: #1a2b48; --panel: #22375a; --up: #34527f; --panel2: #1a2b48; --line: #34527f;
-  --text: #f3f6fc; --muted: #a9bbd8; --act: #f28c3c; --on-act: #241202; --gold: var(--act); --ok: #3df07c;
+  --text: #f3f6fc; --muted: #a9bbd8; --act: #f28c3c; --on-act: #241202; --gold: var(--act); --ok: #3df07c; --done: #23854f; --done-edge: #57c98b; --done-line: #2fae68;
   --font: Archivo, system-ui, sans-serif;
   --nav-h: 64px; --top-h: 76px; --sab: env(safe-area-inset-bottom); --sat: env(safe-area-inset-top);
   --stage: clamp(200px, 31dvh, 320px);
@@ -115,7 +115,7 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 
 .rad .edge.hot .line { stroke: #fff; opacity: 1; } .rad .edge.hot:not(.done) .line { stroke-width: calc(var(--ew, 2.4) * 1.4); }
 /* les deux skills maîtrisés : le lien devient vert */
-.rad .edge.done .line { stroke: var(--ok); stroke-width: calc(var(--ew, 2.4) * 1.5); opacity: 1; }
+.rad .edge.done .line { stroke: var(--done-line); stroke-width: calc(var(--ew, 2.4) * 1.5); opacity: 1; }
 .rad .edge.dim { opacity: calc(var(--lod, 1) * .12); }
 .rad .edge.skip { display: none; } .rad .edge.skip.hot { display: inline; }
 /* États : verrouillé éteint, disponible cerclé, maîtrisé plein. */
@@ -127,12 +127,14 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .rad .node .pic { opacity: .85; transition: opacity .6s; }
 .rad .node.st-open .pic, .rad .node.st-progress .pic, .rad .node.st-mastered .pic { opacity: 1; }
 .rad .node.st-open .body, .rad .node.st-progress .body { fill: color-mix(in srgb, var(--c) 62%, var(--panel2)); stroke: color-mix(in srgb, var(--c) 70%, #fff); stroke-width: 5; stroke-opacity: 1; }
-.rad .node.st-mastered .body { stroke-opacity: 1; fill: color-mix(in srgb, var(--c) 62%, var(--panel2)); stroke: var(--ok); stroke-width: 5; }
+/* maîtrisé : rond plein vert ; en mode « Grosse coche » (Réglages), la coche prend la place et la figure reste en filigrane */
+.rad .node.st-mastered .body { stroke-opacity: 1; fill: var(--done); stroke: var(--done-edge); stroke-width: 5; }
+.rad .node .bigck { display: none; fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; } [data-done=check] .rad .node .bigck { display: inline; } [data-done=check] .rad .node.st-mastered .pic { opacity: .22; }
+.rad .pill.mute { opacity: 0 !important; pointer-events: none; }
 .rad .node .track, .rad .node .prog { fill: none; stroke: none; }
 .rad .node.st-progress .track { stroke: color-mix(in srgb, var(--c) 30%, transparent); stroke-width: 4; }
 .rad .node.st-progress .prog { stroke: #fff; stroke-width: 4; stroke-linecap: round; }
 .rad .node .diff { stroke: var(--dim); stroke-width: 2; }
-.rad .node .badge circle { fill: var(--ok); }
 .rad .node .check { fill: none; stroke: var(--dim); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .rad .node.sel .body { stroke-opacity: 1; stroke: #fff; stroke-width: 3.5; }
 .rad .node .label { display: none; font-size: var(--lf, 9px); font-weight: 700; fill: #fff; pointer-events: none; }
@@ -286,3 +288,4 @@ summary { cursor: pointer; font-weight: 700; padding: 8px 0; } .adv summary { fo
   .next { padding: 12px 14px; } .nx-t small:last-child, .nx-bar { display: none; } .nx-main svg { width: 84px; height: 84px; } .nx-go { min-height: 46px; margin-top: 4px; }
 }
 .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 12px; padding: 6px; border-radius: 22px; background: var(--bg); } .seg button { border: 0; background: none; font: inherit; display: grid; gap: 2px; padding: 11px 8px; border-radius: 17px; text-align: center; color: var(--muted); } .seg b { font-size: 16px; } .seg small { font-size: 13px; } .seg button[aria-checked=true] { background: var(--up); color: #fff; }
+.seg .dm { display: block; margin: 0 auto 4px; border-radius: 50%; background: var(--done); border: 2.5px solid var(--done-edge); width: 52px; height: 52px; position: relative; } .seg .dm > * { position: absolute; inset: 0; margin: auto; }

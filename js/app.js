@@ -28,6 +28,10 @@ const solid = n => esc(n).replace(/\S*-\S*/g, '<span>$&</span>');
 const amount = (s, i) => `${s.levels[i]} ${s.unit === 'seconds' ? 's' : s.levels[i] > 1 ? 'reps' : 'rep'}${s.per_side ? ' par côté' : ''}`;
 const regionName = id => REGION[regionOf[id]].name;
 
+// Aspect des skills maîtrisés sur la carte : figure sur fond vert, ou grosse coche.
+const LS_DONE = 'caliskills.done', doneMode = () => localStorage.getItem(LS_DONE) === 'check' ? 'check' : 'figure';
+const paintDone = () => { document.documentElement.dataset.done = doneMode(); }; paintDone();
+
 // ---------- Routage par hash ----------
 function parse() {
   const h = location.hash.replace(/^#\/?/, '').split('/');
@@ -587,6 +591,7 @@ function renderSettings() {
       <label class="switch"><input type="checkbox" id="auto" ${store.auto ? 'checked' : ''}><span>Valider automatiquement les prérequis quand j'atteins le niveau ${UNLOCK_LEVEL}</span></label>
     </section>
     <section class="card"><h2>Noms des mouvements</h2><div class="seg" id="lang" role="radiogroup" aria-label="Langue des noms">${[['en', 'English', 'Push-up'], ['fr', 'Français', 'Pompe']].map(([l, n, ex]) => `<button role="radio" data-l="${l}" aria-checked="${namesLang() === l}"><b>${n}</b><small>${ex}</small></button>`).join('')}</div></section>
+    <section class="card"><h2>Skills maîtrisés sur la carte</h2><div class="seg" id="donem" role="radiogroup" aria-label="Aspect des skills maîtrisés">${[['figure', 'Figure', pictogram('push-up', 42)], ['check', 'Grosse coche', '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.500l5 5L19.500 7"/></svg>']].map(([k, n, d]) => `<button role="radio" data-k="${k}" aria-checked="${doneMode() === k}"><span class="dm">${d}</span><b>${n}</b></button>`).join('')}</div></section>
     <section class="card"><h2>Accueil</h2><label class="switch"><input type="checkbox" id="next-on" ${nextOff() ? '' : 'checked'}><span>Afficher le prochain palier</span></label>
       <label class="switch"><input type="checkbox" id="haptics" ${hapticsOn() ? 'checked' : ''}><span>Petites vibrations sous le doigt</span></label></section>
     <section class="card"><h2>Sauvegarde</h2>
@@ -602,6 +607,7 @@ function renderSettings() {
     <section class="card"><h2>Réinitialiser</h2><p>Efface tous les niveaux et objectifs de cet appareil.</p><button class="btn hold" id="reset"><span>Maintenir pour tout effacer</span></button></section>
   </div>`;
   $('#lang').onclick = e => { const l = e.target.closest('[data-l]')?.dataset.l; if (!l || l === namesLang()) return; setNamesLang(l); S.applyNames(); renderSettings(); };
+  $('#donem').onclick = e => { const k = e.target.closest('[data-k]')?.dataset.k; if (!k) return; localStorage.setItem(LS_DONE, k); paintDone(); haptic('tick'); $('#donem').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.k === k)); };
   $('#haptics').onchange = e => setHaptics(e.target.checked);
   $('#auto').onchange = e => S.setAuto(e.target.checked);
   $('#next-on').onchange = e => { localStorage.setItem(LS_NEXT, e.target.checked ? '1' : '0'); paintNext(); };

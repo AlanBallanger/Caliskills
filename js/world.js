@@ -63,6 +63,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onIsle,
     else if (!still && now - movedAt > 150) still = now;
   };
   const damp = (e, k, to, w = 11) => { const x = e[k] - to, s = dt / 1000, v = e.v[k] || 0, q = (v + w * x) * s, d = Math.exp(-w * s); e.v[k] = (v - w * q) * d; e[k] = to + (x + q) * d; };   // ressort amorti, sans rebond
+  const setMute = (e, m) => { if (!!e.mute !== m) { e.mute = m; e.el.classList.toggle('mute', m); } };
   const placePill = (e, g0, sk) => {
     const [ax, ay] = anchor(e.rid), X = st.x + st.k * ax, Y = st.y + st.k * ay, on = e.rid === st.rid, w0 = e.pw * g0 * sk, h0 = e.ph * g0 * sk;
     const L = 8, R = W - 8, T = topPx() + 6, B = H - 8;   // la fenêtre utile
@@ -106,7 +107,13 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onIsle,
     if (e.o < .1 || calmer.matches) { e.cx = e.tx; e.cy = e.ty; e.v = {}; }
     else if (Math.hypot(e.tx - e.cx, e.ty - e.cy) * sk > .4) { damp(e, 'cx', e.tx); damp(e, 'cy', e.ty); schedule(); }
     else { e.cx = e.tx; e.cy = e.ty; e.v = {}; }
-    if (on && seen) { const [x, y, w, h] = spot(e.tx, e.ty); pills.push([x, y, x + w, y + h, e]); }
+    if (on && seen) {
+      const [x, y, w, h] = spot(e.tx, e.ty), hit = pills.find(p => x < p[2] && x + w > p[0] && y < p[3] && y + h > p[1]);
+      // deux noms coincés au même endroit alors que chacun a déjà cherché ailleurs : un seul reste, celui de l'îlot regardé d'abord
+      let mute = hit ? !!e.mute : false;
+      if (hit && still && hit[4].yield === still) { mute = e !== cur; if (!mute) { setMute(hit[4], true); pills.splice(pills.indexOf(hit), 1); } }
+      setMute(e, mute); if (!mute) pills.push([x, y, x + w, y + h, e]);
+    } else setMute(e, false);
     const [x, y] = spot(e.cx, e.cy), tf = `translate(${((x - X) / sk).toFixed(2)} ${((y - Y) / sk).toFixed(2)}) scale(${g0.toFixed(3)})`;
     if (x > W + 4 || y > H + 4 || x + w0 < -4 || y + h0 < -4) return false;   // hors de l'écran : pas dessinée
     if (tf !== e.tfm) { e.tfm = tf; e.el.setAttribute('transform', tf); }
@@ -293,7 +300,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onIsle,
     return spans(e.poly, y).filter(v => v > x).length % 2 === 1;
   });
   const pillAt = (sx, sy) => lodEls.find(e => {
-    if (!e.pill || e.rid !== st.rid || !e.vis || e.o < .5) return false;
+    if (!e.pill || e.mute || e.rid !== st.rid || !e.vis || e.o < .5) return false;
     const r = e.el.querySelector('rect').getBoundingClientRect(); return sx >= r.left - 4 && sx <= r.right + 4 && sy >= r.top - 6 && sy <= r.bottom + 6;
   });
   const isleCam = e => {
