@@ -1,9 +1,12 @@
 // Pictogrammes du matériel (SVG maison, style aplat bleu avec reflet).
-const L = '#8fb4ff', M = '#3f7df0', D = '#2b4770', K = '#1f3556';
+const L = '#8fb4ff', M = '#3f7df0', D = '#2b4770', K = '#1f3556', B = '#33589c';
 const wrap = inner => `<svg class="gi" viewBox="0 0 72 56" width="64" height="50" aria-hidden="true">${inner}</svg>`;
 const ICONS = {
   'Barre de traction': wrap(`<rect x="6" y="8" width="5" height="42" rx="2" fill="${D}"/><rect x="61" y="8" width="5" height="42" rx="2" fill="${D}"/><rect x="6" y="9" width="60" height="6" rx="3" fill="${M}"/><rect x="8" y="10" width="56" height="2" rx="1" fill="${L}"/>`),
-  'Parallettes ou barres parallèles': wrap(`<g><path d="M6 46V24q0-8 8-8h14q8 0 8 8v22" fill="none" stroke="${D}" stroke-width="7" stroke-linecap="round"/><path d="M6 46V24q0-8 8-8h14q8 0 8 8v22" fill="none" stroke="${M}" stroke-width="4" stroke-linecap="round"/><path d="M10 26q0-6 6-6h10" fill="none" stroke="${L}" stroke-width="1.6" stroke-linecap="round"/><rect x="1" y="44" width="16" height="7" rx="3" fill="${K}"/><rect x="27" y="44" width="16" height="7" rx="3" fill="${K}"/></g><g transform="translate(26 -4)"><path d="M6 46V24q0-8 8-8h14q8 0 8 8v22" fill="none" stroke="${D}" stroke-width="7" stroke-linecap="round"/><path d="M6 46V24q0-8 8-8h14q8 0 8 8v22" fill="none" stroke="${M}" stroke-width="4" stroke-linecap="round"/><rect x="1" y="44" width="16" height="7" rx="3" fill="${K}"/><rect x="27" y="44" width="16" height="7" rx="3" fill="${K}"/></g>`),
+  // paire de poignées basses
+  'Parallettes': wrap(['translate(18 -13)', ''].map((p, i) => `<g transform="${p}" stroke-linecap="round" fill="none"><path d="M13 34v14M41 34v14" stroke="${i ? M : B}" stroke-width="4.5"/><path d="M8 49h10M36 49h10" stroke="${D}" stroke-width="5"/><path d="M6 33h42" stroke="${i ? M : B}" stroke-width="6.5"/><path d="M9 31.8h36" stroke="${i ? L : M}" stroke-width="1.8"/></g>`).join('')),
+  // deux longues barres hautes sur quatre pieds
+  'Barres parallèles': wrap(['translate(12 -7)', ''].map((p, i) => `<g transform="${p}" stroke-linecap="round" fill="none"><path d="M14 14v36M46 14v36" stroke="${i ? M : B}" stroke-width="3.6"/><path d="M9 51h10M41 51h10" stroke="${D}" stroke-width="4"/><path d="M4 13h52" stroke="${i ? M : B}" stroke-width="5"/><path d="M7 12h46" stroke="${i ? L : M}" stroke-width="1.5"/></g>`).join('')),
   'Anneaux': wrap(`<path d="M20 2v20M52 2v20" stroke="${L}" stroke-width="3"/><circle cx="20" cy="34" r="12" fill="none" stroke="${D}" stroke-width="7"/><circle cx="20" cy="34" r="12" fill="none" stroke="${M}" stroke-width="4"/><circle cx="52" cy="34" r="12" fill="none" stroke="${D}" stroke-width="7"/><circle cx="52" cy="34" r="12" fill="none" stroke="${M}" stroke-width="4"/>`),
   'Tapis ou sol propre': wrap(`<path d="M6 36l12-14h50l-12 14z" fill="${M}"/><path d="M6 36h50v8H6z" fill="${D}"/><path d="M56 36l12-14v8L56 44z" fill="${K}"/><path d="M14 30l8-4h30" stroke="${L}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`),
   'Aucun matériel': wrap(`<circle cx="36" cy="12" r="7" fill="${M}"/><path d="M36 21v18M36 26l-13 10M36 26l13 10M36 39l-10 13M36 39l10 13" stroke="${M}" stroke-width="5" stroke-linecap="round" fill="none"/><path d="M36 27l-9 7" stroke="${L}" stroke-width="1.5" stroke-linecap="round"/>`),
@@ -15,4 +18,6 @@ const ICONS = {
   'Roue abdominale': wrap(`<path d="M8 28h14M50 28h14" stroke="${D}" stroke-width="6" stroke-linecap="round"/><circle cx="36" cy="28" r="20" fill="${D}"/><circle cx="36" cy="28" r="20" fill="none" stroke="${K}" stroke-width="4"/><circle cx="36" cy="28" r="12" fill="${M}"/><circle cx="36" cy="28" r="4" fill="${L}"/>`),
   'Appui pour les chevilles': wrap(`<rect x="8" y="30" width="56" height="8" rx="3" fill="${M}"/><rect x="14" y="38" width="7" height="12" fill="${D}"/><rect x="51" y="38" width="7" height="12" fill="${D}"/><path d="M14 22c0-8 10-8 12 0v8H14zM46 22c0-8 10-8 12 0v8H46z" fill="${L}"/>`),
 };
+// Matériel au choix : chaque option a son dessin.
+export const CHOICE = { 'Parallettes ou barres parallèles': ['Parallettes', 'Barres parallèles'] };
 export const gearIcon = label => ICONS[label] || ICONS['Aucun matériel'];

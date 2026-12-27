@@ -218,7 +218,7 @@ body.has-stage .rad .node.sel { opacity: 0; } body.has-stage .rad .node.dim { op
 .vid .pl { width: 40px; height: 40px; flex: none; border-radius: 50%; background: var(--panel); display: grid; place-items: center; } .vid .pl::after { content: ''; margin-left: 3px; border-left: 11px solid var(--c); border-block: 7px solid transparent; }
 .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .tile { border-radius: 20px; padding: 13px 16px; background: var(--panel); } .tile b { display: block; font-size: 23px; line-height: 28px; } .tile small { font-size: 14px; color: #b6c6e0; }
 .tips { margin-top: 14px; font-size: 15px; line-height: 21px; color: #dbe5f5; } .tips li + li { margin-top: 7px; }
-.gi-row { display: flex; align-items: center; gap: 16px; border-radius: 20px; padding: 12px 16px; background: var(--panel); font-weight: 600; } .gi-row + .gi-row { margin-top: 10px; } .gi-row .gi { flex: none; }
+.gi-row { display: flex; align-items: center; gap: 16px; border-radius: 20px; padding: 12px 16px; background: var(--panel); font-weight: 600; } .gi-row + .gi-row { margin-top: 10px; } .gi-row .gi { flex: none; } .gi-row.two { gap: 6px; padding: 14px 10px 13px; } .gi-row.two span { flex: 1; min-width: 0; display: grid; justify-items: center; gap: 8px; text-align: center; } .gi-row.two .gi { width: 84px; height: 62px; } .gi-row.two em { font-style: normal; font-size: 14px; color: var(--muted); }
 
 /* Scène 3D au-dessus de la fiche */
 .v3dbox { position: absolute; left: 0; right: 0; bottom: 100%; height: var(--stage); z-index: 1; pointer-events: none; }
