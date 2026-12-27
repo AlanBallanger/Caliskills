@@ -168,7 +168,7 @@ body.has-stage .rad .node.sel { opacity: 0; } body.has-stage .rad .node.dim { op
 .goal-mini .tick path { animation: draw .35s ease-out; stroke-dasharray: 1; }
 .desc { margin: 14px 0 0; font-size: 15px; line-height: 21px; }
 /* bandeau avant / après : la bordure donne la difficulté */
-.nav-strip { display: flex; align-items: center; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; margin: 6px -20px 8px; padding: 12px 20px 2px; scrollbar-width: none; } .nav-strip::-webkit-scrollbar { display: none; }
+.nav-strip { display: flex; align-items: center; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; margin: 6px -20px 8px; padding: 12px 20px 2px; scrollbar-width: none; } .nav-strip::-webkit-scrollbar { display: none; } .nav-strip::before, .nav-strip::after { content: ''; flex: 0 0 calc(35% - 8px); }   /* marges : la première et la dernière carte peuvent aussi venir au centre */
 .nv { position: relative; flex: 0 0 30%; scroll-snap-align: center; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; height: 104px; padding: 9px 6px 15px; border: 0; border-radius: 16px; background: color-mix(in srgb, var(--mid, #2f6fa8) 30%, #1a2d49); font-size: 13px; line-height: 15px; font-weight: 700; text-align: center; }
 .nv.cur { flex-basis: 36%; height: 120px; padding: 14px 8px 17px; border-radius: 18px; font-size: 15px; line-height: 17px; background: color-mix(in srgb, var(--mid, #2f6fa8) 58%, #1b3252); }
 .nv .th { flex: 1; min-height: 0; width: 100%; } .nv .th svg { display: block; width: 100%; height: 100%; }
