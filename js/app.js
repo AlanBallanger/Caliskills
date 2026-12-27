@@ -189,11 +189,11 @@ const navStrip = id => {
 const pickStep = (id, dir) => { const list = dir === 'easy' ? byId[id].prerequisites : kids[id]; return list.length ? list[Math.floor(Math.random() * list.length)] : null; };
 const TICK = '<svg class="tick" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M5 12.500l5 5L19.500 7"/></svg>';
 const LOCK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.500"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>';
-const TABS = [   // clé, nom, icône : marches, figure en position, chronomètre, parallettes, lecture
+const TABS = [   // clé, nom, icône : marches, traction à la barre, chronomètre, parallettes, lecture
   ['lv', 'Niveaux', '<path d="M5 20v-5M12 20v-10M19 20V4"/>'],
-  ['tech', 'Technique', '<circle cx="14.5" cy="4.2" r="2.2"/><path d="M12.8 9L8 14.2l6.5 1.8-2 5.5M12.8 9l6.7 2.2"/>'],
+  ['tech', 'Technique', '<path d="M2.500 3h19M5.500 3v5l4 3.800h5l4-3.800V3M12 11.800v4.400M9.300 21.500l2.700-5.300 2.700 5.300"/><circle cx="12" cy="7" r="1.100" fill="currentColor"/>'],
   ['train', 'Séance', '<circle cx="12" cy="13.500" r="7.500"/><path d="M12 9.500v4l2.500 2M9.500 2.500h5"/>'],
-  ['gear', 'Matériel', '<path d="M2.5 11.5h14M5 11.5v8M14 11.5v8M3 19.5h4M12 19.5h4M8 5h13.5M19 5v9"/>'],
+  ['gear', 'Matériel', '<path d="M2 12h13M4.500 12v8M12.500 12v8M2.800 20h3.400M10.800 20h3.400M9 4.500h13M11.500 4.500v4M19.500 4.500v8M17.800 12.500h3.400"/>'],
   ['vid', 'Vidéos', '<rect x="3" y="5" width="18" height="14" rx="4"/><path d="M10.500 9.500v5l4-2.500z" fill="currentColor"/>'],
 ];
 let redrawT = 0, tab = 'lv', won = null;   // onglet conservé d'une fiche à l'autre ; won : ce que la dernière validation a débloqué
@@ -307,22 +307,23 @@ function muscleChips(id) {
 }
 // Glisser la fiche vers le bas (depuis la poignée, ou depuis le haut du texte) pour revenir au graphe.
 (() => {
-  let y0 = null, dy = 0;
+  let y0 = null, dy = 0, on = false, up = false;
   const inner = () => $('#sheet-in');
   sheet.addEventListener('touchstart', e => {
     if (e.touches.length !== 1 || e.target.closest('#v3dbox')) { y0 = null; return; }   // sur la 3D, le doigt tourne le modèle
     const onGrab = e.target.closest('#band'), top = (inner()?.scrollTop || 0) <= 0;
-    y0 = onGrab || top ? e.touches[0].clientY : null; dy = 0;
+    y0 = onGrab || top ? e.touches[0].clientY : null; dy = 0; on = up = false;
   }, { passive: true });
   sheet.addEventListener('touchmove', e => {
     if (y0 == null) return;
-    dy = e.touches[0].clientY - y0;
-    if (dy > 6 && ((inner()?.scrollTop || 0) <= 0)) { e.preventDefault(); sheet.style.transition = 'none'; sheet.style.transform = `translateY(${dy}px)`; }
-    else if (dy < 0) { y0 = null; sheet.style.transform = ''; }
+    const d = e.touches[0].clientY - y0; if (Math.abs(d - dy) > 1) up = d < dy; dy = d;
+    if (!on && dy > 6 && (inner()?.scrollTop || 0) <= 0) { on = true; pull.start(); }
+    if (on) { e.preventDefault(); pull.to(Math.max(0, dy)); }   // la fiche suit le doigt dans les deux sens
+    else if (dy < 0) y0 = null;
   }, { passive: false });
   const end = () => {
-    if (y0 == null) return; y0 = null; sheet.style.transition = '';
-    if (dy > 90) closeSheet(); else sheet.style.transform = '';
+    if (y0 == null) return; y0 = null; if (!on) return; on = false;
+    if (dy > 90 && !up) { sheet.classList.remove('pull'); closeSheet(); } else pull.back();
     dy = 0;
   };
   sheet.addEventListener('touchend', end); sheet.addEventListener('touchcancel', end);
@@ -337,12 +338,12 @@ addEventListener('pointerdown', e => { const n = e.target.closest?.('[data-skill
 // Noms des muscles affichés : le modèle garde sa taille et glisse au milieu de la place restante, sans sortir de l'écran.
 function shiftFor(host) {
   const s = v3d?.snapshot(), list = $('.muscles'); if (!s || !list) return 0;
-  const W = host.clientWidth, x0 = s.box[0] * W, w = s.box[2] * W, from = 18 + list.offsetWidth + 10;
+  const W = host.clientWidth, x0 = s.box[0] * W, w = s.box[2] * W, from = 12 + list.offsetWidth + 10;
   return Math.round(Math.max(0, Math.min(from + Math.max(0, W - from - w) / 2 - x0, W - 6 - x0 - w)));
 }
 async function mount3d(id, hold = false) {
   const host = $('#v3d'); if (!host) { v3d?.stop(); return false; }
-  host.addEventListener('muscledetail', e => { v3d?.setShift(e.detail ? shiftFor(host) : 0, e.detail ? (28 + ($('.muscles')?.offsetWidth || 0)) / 2 : 0); $('#v3dbox')?.classList.toggle('detail', !!e.detail); $('#mbtn')?.setAttribute('aria-pressed', !!e.detail); });
+  host.addEventListener('muscledetail', e => { v3d?.setShift(e.detail ? shiftFor(host) : 0, e.detail ? (22 + ($('.muscles')?.offsetWidth || 0)) / 2 : 0); $('#v3dbox')?.classList.toggle('detail', !!e.detail); $('#mbtn')?.setAttribute('aria-pressed', !!e.detail); });
   if ($('#mbtn')) $('#mbtn').onclick = () => v3d?.togglePanel?.();
   host.addEventListener('musclefocus', e => { document.querySelectorAll('.mus').forEach(b => b.classList.toggle('on', b.dataset.m === e.detail)); });
   document.querySelectorAll('.mus').forEach(b => { b.onclick = ev => { ev.stopPropagation(); v3d?.focusMuscle(b.dataset.m); }; });
@@ -359,12 +360,39 @@ function nodeBox(id) {
 }
 const stageBox = () => { const h = innerHeight - sheet.offsetHeight, w = Math.min(h * .98, innerWidth * .82), s = $('#scrim').getBoundingClientRect(); return { left: s.left + (s.width - w) / 2, top: (h - w) / 2 + 6, width: w, height: w }; };
 const EASE = 'cubic-bezier(.25, .9, .3, 1)';
+// Cercle de fond autour de la figure affichée : `full` couvre toute la scène, `tight` serre la figure comme le rond de la carte.
+function halo() {
+  const s = $('#scrim').getBoundingClientRect(), host = $('#v3d'), shot = host && !host.classList.contains('loading') && v3d?.snapshot(), dy = sheetShift();
+  let x, y, m;
+  if (shot) { const v = shot.view.getBoundingClientRect(), [a, b, w, h] = shot.box; x = v.left + (a + w / 2) * v.width; y = v.top + (b + h / 2) * v.height; m = Math.max(w * v.width, h * v.height); }
+  else { const r = stageBox(); x = r.left + r.width / 2; y = r.top + r.height / 2; m = r.width * .8; }
+  x -= s.left; y -= s.top;
+  const low = innerHeight - sheet.offsetHeight + 34 + dy, full = Math.hypot(Math.max(x, s.width - x), Math.max(y, low - y));
+  return { x, y, full, tight: Math.min(m * .63, full * .8) };
+}
+const ring = (h, r) => `circle(${r}px at ${h.x}px ${h.y}px)`;
+// Fiche tirée vers le bas : la 3D ne bouge pas, et le cercle se resserre autour d'elle au rythme du doigt (ou se rouvre si on remonte).
+const pull = {
+  h: null,
+  start() { $('#scrim').getAnimations().forEach(a => a instanceof CSSTransition || a.cancel()); this.h = document.body.classList.contains('has-stage') ? halo() : null; sheet.classList.add('pull'); },
+  to(dy) {
+    const p = Math.min(1, dy / (sheet.offsetHeight * .5)), box = $('#v3dbox');
+    sheet.style.transform = `translateY(${dy}px)`; sheet.style.setProperty('--pull', p);
+    if (box) box.style.transform = `translateY(${-dy}px)`;
+    if (this.h) $('#scrim').style.clipPath = ring(this.h, this.h.full + (this.h.tight - this.h.full) * p);
+  },
+  back() {
+    const s = $('#scrim'), from = s.style.clipPath; sheet.classList.remove('pull'); this.clear();
+    if (from && this.h) s.animate([{ clipPath: from }, { clipPath: ring(this.h, this.h.full) }], { duration: 300, easing: EASE });
+  },
+  clear() { sheet.style.transform = ''; sheet.style.removeProperty('--pull'); $('#scrim').style.clipPath = ''; const b = $('#v3dbox'); if (b) b.style.transform = ''; },
+};
 // Le fond de la scène s'ouvre (ou se referme) en cercle autour du rond.
 function iris(box, open) {
   const s = $('#scrim'), r = s.getBoundingClientRect(), at = `at ${box.left + box.width / 2 - r.left}px ${box.top + box.height / 2 - r.top}px`;
-  const small = { clipPath: `circle(${box.width * .58}px ${at})`, opacity: 1 }, big = { clipPath: `circle(${Math.hypot(r.width, r.height)}px ${at})`, opacity: 1 };
+  const small = { clipPath: `circle(${box.width * .58}px ${at})`, opacity: 1 }, big = { clipPath: open ? `circle(${Math.hypot(r.width, r.height)}px ${at})` : s.style.clipPath || (h => ring(h, h.full))(halo()), opacity: 1 };
   s.getAnimations().forEach(a => a instanceof CSSTransition || a.cancel());
-  s.animate(open ? [small, big] : [big, small], { duration: open ? 480 : 340, easing: open ? 'cubic-bezier(.4, 0, .3, 1)' : 'cubic-bezier(.2, .7, .3, 1)' });
+  s.animate(open ? [small, big] : [big, small], { duration: open ? 480 : 340, easing: open ? 'cubic-bezier(.4, 0, .3, 1)' : EASE });
 }
 function launch(el, rest, start, ms, back) {
   flyer?.remove(); flyer = el; el.classList.add('flyer');
@@ -414,12 +442,12 @@ function closeSheet(plain = false) {
     const shot = !host.classList.contains('loading') && v3d?.snapshot();
     let el;
     if (shot) el = flyShot(shot, to, pageBox(shot.view.getBoundingClientRect()), 340, true);
-    else { const rest = stageBox(); rest.top += sheetShift(); el = flyIcon(selected, to, rest, 340, true); }
+    else el = flyIcon(selected, to, stageBox(), 340, true);
     iris(to, false); el.done.then(() => flyer === el && dropFlyer(el));
   }
   hideSheet();
 }
-function hideSheet() { v3d?.stop(); sheet.classList.remove('open'); sheet.style.transform = ''; document.body.classList.remove('has-stage'); selected = null; applyHighlight(); }
+function hideSheet() { v3d?.stop(); sheet.classList.remove('open', 'pull'); pull.clear(); document.body.classList.remove('has-stage'); selected = null; applyHighlight(); }
 function refresh(id) {
   // Redessine l'écran courant en gardant la fiche ouverte.
   if (world) {

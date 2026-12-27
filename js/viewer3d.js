@@ -170,7 +170,7 @@ function buildProps() {
       }
       else if (p[0] === 'ringsH') { // anneaux qui suivent les mains : un anneau et sa sangle par main
         m = new THREE.Group();
-        for (const side of ['r', 'l']) {
+        for (const side of p[1] ? [p[1]] : ['r', 'l']) {
           const ring = new THREE.Mesh(new THREE.TorusGeometry(.104, .014, 12, 40), wood); ring.rotation.y = Math.PI / 2;
           const strap = new THREE.Mesh(new THREE.BoxGeometry(.012, 1, .035), wood);
           const h = new THREE.Group(); h.userData.side = side; h.add(ring, strap); h.userData.ring = ring; h.userData.strap = strap; m.add(h);
@@ -225,7 +225,7 @@ function followHands(S) {
   gripPole(S);
   const wg = S.props.children.find(o => o.visible && o.name === 'wheelH');
   if (wg) { S.bones.hand_r.getWorldPosition(_hp); S.bones.hand_l.getWorldPosition(_hq); wg.position.set((_hp.x + _hq.x) / 2, .09, (_hp.z + _hq.z) / 2); }
-  const g = S.props.children.find(o => o.visible && o.name === 'ringsH'); if (!g) return;
+  const g = S.props.children.find(o => o.visible && (o.name === 'ringsH' || o.name === 'ringH1')); if (!g) return;
   curlFingers(S); S.model.updateMatrixWorld(true);
   g.traverse(h => {
     if (!h.userData.side) return;
