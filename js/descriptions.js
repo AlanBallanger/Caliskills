@@ -120,6 +120,8 @@ const BASE = [
   [/^(pullover)$/, 'Depuis la suspension, on tire en montant les jambes par-dessus la barre et on finit en appui dessus.'],
   [/^(straddle-one-arm-plank)$/, 'Gainage sur un seul bras, pieds écartés, en empêchant le corps de tourner.'],
   [/^(plank)$/, 'Gainage de base, en appui sur les avant-bras et les pieds, corps aligné des talons à la tête.'],
+  [/^(one-arm-plank)$/, 'Gainage sur un seul bras, pieds peu écartés, en empêchant le corps de tourner.'],
+  [/^(one-arm-one-leg-plank)$/, 'Gainage sur un bras et la jambe opposée, l’autre jambe tendue en l’air, en empêchant le corps de tourner.'],
   [/^((weighted-|one-arm-)?ab-wheel(-negative|-ramp)?)$/, 'Debout, on fait rouler la roue vers l’avant jusqu’à avoir le corps tendu près du sol. La version complète revient ensuite debout.'],
   [/^(ab-wheel-ramp)$/, 'Debout, on fait rouler la roue vers une rampe qui arrête la course et rend le retour plus facile.'],
   [/^(toes-to-bar|ankle-weight-toes-to-bar|one-arm-toes-to-bar)$/, 'Suspendu à la barre, on monte les jambes tendues jusqu’à toucher la barre avec les pieds.'],
