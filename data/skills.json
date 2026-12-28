@@ -8189,5 +8189,42 @@
   "prerequisites": [
    "front-split"
   ]
+ },
+ {
+  "id": "planche-to-handstand",
+  "name": "Full planche press to handstand",
+  "category": "push",
+  "tier": 5,
+  "landmark": false,
+  "unit": "reps",
+  "per_side": false,
+  "levels": [
+   1,
+   3,
+   5
+  ],
+  "prerequisites": [
+   "planche",
+   "straddle-planche-to-handstand"
+  ]
+ },
+ {
+  "id": "ring-planche-to-handstand",
+  "name": "Rings full planche press to handstand",
+  "category": "push",
+  "tier": 5,
+  "landmark": false,
+  "unit": "reps",
+  "per_side": false,
+  "levels": [
+   1,
+   2,
+   3
+  ],
+  "prerequisites": [
+   "planche-to-handstand",
+   "ring-planche",
+   "ring-straddle-planche-to-handstand"
+  ]
  }
 ]

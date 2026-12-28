@@ -76,8 +76,8 @@ Object.assign(PROPS, {
   wallF: [['box', [.9, 2.3, .05], [0, 1.15, -.268]]],
   wallB: [['box', [.9, 2.3, .05], [0, 1.15, .437]]],
   wallP: [['box', [.9, 2.3, .05], [0, 1.15, .072]]],   // mur contre le dos (descente jambes écartées)
-  wallU: [['box', [.9, 2.3, .05], [0, 1.15, .56]]],   // mur derrière les pieds (handstand push-up)
-  wallHS: [['box', [.9, 2.3, .05], [0, 1.15, .268]]],   // mur derrière les pieds d'un headstand
+  wallU: [['box', [.9, 2.3, .05], [0, 1.15, .392]]],   // mur où glissent les pieds (handstand push-up)
+  wallHS: [['box', [.9, 2.3, .05], [0, 1.15, .189]]],   // mur derrière les pieds d'un headstand
 });
 Object.assign(MOVE3D, {
   'knee-push-up': { clip: 'c_knee_push_up', yaw: 1.15 },
@@ -186,6 +186,8 @@ Object.assign(MOVE3D, {
   'japanese-handstand': { clip: 'm_japanese_handstand', yaw: .4, hold: true },
   'straddle-planche-to-handstand': { clip: 'm_straddle_planche_to_handstand', yaw: 1.15, once: 4, at: .35 },
   'ring-straddle-planche-to-handstand': { clip: 'm_ring_straddle_planche_to_handstand', yaw: 1.15, prop: 'ringsT', once: 4, at: .35 },
+  'planche-to-handstand': { clip: 'm_planche_to_handstand', yaw: 1.15, once: 4, at: .35 },
+  'ring-planche-to-handstand': { clip: 'm_ring_planche_to_handstand', yaw: 1.15, prop: 'ringsT', once: 4, at: .35 },
   'elevated-straddle-press': { clip: 'm_elevated_straddle_press', yaw: .9, once: 4, at: .45, prop: 'stepsHS' },
   'ring-straight-arm-straddle-press': { clip: 'm_ring_straight_arm_straddle_press', yaw: .9, prop: 'ringsT', once: 4.8, at: .6 },
   'l-sit-straddle-press': { clip: 'm_l_sit_straddle_press', yaw: .9, once: 4.8, prop: 'paral', at: .6 },
@@ -202,15 +204,15 @@ Object.assign(MOVE3D, {
   'straddle-one-arm-handstand': { clip: 'h_straddle_onearm', yaw: .4, hold: true },
   'headstand': { clip: 'm_headstand', yaw: -.9, hold: true },
   'wall-headstand': { clip: 'm_wall_headstand', yaw: 2.3, hold: true, prop: 'wallHd' },
-  'wall-headstand-push-up-negative': { clip: 'c_hs_headstand', yaw: 1, prop: 'wallHS', neg: [0.57, 0.97] },
-  'wall-headstand-push-up': { clip: 'c_hs_headstand', yaw: 1, prop: 'wallHS' },
+  'wall-headstand-push-up-negative': { clip: 'c_hs_wall', yaw: 1, prop: 'wallHS', neg: [0.57, 0.97] },
+  'wall-headstand-push-up': { clip: 'c_hs_wall', yaw: 1, prop: 'wallHS' },
   'forearm-stand': { clip: 'h_forearm_stand', yaw: 1.0, hold: true },
   'handstand-push-up': { clip: 'c_hspu', from: .786, yaw: 1 },
   'ring-wide-handstand-push-up': { clip: 'm_ring_wide_handstand_push_up', yaw: .7, prop: 'ringsT' },
   'ring-strap-handstand-push-up': { clip: 'm_ring_strap_handstand_push_up', yaw: .7, prop: 'ringsT' },
   'ring-handstand-push-up': { clip: 'm_ring_handstand_push_up', yaw: 1.15, prop: 'ringsT' },
   'tiger-bend': { clip: 'c_tiger', yaw: 1.15 },
-  'wall-handstand-push-up': { clip: 'c_hspu', from: .786, yaw: 1, prop: 'wallU' },
+  'wall-handstand-push-up': { clip: 'c_hspu_wall', from: .786, yaw: 1, prop: 'wallU' },
   'wrist-prep': { clip: 'm_wrist_prep', yaw: 1.15 },
   'shoulder-dislocate': { clip: 'm_shoulder_dislocate', yaw: .75, prop: 'stick', at: .3 },
   'wall-shoulder-opener': { clip: 'm_wall_shoulder_opener', yaw: 1.15, hold: true, prop: 'wallO' },
@@ -323,6 +325,8 @@ Object.assign(MUSCLES_OF, {
   'japanese-handstand': [['shoulders', 'triceps', 'traps'], ['abs', 'forearms', 'serratus']],
   'straddle-planche-to-handstand': [['shoulders', 'triceps', 'traps'], ['abs', 'forearms', 'serratus']],
   'ring-straddle-planche-to-handstand': [['shoulders', 'triceps', 'traps'], ['abs', 'forearms', 'serratus']],
+  'planche-to-handstand': [['shoulders', 'triceps', 'traps'], ['abs', 'forearms', 'serratus']],
+  'ring-planche-to-handstand': [['shoulders', 'triceps', 'traps'], ['abs', 'forearms', 'serratus']],
   'elevated-straddle-press': [['shoulders', 'triceps', 'traps'], ['abs', 'forearms', 'serratus']],
   'ring-straight-arm-straddle-press': [['shoulders', 'triceps', 'traps'], ['abs', 'forearms', 'serratus']],
   'l-sit-straddle-press': [['shoulders', 'triceps', 'traps'], ['abs', 'forearms', 'serratus']],
@@ -1053,7 +1057,7 @@ Object.assign(PROPS, {
   boxHS: [['box', [.7, .55, .5], [0, .275, -.82]]],
   wallT: [['box', [.9, 2.3, .05], [0, 1.15, .21]]],
   paral: [['bar', -.24, .14, .44], ['post', -.24, .14, -.18], ['post', -.24, .14, .18], ['bar', .24, .14, .44], ['post', .24, .14, -.18], ['post', .24, .14, .18]],
-  stepsHS: [['box', [.55, .2, .3], [.62, .1, -.2]], ['box', [.55, .2, .3], [-.62, .1, -.2]]],
+  stepsHS: [['box', [.55, .2, .3], [.62, .1, -.36]], ['box', [.55, .2, .3], [-.62, .1, -.36]]],
   barS: [['hbar', 1.02, .46]],
   boxJ: [['box', [.75, .45, .55], [0, .225, .72]]],
   boxD: [['box', [.75, .45, .5], [0, .225, -.62]]],

@@ -3460,5 +3460,35 @@
   "to": "bent-arm-press",
   "from_index": 234,
   "to_index": 246
+ },
+ {
+  "from": "planche",
+  "to": "planche-to-handstand",
+  "from_index": 271,
+  "to_index": 470
+ },
+ {
+  "from": "straddle-planche-to-handstand",
+  "to": "planche-to-handstand",
+  "from_index": 293,
+  "to_index": 470
+ },
+ {
+  "from": "planche-to-handstand",
+  "to": "ring-planche-to-handstand",
+  "from_index": 470,
+  "to_index": 471
+ },
+ {
+  "from": "ring-planche",
+  "to": "ring-planche-to-handstand",
+  "from_index": 276,
+  "to_index": 471
+ },
+ {
+  "from": "ring-straddle-planche-to-handstand",
+  "to": "ring-planche-to-handstand",
+  "from_index": 294,
+  "to_index": 471
  }
 ]

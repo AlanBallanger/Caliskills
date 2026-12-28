@@ -296,6 +296,8 @@ ring-planche-push-up-half-lay|Pompe planche demi-tendue anneaux
 ring-planche-push-up|Pompe en planche aux anneaux
 straddle-planche-to-handstand|Planche écartée à équilibre
 ring-straddle-planche-to-handstand|Planche écartée à équilibre anneaux
+planche-to-handstand|Planche complète à équilibre
+ring-planche-to-handstand|Planche complète à équilibre anneaux
 planche-pelican-push-up|Pompe pélican en planche
 van-gelder|Van Gelder
 one-arm-planche-push-up|Pompe en planche à un bras
