@@ -124,7 +124,7 @@ main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .rad .node.dim { opacity: calc(var(--lod, 1) * .2); }
 .rad .node .body { fill: color-mix(in srgb, var(--c) 48%, var(--panel2)); stroke: color-mix(in srgb, var(--c) 72%, #fff); stroke-opacity: .72; stroke-width: 2.2; transition: fill .4s; }
 .rad .node .rim { stroke: none; }   /* léger dégradé posé sur le fond du rond (#sheen, world.js) */
-.rad .node .pic { opacity: .85; transition: opacity .6s; }
+.rad .node .pic { opacity: .85; transition: opacity .6s; } .rad .node .pic > * { transition: opacity .2s; }
 .rad .node.st-open .pic, .rad .node.st-progress .pic, .rad .node.st-mastered .pic { opacity: 1; }
 .rad .node.st-open .body, .rad .node.st-progress .body { fill: color-mix(in srgb, var(--c) 62%, var(--panel2)); stroke: color-mix(in srgb, var(--c) 70%, #fff); stroke-width: 5; stroke-opacity: 1; }
 /* maîtrisé : rond plein vert ; en mode « Grosse coche » (Réglages), la coche prend la place et la figure reste en filigrane */

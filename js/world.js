@@ -153,6 +153,9 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onIsle,
       if (e.tag && tv !== e.tvis) { e.tvis = tv; e.tag.style.display = tv ? '' : 'none'; }
       if (no !== e.no) { e.no = no; if (tv) e.tag?.style.setProperty('--lod', no); }
       if (!e.on) continue;
+      // la figure apparaît avec le nom ; avant, le rond reste nu (visibility et non display : sa place sert à la fiche)
+      const np = r >= (e.gate ??= e.el.matches('.main') ? .8 : e.el.matches('.mid') ? 1.6 : 2.6) ? no : 0;
+      if (np !== e.np) { e.np = np; const p = e.pic ??= e.el.querySelector('.pic').firstElementChild; if (p) { p.style.opacity = np; p.style.visibility = np < .02 ? 'hidden' : ''; } }
       const oq = Math.round(o * 50) / 50;
       if (oq !== e.o) { e.o = oq; e.el.style.setProperty('--lod', oq); e.el.classList.toggle('off', oq < .12); }
       // taille minimale à l'écran : les nœuds restent lisibles de loin
