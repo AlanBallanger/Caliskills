@@ -676,26 +676,31 @@ const target = (s, i) => { const n = s.levels[i], sec = s.unit === 'seconds', u 
 function renderSettings() {
   title.innerHTML = '<span>Réglages</span>'; headRight.innerHTML = '';
   const t = S.totalStats();
-  view.innerHTML = `<div class="page">
-    <section class="card"><h2>Ma progression</h2>
-      <p>${t.done} compétences maîtrisées sur ${t.total}. Les données restent sur cet appareil, sans compte.</p>
-      <label class="switch"><input type="checkbox" id="auto" ${store.auto ? 'checked' : ''}><span>Valider automatiquement les prérequis quand j'atteins le niveau ${UNLOCK_LEVEL}</span></label>
+  const ic = d => `<i class="ri"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg></i>`;
+  const row = (icon, name, end, tag = 'div', attr = '') => `<${tag} class="row" ${attr}>${ic(icon)}<span>${name}</span>${end}</${tag}>`;
+  const sw = (id, on) => `<input type="checkbox" role="switch" class="tg" id="${id}" ${on ? 'checked' : ''}>`;
+  const next = '<svg class="chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+  const small = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.500l5 5L19.500 7"/></svg>';
+  view.innerHTML = `<div class="page set">
+    <h2>Affichage</h2><section class="rows">
+      ${row('M4 6h10M9 3.500V6M6 6c1 4 4 7 7 8M12 6c-1 4-4 7-8 8.500M13 20.500l4-10 4 10M14.500 17h5', 'Noms', `<div class="sg" id="lang" role="radiogroup" aria-label="Langue des noms">${[['en', 'Push-up', 'anglais'], ['fr', 'Pompe', 'français']].map(([l, n, w]) => `<button role="radio" data-l="${l}" aria-label="Noms en ${w}" aria-checked="${namesLang() === l}">${n}</button>`).join('')}</div>`)}
+      ${row('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.300l2.800 2.800L16 9.500', 'Skills maîtrisés', `<div class="sg" id="donem" role="radiogroup" aria-label="Aspect des skills maîtrisés">${[['figure', 'Figure', pictogram('push-up', 26)], ['check', 'Coche', small]].map(([k, n, d]) => `<button role="radio" data-k="${k}" aria-label="${n}" aria-checked="${doneMode() === k}"><i class="dm">${d}</i></button>`).join('')}</div>`)}
+      ${row('M4 20h5v-5h5v-5h5V5M15.500 5H19v3.500', 'Prochain palier à l\'accueil', sw('next-on', !nextOff()), 'label')}
+      ${row('M8.500 4h7a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM4 9v6M20 9v6', 'Vibrations', sw('haptics', hapticsOn()), 'label')}
     </section>
-    <section class="card"><h2>Noms des mouvements</h2><div class="seg" id="lang" role="radiogroup" aria-label="Langue des noms">${[['en', 'English', 'Push-up'], ['fr', 'Français', 'Pompe']].map(([l, n, ex]) => `<button role="radio" data-l="${l}" aria-checked="${namesLang() === l}"><b>${n}</b><small>${ex}</small></button>`).join('')}</div></section>
-    <section class="card"><h2>Skills maîtrisés sur la carte</h2><div class="seg" id="donem" role="radiogroup" aria-label="Aspect des skills maîtrisés">${[['figure', 'Figure', pictogram('push-up', 42)], ['check', 'Grosse coche', '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.500l5 5L19.500 7"/></svg>']].map(([k, n, d]) => `<button role="radio" data-k="${k}" aria-checked="${doneMode() === k}"><span class="dm">${d}</span><b>${n}</b></button>`).join('')}</div></section>
-    <section class="card"><h2>Accueil</h2><label class="switch"><input type="checkbox" id="next-on" ${nextOff() ? '' : 'checked'}><span>Afficher le prochain palier</span></label>
-      <label class="switch"><input type="checkbox" id="haptics" ${hapticsOn() ? 'checked' : ''}><span>Petites vibrations sous le doigt</span></label></section>
-    <section class="card"><h2>Sauvegarde</h2>
-      <div class="actions"><button class="btn" id="export">Exporter</button><label class="btn ghost file">Importer<input type="file" id="import" accept="application/json" hidden></label></div>
+    <h2>Progression<small><b>${t.done}</b> / ${t.total}</small></h2><section class="rows">
+      ${row('M3 12.500l4 4 7.500-8M11.500 15l1.500 1.500 8-8.500', 'Valider aussi les prérequis', sw('auto', store.auto), 'label')}
+      ${row('M12 15V4M8 7.500L12 3.500l4 4M5 14v5.500h14V14', 'Exporter', next, 'button', 'id="export"')}
+      ${row('M12 4v11M8 11.500l4 4 4-4M5 14v5.500h14V14', 'Importer', `${next}<input type="file" id="import" accept="application/json" hidden>`, 'label')}
+      <button class="row btn hold" id="reset">${ic('M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 13h9l1-13')}<span>Tout effacer</span><small>Maintenir</small></button>
     </section>
-    <section class="card"><h2>Crédits</h2><p>Modèle anatomique 3D : human-muscle-rig © 2026 Robin Neubauer, licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Adapté de BodyParts3D, © The Database Center for Life Science, licence CC BY 4.0. Rendu avec three.js (MIT).</p></section>
-    <details class="card adv"><summary>Avancé</summary>
-      <h2>Disposition de la carte</h2>
-      <p>Glisse les compétences où tu veux ; les contours des sous-sections suivent. Exporte ensuite la disposition pour la fixer dans l'appli.</p>
-      <button class="btn quiet" id="edit-on">Éditer la carte</button>
-      <label class="switch"><input type="checkbox" id="dbg-zoom" ${localStorage.getItem('caliskills.dbg') === '1' ? 'checked' : ''}><span>Afficher le taux de zoom sur la carte</span></label>
-    </details>
-    <section class="card"><h2>Réinitialiser</h2><p>Efface tous les niveaux et objectifs de cet appareil.</p><button class="btn hold" id="reset"><span>Maintenir pour tout effacer</span></button></section>
+    <h2>Plus</h2><section class="rows">
+      <details><summary class="row">${ic('M12 3.500v17M3.500 12h17M9.500 6L12 3.500 14.500 6M9.500 18l2.500 2.500 2.500-2.500M6 9.500L3.500 12 6 14.500M18 9.500l2.500 2.500-2.500 2.500')}<span>Avancé</span>${next}</summary>
+        <button class="row" id="edit-on"><span>Déplacer les skills sur la carte</span>${next}</button><label class="row"><span>Taux de zoom affiché</span>${sw('dbg-zoom', localStorage.getItem('caliskills.dbg') === '1')}</label></details>
+      <details><summary class="row">${ic('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5.500M12 7.600v.1')}<span>Crédits</span>${next}</summary>
+        <p>Modèle anatomique 3D human-muscle-rig © 2026 Robin Neubauer, licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Adapté de BodyParts3D, © The Database Center for Life Science, licence CC BY 4.0. Rendu avec three.js (MIT).</p></details>
+    </section>
+    <p class="foot">Tout reste sur cet appareil, sans compte.</p>
   </div>`;
   $('#lang').onclick = e => { const l = e.target.closest('[data-l]')?.dataset.l; if (!l || l === namesLang()) return; setNamesLang(l); S.applyNames(); renderSettings(); };
   $('#donem').onclick = e => { const k = e.target.closest('[data-k]')?.dataset.k; if (!k) return; localStorage.setItem(LS_DONE, k); paintDone(); haptic('tick'); $('#donem').querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.k === k)); };
