@@ -150,6 +150,7 @@ export function equipmentOf(s) {
   if (mv) (mv.prop || '').split('+').forEach(p => { const hit = FROM_PROP.find(([re]) => re.test(p)); if (hit) out.add(hit[1]); });
   else FROM_NAME.forEach(([re, label]) => { if (re.test(s.id)) out.add(label); });
   if (/slide/.test(s.id)) out.add('Serviette qui glisse');
+  if (!out.size && /planche/.test(s.id) && !/forearm|turtle|prayer/.test(s.id)) return ['Aucun matériel', 'Parallettes ou barres parallèles'];   // au sol, ou mains sur des barres
   return out.size ? [...out] : ['Aucun matériel', 'Tapis ou sol propre'];
 }
 

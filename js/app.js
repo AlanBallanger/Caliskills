@@ -326,7 +326,7 @@ function openSheet(id) {
       <div class="panel" data-panel="tech"><ol class="stepl">${g.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol><div class="errbox"><b>Erreurs fréquentes</b><ul>${g.mistakes.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></div>
       <div class="panel" data-panel="vid">${G.videosOf(s).map(v => `<button class="vid" data-vid><span class="pl"></span><b>${esc(v.t)}</b><small>Bientôt</small></button>`).join('')}</div>
       <div class="panel" data-panel="train">${trainBody(s, id)}</div>
-      <div class="panel" data-panel="gear">${G.equipmentOf(s).map(x => CHOICE[x] ? `<div class="gi-row two">${CHOICE[x].map(y => `<span>${gearIcon(y)}${esc(y)}</span>`).join('<em>ou</em>')}</div>` : `<div class="gi-row">${gearIcon(x)}<span>${esc(x)}</span></div>`).join('')}</div>
+      <div class="panel" data-panel="gear">${G.equipmentOf(s).map((x, i, all) => CHOICE[x] ? `${all[i - 1] === 'Aucun matériel' ? '<p class="gi-or">ou</p>' : ''}<div class="gi-row two">${CHOICE[x].map(y => `<span>${gearIcon(y)}${esc(y)}</span>`).join('<em>ou</em>')}</div>` : `<div class="gi-row">${gearIcon(x)}<span>${esc(x)}</span></div>`).join('')}</div>
     </div>`;
   paintLevels(id); pickTab(tab);
   $('#tabs').querySelectorAll('button').forEach(b => b.onclick = () => { if (tab !== b.dataset.tab) haptic('tick'); pickTab(b.dataset.tab); });
