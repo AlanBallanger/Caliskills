@@ -632,29 +632,45 @@ function renderGoals() {
     view.querySelectorAll('[data-idea]').forEach(b => b.onclick = () => { toggleGoal(b.dataset.idea); renderGoals(); });
     $('#to-hub').onclick = () => go('#/'); return;
   }
-  const ico = d => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+  const ico = d => `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
   view.innerHTML = `<div class="page">${store.goals.map(g => {
-    const s = byId[g], steps = goalSteps(g), total = closure(g, 'pre').size + 1, done = total - steps.length;
-    const next = steps.filter(i => S.isUnlocked(i)).slice(0, 4);   // seulement ce qui se travaille aujourd'hui
-    return `<section class="goal" style="--c:${REGION[regionOf[g]].color}">
-      <button class="g3" data-open="${g}" aria-label="Ouvrir ${esc(s.name)}">${pictogram(g, 116)}<canvas data-mini="${g}"></canvas></button>
+    const s = byId[g], steps = goalSteps(g), total = closure(g, 'pre').size + 1, done = total - steps.length, l = level(g), won = l >= MASTER_LEVEL;
+    const next = steps.find(i => i !== g && S.isUnlocked(i));   // ce qui se travaille aujourd'hui pour y arriver
+    return `<section class="goal" style="--c:${REGION[regionOf[g]].color}" data-goal="${g}">
+      <button class="g3" data-open="${g}" aria-label="Ouvrir ${esc(s.name)}">${pictogram(g, 138)}<canvas data-mini="${g}"></canvas></button>
       <div class="gb">
-        <header><h2 data-open="${g}">${esc(s.name)}</h2><button class="gi" data-map="${g}" aria-label="Voir sur la carte">${ico('M12 21s-6.500-5.600-6.500-11a6.500 6.500 0 0 1 13 0c0 5.400-6.500 11-6.500 11zM12 12.300a2.300 2.300 0 1 0 0-4.600 2.300 2.300 0 0 0 0 4.600z')}</button><button class="gi" data-rm="${g}" aria-label="Retirer l'objectif">${ico('M6.500 6.500l11 11M17.500 6.500l-11 11')}</button></header>
-        <div class="gp" role="img" aria-label="${done} étapes franchies sur ${total}"><div class="bar"><i style="width:${Math.round(100 * done / total)}%"></i></div><b>${done}<small>/${total}</small></b></div>
-        ${next.length ? `<div class="gn">${next.map(i => `<button data-open="${i}" aria-label="À travailler : ${esc(byId[i].name)}" style="--d:${DIFFC[byId[i].tier]}">${pictogram(i, 40)}</button>`).join('')}</div>` : `<div class="gok">${ico('M5 12.500l4.500 4.500L19 7.500')}</div>`}
+        <h2 data-open="${g}">${solid(s.name)}</h2><p data-open="${g}">${target(s, Math.min(l, 2))}</p>
+        <span class="gst${won ? ' won' : ''}">${won ? 'Atteint' : `${done ? 'En cours' : 'À commencer'}<b aria-label="${done} étapes franchies sur ${total}">${done}/${total}</b>`}</span>
       </div>
+      <button class="gk" data-menu="${g}" aria-label="Plus d'options" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2.100"/><circle cx="12" cy="12" r="2.100"/><circle cx="12" cy="19" r="2.100"/></svg></button>
+      <button class="gm" data-map="${g}" aria-label="Voir sur la carte">${ico('M12 21s-6.500-5.600-6.500-11a6.500 6.500 0 0 1 13 0c0 5.400-6.500 11-6.500 11zM12 12.300a2.300 2.300 0 1 0 0-4.600 2.300 2.300 0 0 0 0 4.600z')}</button>
+      <div class="gmenu" hidden>${next ? `<button data-open="${next}">${pictogram(next, 40)}<span><small>Prochaine étape</small>${esc(byId[next].name)}</span></button>` : ''}<button data-rm="${g}"><i>${ico('M6.500 6.500l11 11M17.500 6.500l-11 11')}</i><span>Retirer l'objectif</span></button></div>
     </section>`;
-  }).join('')}</div>`;
+  }).join('')}${store.goals.length < MAX_GOALS ? `<button class="gadd" id="gadd">${ico('M12 5v14M5 12h14')}Ajouter un objectif</button>` : ''}</div>`;
   playMinis();
+  const shut = () => view.querySelectorAll('.gmenu:not([hidden])').forEach(m => { m.hidden = true; m.closest('.goal').classList.remove('up'); m.closest('.goal').querySelector('.gk').setAttribute('aria-expanded', 'false'); });
+  view.querySelector('.page').onclick = e => { if (!e.target.closest('.gk')) shut(); };
+  view.querySelectorAll('[data-menu]').forEach(b => b.onclick = () => {
+    const c = b.closest('.goal'), m = c.querySelector('.gmenu'), open = m.hidden; shut(); if (!open) return;
+    haptic('tick'); m.hidden = false; c.classList.add('up'); b.setAttribute('aria-expanded', 'true');
+    const low = m.getBoundingClientRect().bottom - document.querySelector('nav').getBoundingClientRect().top + 10; if (low > 0) view.scrollBy({ top: low, behavior: 'smooth' });
+  });
+  if ($('#gadd')) $('#gadd').onclick = () => openSearch(id => {
+    if (store.goals.includes(id)) return toast('Déjà dans tes objectifs');
+    if (level(id) >= MASTER_LEVEL) return toast('Objectif déjà atteint');
+    toggleGoal(id); haptic('goal'); renderGoals(); view.querySelector(`[data-goal="${id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  });
   view.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
     // la carte glisse, puis la liste se referme sur l'espace libéré
     const c = b.closest('.goal'); c.style.height = c.offsetHeight + 'px'; void c.offsetHeight; c.classList.add('gone');
-    c.style.height = c.style.paddingBlock = '0px'; c.style.marginBottom = '-14px';
+    c.style.height = c.style.minHeight = c.style.paddingBlock = '0px'; c.style.marginBottom = '-14px';
     setTimeout(() => { toggleGoal(b.dataset.rm); renderGoals(); }, 290);
   });
   view.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openSheet(b.dataset.open));
   view.querySelectorAll('[data-map]').forEach(b => b.onclick = () => { focusGoal = b.dataset.map; go('#/r/' + regionOf[b.dataset.map] + '/' + b.dataset.map); });
 }
+// Ce qu'il faut faire pour le palier i, en toutes lettres.
+const target = (s, i) => { const n = s.levels[i], sec = s.unit === 'seconds', u = sec ? 'seconde' : 'répétition'; return `${sec ? 'Tenir' : 'Réaliser'} ${n} ${u}${n > 1 ? 's' : ''}${s.per_side ? ' par côté' : ''}`; };
 
 // ---------- Réglages ----------
 function renderSettings() {
@@ -710,7 +726,8 @@ function holdToRun(btn, run) {
 }
 
 // ---------- Recherche ----------
-function openSearch() {
+// `pick` : choisir une figure pour en faire quelque chose, au lieu de l'ouvrir sur la carte.
+function openSearch(pick) {
   const dlg = $('#search'); dlg.hidden = false;
   const input = $('#q'), out = $('#results');
   const show = () => {
@@ -719,7 +736,7 @@ function openSearch() {
     out.innerHTML = list.map(s => `<li><button data-id="${s.id}" style="--c:${REGION[regionOf[s.id]].color}">${pictogram(s.id, 52)}<span>${esc(s.name)}</span><small>${regionName(s.id)} · ${TIER_NAMES[s.tier]}</small></button></li>`).join('') || '<li class="none">Aucune compétence trouvée</li>';
   };
   input.value = ''; show(); input.focus(); input.oninput = show;
-  out.onclick = e => { const b = e.target.closest('button'); if (!b) return; dlg.hidden = true; go('#/r/' + regionOf[b.dataset.id] + '/' + b.dataset.id); };
+  out.onclick = e => { const b = e.target.closest('button'); if (!b) return; dlg.hidden = true; if (typeof pick === 'function') return pick(b.dataset.id); go('#/r/' + regionOf[b.dataset.id] + '/' + b.dataset.id); };
   $('#search-close').onclick = () => { dlg.hidden = true; };
 }
 
