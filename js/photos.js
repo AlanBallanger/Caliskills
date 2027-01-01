@@ -123,13 +123,13 @@ function view(list, i, toast, again, duo = false) {
   close = () => { close = null; rest(-1); turn++; live.forEach(u => URL.revokeObjectURL(u)); el.remove(); if (changed) again(); };
   el.innerHTML = `<div class="pv-top"><label class="pv-date"><span></span><input type="date" aria-label="Changer la date"></label><div class="sg pv-way" role="radiogroup" aria-label="Sens de la comparaison"><button role="radio" data-w="x" aria-label="Gauche et droite">${ico('<rect x="3.500" y="4.500" width="7" height="15" rx="2"/><rect x="13.500" y="4.500" width="7" height="15" rx="2"/>')}</button><button role="radio" data-w="y" aria-label="Haut et bas">${ico('<rect x="4.500" y="3.500" width="15" height="7" rx="2"/><rect x="4.500" y="13.500" width="15" height="7" rx="2"/>')}</button></div><button class="pv-x" aria-label="Fermer">${ico('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
     <div class="pv-stage"></div><p class="pv-note"></p><div class="pv-film"></div>
-    <div class="pv-bar"><button data-a="duo">${ico('<rect x="3.500" y="5" width="7" height="14" rx="2"/><rect x="13.500" y="5" width="7" height="14" rx="2"/>')}Comparer</button><button data-a="share">${ico('<path d="M12 15V4M8 7.500L12 3.500l4 4M5 13v6.500h14V13"/>')}Partager</button><button data-a="rm">${ico('<path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 13h9l1-13"/>')}<span>Retirer</span></button></div>`;
+    <div class="pv-bar"><button data-a="duo">${ico('<rect x="3.500" y="5" width="7" height="14" rx="2"/><rect x="13.500" y="5" width="7" height="14" rx="2"/>')}Comparer</button><button data-a="share">${ico('<path d="M12 15V4M8 7.500L12 3.500l4 4M5 13v6.500h14V13"/>')}Partager</button><button data-a="rm">${ico('<path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 13h9l1-13"/>')}Retirer</button></div>`;
   const q = s => el.querySelector(s), stage = q('.pv-stage'), note = q('.pv-note'), film = q('.pv-film');
   const still = (it, file) => { let u; if (file) { u = URL.createObjectURL(file); live.push(u); } else u = url(it.copy || it.thumb); return u; };
   const draw = (it, f) => { const src = still(it, f); return it.video && f ? `<video src="${src}" controls playsinline autoplay loop muted></video>` : `<img src="${src}" alt="" draggable="false">`; };
   async function show(ask) {
     const me = ++turn; live.forEach(u => URL.revokeObjectURL(u)); live = []; file = null; zoom.reset();
-    const it = list[i]; el.classList.toggle('duo', duo); q('[data-a=duo]').hidden = list.length < 2; q('[data-a=duo]').setAttribute('aria-pressed', duo); q('[data-a=rm] span').textContent = 'Retirer'; note.innerHTML = '';
+    const it = list[i]; el.classList.toggle('duo', duo); q('[data-a=duo]').hidden = list.length < 2; q('[data-a=duo]').setAttribute('aria-pressed', duo); note.innerHTML = '';
     film.innerHTML = list.length > 1 ? list.map((x, k) => `<button data-k="${k}" class="${k === i || (duo && k === left) ? 'on' : ''}" aria-label="${day(x.date, true)}">${mini(x)}</button>`).join('') : '';
     const on = film.querySelector(`[data-k="${i}"]`); if (on) film.scrollLeft = on.offsetLeft - film.clientWidth / 2 + 24;
     film.querySelectorAll('button').forEach(b => b.onclick = () => { i = +b.dataset.k; if (duo && i === left) left = i ? 0 : 1; haptic('tick'); show(true); });
@@ -174,7 +174,10 @@ function view(list, i, toast, again, duo = false) {
   q('.pv-date input').onchange = async e => { if (!e.target.value) return; const it = list[i]; it.date = +new Date(e.target.value + 'T12:00'); await put(it); changed = true; list.sort((a, b) => a.date - b.date); i = list.indexOf(it); show(false); };
   q('[data-a=duo]').onclick = () => { duo = !duo; if (duo) { if (i === 0) i = list.length - 1; left = 0; } haptic('tick'); show(false); };
   q('[data-a=share]').onclick = async () => { const it = list[i], f = file || new File([it.copy || it.thumb], (it.name || 'photo').replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }); try { if (!navigator.canShare?.({ files: [f] })) return toast('Partage indisponible ici'); await navigator.share({ files: [f] }); } catch (e) { if (e.name !== 'AbortError') toast('Partage impossible'); } };
-  q('[data-a=rm]').onclick = async e => { const s = e.currentTarget.querySelector('span'); if (s.textContent === 'Retirer') { s.textContent = 'Confirmer'; haptic('tick'); const me = turn; setTimeout(() => { if (me === turn) s.textContent = 'Retirer'; }, 2600); return; }
-    await drop(list[i].id); list.splice(i, 1); changed = true; haptic('snap'); toast('Retirée de Caliskills, toujours dans ton téléphone'); if (!list.length) return closePhoto(); i = Math.min(i, list.length - 1); left = 0; if (list.length < 2) duo = false; show(false); };
+  q('[data-a=rm]').onclick = async () => {
+    const it = list[i]; await drop(it.id); list.splice(i, 1); changed = true; haptic('snap');
+    toast('Retirée, toujours dans ta galerie', { name: 'Annuler', run: async () => { await put(it); haptic('tick'); if (!el.isConnected) return again(); list.push(it); list.sort((a, b) => a.date - b.date); i = list.indexOf(it); show(false); } });
+    if (!list.length) return closePhoto(); i = Math.min(i, list.length - 1); left = 0; if (list.length < 2) duo = false; show(false);
+  };
   show(true);
 }

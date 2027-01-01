@@ -747,8 +747,10 @@ function openSearch(pick) {
   $('#search-close').onclick = () => { dlg.hidden = true; };
 }
 
-function toast(msg) {
-  const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2200);
+function toast(msg, act) {   // act : { name, run }, un bouton à droite du message
+  const t = $('#toast'), end = () => { t.classList.remove('show'); t.querySelector('button')?.remove(); }; t.textContent = msg; t.classList.toggle('act', !!act);
+  if (act) { const b = document.createElement('button'); b.textContent = act.name; b.onclick = () => { clearTimeout(toast.t); end(); act.run(); }; t.append(b); }
+  t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(end, act ? 5000 : 2200);
 }
 
 // ---------- Démarrage ----------
