@@ -649,7 +649,7 @@ Object.assign(MOVE3D, {
   'split-squat': { clip: 'm_split_squat', yaw: 1.1 },
   'bulgarian-split-squat': { clip: 'm_bulgarian_split_squat', yaw: 1.1, prop: 'boxB' },
   'side-to-side-squat': { clip: 'm_side_to_side_squat', yaw: .15 },
-  'cossack-squat': { clip: 'c_cossack', yaw: .3 },
+  'cossack-squat': { clip: 'c_cossack', yaw: .3, at: .25 },
   'step-up': { clip: 'm_step_up', yaw: 1.1, prop: 'box_step', at: .24 },
   'deep-step-up': { clip: 'm_deep_step_up', yaw: 1.1, prop: 'box_deep', at: .24 },
   'box-jump': { clip: 'm_box_jump', yaw: 1.15, once: 3.3, prop: 'boxJ', at: 0.473 },
