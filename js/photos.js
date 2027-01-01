@@ -64,21 +64,21 @@ async function choose(multiple, link = linkOn()) {   // → [{ file, handle? }]
   }
   return new Promise(ok => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*,video/*'; i.multiple = multiple; i.onchange = () => ok([...i.files].map(file => ({ file }))); i.oncancel = () => ok([]); i.click(); });
 }
-async function fill(it, { file, handle }) {
-  const p = await picture(file), video = isVideo(file);
+async function fill(it, { file, handle, shot }) {   // shot : moment choisi dans une vidéo, rangé comme une photo
+  const p = shot || await picture(file), video = !shot && isVideo(file);
   Object.assign(it, { name: file.name, video, w: p.w, h: p.h, dur: p.dur || 0, thumb: await shrink(p, 420, .78), sid: SID });
   it.handle = handle || null; it.linked = !!handle; it.copy = video || (handle && proven()) ? null : await shrink(p, 2000, .8);
   try { await put(it); } catch (e) { if (!it.handle) throw e; it.handle = null; it.copy = video ? null : await shrink(p, 2000, .8); await put(it); }   // lien impossible à garder ici
   return it;
 }
 async function add(skill, toast, each) {
-  const picked = await choose(true); let bad = 0; if (!picked.length) return 0;
+  const picked = await choose(true); let bad = 0, skip = 0; if (!picked.length) return 0;
   navigator.storage?.persist?.();
   rest(1);
-  for (const x of picked) try { await fill({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), skill, date: await shotDate(x.file) }, x); await each(); } catch (e) { bad++; }
+  for (const x of picked) try { if (isVideo(x.file)) { const m = await moment(x.file, true); if (!m) { skip++; continue; } if (m.shot) { x.shot = m.shot; x.handle = null; } } await fill({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), skill, date: await shotDate(x.file) }, x); await each(); } catch (e) { bad++; }
   rest(-1);
   if (bad) toast(bad > 1 ? `${bad} fichiers illisibles` : 'Fichier illisible');
-  return picked.length - bad;
+  return picked.length - bad - skip;
 }
 // L'original, ou null s'il n'est pas accessible. `ask` : on peut montrer la demande d'Android (il faut un toucher).
 async function original(it, ask) {
@@ -116,6 +116,38 @@ export async function paintPhotos(host, skill, toast) {
 // ---------- Visionneuse ----------
 let close = null;
 export const closePhoto = () => { if (!close) return false; close(); return true; };
+// Choisir un moment d'une vidéo → { shot } (image), { video: true } (garder la vidéo) ou null (rien).
+function moment(file, whole) {
+  closePhoto();
+  return new Promise((done, fail) => {
+    const src = URL.createObjectURL(file), el = document.createElement('div'); el.className = 'pv pick'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Choisir un moment');
+    el.innerHTML = `<div class="pv-top"><b>Choisis le moment</b><button class="pv-x" aria-label="Annuler">${ico('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
+      <div class="pv-stage"><video muted playsinline preload="auto"></video></div>
+      <div class="mo-row"><button data-s="-1" aria-label="Image précédente">${ico('<path d="M15 5l-7 7 7 7"/>')}</button><div class="mo-strip"><canvas width="640" height="96"></canvas><i></i><input type="range" min="0" max="1" step="any" value="0" aria-label="Moment dans la vidéo"></div><button data-s="1" aria-label="Image suivante">${ico('<path d="M9 5l7 7-7 7"/>')}</button></div>
+      <p class="mo-t"></p><div class="mo-bar">${whole ? '<button data-v>Garder la vidéo</button>' : ''}<button data-p>Garder la photo</button></div>`;
+    document.body.append(el); rest(1);
+    const q = s => el.querySelector(s), v = q('video'), bar = q('input'), strip = q('canvas'); let want = null, over = false;
+    const end = (r, err) => { if (over) return; over = true; close = null; rest(-1); el.remove(); setTimeout(() => URL.revokeObjectURL(src), 1000); err ? fail(err) : done(r); };
+    close = () => end(null);
+    const last = () => Math.max(0, v.duration - .04), mark = t => { const k = last() ? t / last() : 0; bar.value = k; q('.mo-strip').style.setProperty('--k', k); q('.mo-t').textContent = `${time(Math.floor(t))},${Math.floor(t * 10 % 10)}`; };
+    const seek = t => { t = Math.max(0, Math.min(last(), t)); mark(t); if (v.seeking) want = t; else v.currentTime = t; };   // une seule recherche à la fois, puis la dernière demandée
+    v.onseeked = () => { if (want != null) { const t = want; want = null; v.currentTime = t; } };
+    const tooSlow = setTimeout(() => end(null, new Error('vidéo illisible')), 20000);
+    v.onerror = () => end(null, new Error('vidéo illisible'));
+    v.onloadeddata = async () => {
+      clearTimeout(tooSlow); v.onloadeddata = null; if (!v.videoWidth) return end(null, new Error('vidéo illisible')); el.classList.add('ready'); seek(v.duration / 2);
+      const u = document.createElement('video'), n = 8, x = strip.getContext('2d'), w = strip.width / n, h = strip.height; u.muted = u.playsInline = true; u.preload = 'auto'; u.src = src;   // bande d'aperçus
+      try { await wait(new Promise(ok => { u.onloadeddata = ok; }), 8000); for (let i = 0; i < n && !over; i++) { await wait(new Promise(ok => { u.onseeked = ok; u.currentTime = last() * (i + .5) / n; }), 4000); const k = Math.max(w / u.videoWidth, h / u.videoHeight), a = w / k, b = h / k; x.drawImage(u, (u.videoWidth - a) / 2, (u.videoHeight - b) / 2, a, b, i * w, 0, w, h); } } catch (e) { /* la bande reste unie */ }
+      u.removeAttribute('src'); u.load();
+    };
+    v.src = src;
+    let tick = -1; bar.oninput = () => { seek(bar.value * last()); const k = Math.round(bar.value * 24); if (k !== tick) { tick = k; haptic('tick'); } };
+    el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { haptic('tick'); seek((want ?? v.currentTime) + b.dataset.s / 30); });
+    q('.pv-x').onclick = () => end(null); if (whole) q('[data-v]').onclick = () => end({ video: true });
+    q('[data-p]').onclick = async e => { const b = e.currentTarget; if (b.disabled || !el.classList.contains('ready')) return; b.disabled = true;
+      try { while (v.seeking || want != null) await new Promise(r => setTimeout(r, 30)); const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0); end({ shot: { src: c, w: c.width, h: c.height } }); } catch (err) { end(null, err); } };
+  });
+}
 function view(list, i, toast, again, duo = false) {
   haptic('tap'); closePhoto();
   const el = document.createElement('div'); el.className = 'pv'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Mes photos'); document.body.append(el);
@@ -123,12 +155,12 @@ function view(list, i, toast, again, duo = false) {
   close = () => { close = null; rest(-1); turn++; live.forEach(u => URL.revokeObjectURL(u)); el.remove(); if (changed) again(); };
   el.innerHTML = `<div class="pv-top"><label class="pv-date"><span></span><input type="date" aria-label="Changer la date"></label><div class="sg pv-way" role="radiogroup" aria-label="Sens de la comparaison"><button role="radio" data-w="x" aria-label="Gauche et droite">${ico('<rect x="3.500" y="4.500" width="7" height="15" rx="2"/><rect x="13.500" y="4.500" width="7" height="15" rx="2"/>')}</button><button role="radio" data-w="y" aria-label="Haut et bas">${ico('<rect x="4.500" y="3.500" width="15" height="7" rx="2"/><rect x="4.500" y="13.500" width="15" height="7" rx="2"/>')}</button></div><button class="pv-x" aria-label="Fermer">${ico('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
     <div class="pv-stage"></div><p class="pv-note"></p><div class="pv-film"></div>
-    <div class="pv-bar"><button data-a="duo">${ico('<rect x="3.500" y="5" width="7" height="14" rx="2"/><rect x="13.500" y="5" width="7" height="14" rx="2"/>')}Comparer</button><button data-a="share">${ico('<path d="M12 15V4M8 7.500L12 3.500l4 4M5 13v6.500h14V13"/>')}Partager</button><button data-a="rm">${ico('<path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 13h9l1-13"/>')}Retirer</button></div>`;
+    <div class="pv-bar"><button data-a="duo">${ico('<rect x="3.500" y="5" width="7" height="14" rx="2"/><rect x="13.500" y="5" width="7" height="14" rx="2"/>')}Comparer</button><button data-a="cut" hidden>${ico('<path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="12" r="3"/>')}Moment</button><button data-a="share">${ico('<path d="M12 15V4M8 7.500L12 3.500l4 4M5 13v6.500h14V13"/>')}Partager</button><button data-a="rm">${ico('<path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 13h9l1-13"/>')}Retirer</button></div>`;
   const q = s => el.querySelector(s), stage = q('.pv-stage'), note = q('.pv-note'), film = q('.pv-film');
   const still = (it, file) => { let u; if (file) { u = URL.createObjectURL(file); live.push(u); } else u = url(it.copy || it.thumb); return u; };
   const draw = (it, f) => { const src = still(it, f); return it.video && f ? `<video src="${src}" controls playsinline autoplay loop muted></video>` : `<img src="${src}" alt="" draggable="false">`; };
   async function show(ask) {
-    const me = ++turn; live.forEach(u => URL.revokeObjectURL(u)); live = []; file = null; zoom.reset();
+    const me = ++turn; live.forEach(u => URL.revokeObjectURL(u)); live = []; file = null; q('[data-a=cut]').hidden = true; zoom.reset();
     const it = list[i]; el.classList.toggle('duo', duo); q('[data-a=duo]').hidden = list.length < 2; q('[data-a=duo]').setAttribute('aria-pressed', duo); note.innerHTML = '';
     film.innerHTML = list.length > 1 ? list.map((x, k) => `<button data-k="${k}" class="${k === i || (duo && k === left) ? 'on' : ''}" aria-label="${day(x.date, true)}">${mini(x)}</button>`).join('') : '';
     const on = film.querySelector(`[data-k="${i}"]`); if (on) film.scrollLeft = on.offsetLeft - film.clientWidth / 2 + 24;
@@ -140,9 +172,9 @@ function view(list, i, toast, again, duo = false) {
     q('.pv-date span').textContent = day(it.date, true); const d = new Date(it.date); q('.pv-date input').value = new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     stage.innerHTML = draw(it);
     const o = await original(it, ask); if (me !== turn) return;
-    if (o.file) { file = o.file; if (it.video) stage.innerHTML = draw(it, file); else swap(stage.querySelector('img'), still(it, file)); return; }
+    if (o.file) { file = o.file; if (it.video) { stage.innerHTML = draw(it, file); q('[data-a=cut]').hidden = false; } else swap(stage.querySelector('img'), still(it, file)); return; }
     if (o.why === 'accord') { note.innerHTML = '<button>Voir l\'original</button>'; note.firstChild.onclick = () => show(true); }
-    else if (o.why === 'perdu' || it.video) { note.innerHTML = `<span>${esc(it.name)}</span><button>${it.linked || !it.video ? 'Relier à nouveau' : 'Relier la vidéo'}</button>`; note.lastChild.onclick = async () => { const [x] = await choose(false, canLink() && (it.video || linkOn())).catch(() => []); if (!x) return; try { await fill(it, x); changed = true; if (me === turn) { show(false); if (it.video && !it.handle) { file = x.file; stage.innerHTML = draw(it, file); } } } catch (e) { toast('Fichier illisible'); } }; }
+    else if (o.why === 'perdu' || it.video) { note.innerHTML = `<span>${esc(it.name)}</span><button>${it.linked || !it.video ? 'Relier à nouveau' : 'Relier la vidéo'}</button>`; note.lastChild.onclick = async () => { const [x] = await choose(false, canLink() && (it.video || linkOn())).catch(() => []); if (!x) return; try { await fill(it, x); changed = true; if (me === turn) { show(false); if (it.video && !it.handle) { file = x.file; stage.innerHTML = draw(it, file); q('[data-a=cut]').hidden = false; } } } catch (e) { toast('Fichier illisible'); } }; }
   }
   const setWay = w => { stage.classList.toggle('tall', w === 'y'); el.querySelectorAll('[data-w]').forEach(b => b.setAttribute('aria-checked', b.dataset.w === w)); zoom.cover(); };   // sans choix enregistré, deux photos en largeur se placent l'une sous l'autre
   el.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { localStorage.setItem(WAY, b.dataset.w); haptic('tick'); setWay(b.dataset.w); });
@@ -174,6 +206,7 @@ function view(list, i, toast, again, duo = false) {
   q('.pv-date input').onchange = async e => { if (!e.target.value) return; const it = list[i]; it.date = +new Date(e.target.value + 'T12:00'); await put(it); changed = true; list.sort((a, b) => a.date - b.date); i = list.indexOf(it); show(false); };
   q('[data-a=duo]').onclick = () => { duo = !duo; if (duo) { if (i === 0) i = list.length - 1; left = 0; } haptic('tick'); show(false); };
   q('[data-a=share]').onclick = async () => { const it = list[i], f = file || new File([it.copy || it.thumb], (it.name || 'photo').replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }); try { if (!navigator.canShare?.({ files: [f] })) return toast('Partage indisponible ici'); await navigator.share({ files: [f] }); } catch (e) { if (e.name !== 'AbortError') toast('Partage impossible'); } };
+  q('[data-a=cut]').onclick = async () => { const it = list[i], f = file; haptic('tap'); try { const m = await moment(f, false); if (!m) return; await fill({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), skill: it.skill, date: it.date }, { file: f, shot: m.shot }); haptic('done'); again(); } catch (e) { toast('Vidéo illisible'); } };
   q('[data-a=rm]').onclick = async () => {
     const it = list[i]; await drop(it.id); list.splice(i, 1); changed = true; haptic('snap');
     toast('Retirée, toujours dans ta galerie', { name: 'Annuler', run: async () => { await put(it); haptic('tick'); if (!el.isConnected) return again(); list.push(it); list.sort((a, b) => a.date - b.date); i = list.indexOf(it); show(false); } });
