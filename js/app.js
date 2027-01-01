@@ -222,10 +222,10 @@ const navStrip = id => {
 const pickStep = (id, dir) => { const list = dir === 'easy' ? byId[id].prerequisites : kids[id]; return list.length ? list[Math.floor(Math.random() * list.length)] : null; };
 const TICK = '<svg class="tick" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M5 12.500l5 5L19.500 7"/></svg>';
 const LOCK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.500"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>';
-const TABS = [   // clé, nom, icône : progression, traction à la barre, chronomètre, parallettes, lecture
+const TABS = [   // clé, nom, icône : progression, traction à la barre, séries, parallettes, lecture
   ['lv', 'Progression', '<g fill="currentColor" stroke="none"><rect x="3" y="14" width="4.600" height="7" rx="2.300"/><rect x="9.700" y="8.500" width="4.600" height="12.500" rx="2.300"/><rect x="16.400" y="3" width="4.600" height="18" rx="2.300"/></g>'],
   ['tech', 'Technique', '<path d="M3 2.500h18M8 2.500l-.500 3.700 2.700 3.200h3.600l2.700-3.200L16 2.500M12 9.400v4.500M9.200 21.700l2.800-7.800 2.800 7.800"/><circle cx="12" cy="5.800" r="1.100" fill="currentColor"/>'],
-  ['train', 'Séance', '<circle cx="12" cy="13.500" r="7.500"/><path d="M12 9.500v4l2.500 2M9.500 2.500h5"/>'],
+  ['train', 'Séance', '<g fill="currentColor" stroke="none"><g><circle cx="4.700" cy="5.6" r="2.400"/><rect x="9.500" y="4" width="12" height="3.200" rx="1.600"/></g><g><circle cx="4.700" cy="12" r="2.400"/><rect x="9.500" y="10.4" width="9" height="3.200" rx="1.600"/></g><g opacity=".45"><circle cx="4.700" cy="18.4" r="2.400"/><rect x="9.500" y="16.8" width="12" height="3.200" rx="1.600"/></g></g>'],
   ['gear', 'Matériel', '<path d="M2 12h13M4.500 12v8M12.500 12v8M2.800 20h3.400M10.800 20h3.400M9 4.500h13M11.500 4.500v4M19.500 4.500v8M17.800 12.500h3.400"/>'],
   ['vid', 'Vidéos', '<rect x="3" y="5" width="18" height="14" rx="4"/><path d="M10.500 9.500v5l4-2.500z" fill="currentColor"/>'],
 ];
