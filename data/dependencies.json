@@ -2485,14 +2485,8 @@
  },
  {
   "from": "l-sit-foot-supported",
-  "to": "l-sit-one-leg-supported",
-  "from_index": 313,
-  "to_index": 314
- },
- {
-  "from": "l-sit-one-leg-supported",
   "to": "l-sit-tuck",
-  "from_index": 314,
+  "from_index": 313,
   "to_index": 315
  },
  {
@@ -2742,12 +2736,6 @@
   "to_index": 349
  },
  {
-  "from": "dragon-press",
-  "to": "one-arm-dragon-press",
-  "from_index": 349,
-  "to_index": 350
- },
- {
   "from": "plank",
   "to": "side-plank",
   "from_index": 352,
@@ -2842,12 +2830,6 @@
   "to": "ab-wheel",
   "from_index": 366,
   "to_index": 367
- },
- {
-  "from": "ab-wheel",
-  "to": "weighted-ab-wheel",
-  "from_index": 367,
-  "to_index": 368
  },
  {
   "from": "ab-wheel",

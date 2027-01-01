@@ -201,6 +201,12 @@ function buildProps() {
       else if (p[0] === 'at') { // charge portée : p = [type, os (ou deux os : milieu), rayon, épaisseur, décalage]
         m = new THREE.Mesh(new THREE.CylinderGeometry(p[2], p[2], p[3], 28), metal); m.rotation.x = p[5] ? 0 : Math.PI / 2; m.userData.at = [p[1], p[4]];
       }
+      else if (p[0] === 'cuff') { // lest de cheville : manchon serré autour du bas du tibia, il en suit l'orientation : p = [type, côté]
+        m = new THREE.Group(); m.add(new THREE.Mesh(new THREE.CylinderGeometry(.064, .056, .085, 28), band));
+        for (const [y, r] of [[.043, .058], [-.043, .05]]) { const e = new THREE.Mesh(new THREE.TorusGeometry(r, .009, 10, 28), band); e.rotation.x = Math.PI / 2; e.position.y = y; m.add(e); }
+        for (const y of [.018, -.018]) { const e = new THREE.Mesh(new THREE.TorusGeometry(.0615, .005, 8, 28), wood); e.rotation.x = Math.PI / 2; e.position.y = y; m.add(e); }
+        m.userData.cuff = p[1];
+      }
       else if (p[0] === 'jrope') { // corde à sauter : demi-ellipse tendue entre les mains, tournée par leur orientation
         const pts = []; for (let i = 0; i <= 24; i++) { const a = Math.PI * i / 24; pts.push(new THREE.Vector3(Math.cos(a) * .5, Math.sin(a), 0)); }
         m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, .008, 8), band); m.userData.jrope = p[1];
@@ -273,7 +279,7 @@ function gripBars(S) {
     for (const o of g.children) if (o.userData.bar) near.push([g, o]);
   }
   if (!near.length) return;
-  const sup = near.some(([g]) => g.name === 'bars' || g.name === 'paral');
+  const sup = near.some(([g]) => g.name === 'bars' || g.name.startsWith('paral'));
   if (sup) {   // appui : la barre descend juste sous la paume
     let n = 0, y = 0;
     for (const s of S.grip) { S.bones['hand_' + s].getWorldPosition(_hw); for (const [, o] of near) { const dx = Math.abs(_hw.x - o.position.x), dy = _hw.y - o.position.y; if (dx < .09 && dy > 0 && dy < .14) { n++; y += dy - Math.sqrt(Math.max(4e-4, REACH.bar ** 2 - dx * dx)); } } }
@@ -324,6 +330,7 @@ function followLinks(S) {
   for (const g of S.props.children) if (g.visible) for (const m of g.children) {
     if (m.userData.jrope) { spot(S, 'hand_r', _hp); spot(S, 'hand_l', _hq); m.position.copy(_hp).add(_hq).multiplyScalar(.5); m.scale.set(_hp.distanceTo(_hq), m.userData.jrope, 1); spot(S, 'middle_01_r', _k2).sub(_hp).setX(0).normalize(); m.rotation.set(Math.atan2(_k2.z, _k2.y), 0, 0); }
     else if (m.userData.link) { spot(S, m.userData.link[0], _hp); spot(S, m.userData.link[1], _hq); m.position.copy(_hp).add(_hq).multiplyScalar(.5); _hq.sub(_hp); m.scale.y = Math.max(.01, _hq.length()); m.quaternion.setFromUnitVectors(UP, _hq.normalize()); }
+    else if (m.userData.cuff) { S.bones['foot_' + m.userData.cuff].getWorldPosition(_hp); S.bones['shin_' + m.userData.cuff].getWorldPosition(_hw).sub(_hp).normalize(); m.quaternion.setFromUnitVectors(UP, _hw); m.position.copy(_hp).addScaledVector(_hw, .085); }
     else if (m.userData.at) { spot(S, m.userData.at[0], _hp); const o = m.userData.at[1] || [0, 0, 0]; m.position.set(_hp.x + o[0], _hp.y + o[1], _hp.z + o[2]); }
   }
 }
@@ -332,9 +339,11 @@ function followHands(S, soft) {   // soft : entre deux figures, les mains ne son
   const wg = S.props.children.find(o => o.visible && o.name === 'wheelH');
   if (wg) {   // roue à abdos : les mains tiennent l'axe, de part et d'autre de la roue
     spot(S, 'hand_r', _hp); spot(S, 'hand_l', _hq); const two = S.grip.length > 1; if (!two) _hq.copy(_hp);
-    wg.position.set(0, S.props.children.some(o => o.visible && o.name === 'ramp') ? (_hp.y + _hq.y) / 2 : .09, (_hp.z + _hq.z) / 2);
+    const ramp = S.props.children.some(o => o.visible && o.name === 'ramp'), hy = (_hp.y + _hq.y) / 2, hz = (_hp.z + _hq.z) / 2; let wy = .09, wz = hz;
+    for (let k = 0; k < 3; k++) { wz = hz + Math.sqrt(Math.max(0, REACH.bar ** 2 - (hy - wy) ** 2)); if (ramp) wy = .09 + Math.max(0, Math.tan(.16) * (wz - .25)); }   // l'axe est devant le poignet : le bras reste tendu
+    wg.position.set(0, wy, wz);
     if (!soft) for (const s of two ? ['r', 'l'] : ['r']) {
-      const m = s === 'r' ? 1 : -1, at = new THREE.Vector3(-m * .092, wg.position.y, wg.position.z), e = S.bones['forearm_' + s].getWorldPosition(new THREE.Vector3()).sub(at).setX(0).normalize();
+      const m = s === 'r' ? 1 : -1, at = new THREE.Vector3(-m * .092, wg.position.y, wg.position.z), e = S.bones['hand_' + s].getWorldPosition(new THREE.Vector3()).sub(at).setX(0).normalize();
       reachTo(S, s, e.multiplyScalar(REACH.bar).add(at)); holdAcross(S, s, _ba.set(1, 0, 0), at, GRIPS.bar, _k2.set(m, 0, 0)); wrapHand(S, s, FIST.ring);
     }
   }

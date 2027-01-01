@@ -16,7 +16,7 @@ const RULES = {
     [/^handstand-lower-to-back-lever$|pelican|back-lever|german-hang|hefesto|entrada|caruso/, 'da'],
     [/cross|^(dead|active|l)-hang$|one-arm-hang|scapular-pull|shoulder-dislocate|shoulder-opener/, 'rc'],
     [/flag|^side-plank$|jumping-jack|jump-rope/, 'dl'],
-    [/front-lever|ice-cream|victorian|reverse-plan|^(ring-rto-)?(ring-)?l-sit(-tuck|-straddle|-foot-supported|-one-leg-supported|-one-leg-bent)?$|straddle-l$|v-sit|manna|leg-lift|^(shoulder|table)-bridge$|glute-bridge|hip-thrust/, 'dp'],
+    [/front-lever|ice-cream|victorian|reverse-plan|^(ring-rto-)?(ring-)?l-sit(-tuck|-straddle|-foot-supported|-one-leg-bent)?$|straddle-l$|v-sit|manna|leg-lift|^(shoulder|table)-bridge$|glute-bridge|hip-thrust/, 'dp'],
     [/^(kip-to-support|back-kip|felge|butterfly)/, 'da'],
     [/arch-hang|straight-arm-back-kip|kip-to-l-sit|swing-360|bar-(swing|180)|glide-kip|long-hang-kip|drop-kip|giant|gienger|kovacs|tkatchev|elevator|pullover|inverted|tornado|alley-oop/, 'dp'],
     [/handstand|headstand|forearm-stand|shoulder-stand|tiger|pike-push-up|press|bridge|roll|cartwheel|roundoff|^kip-up$/, 'da dl'],

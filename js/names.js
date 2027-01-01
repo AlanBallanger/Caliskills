@@ -315,7 +315,6 @@ wall-shoulder-opener|Ouverture d'épaules au mur
 seated-pike-leg-lift|Lever de jambes assis
 tuck-up-crunch|Crunch groupé
 l-sit-foot-supported|L-sit pieds au sol
-l-sit-one-leg-supported|L-sit un pied au sol
 l-sit-tuck|L-sit groupé
 l-sit-one-leg-bent|L-sit une jambe pliée
 l-sit|L-sit
@@ -351,7 +350,6 @@ one-arm-dragon-flag|Dragon flag à un bras
 shoulder-flag|Drapeau sur l'épaule
 dragon-press-one-leg|Dragon press une jambe
 dragon-press|Dragon press
-one-arm-dragon-press|Dragon press à un bras
 dead-bug|Dead bug
 plank|Gainage planche
 side-plank|Gainage latéral
@@ -369,7 +367,6 @@ ring-ab-rollout|Déroulé abdominal aux anneaux
 ab-wheel-ramp|Roue abdominale debout sur rampe
 ab-wheel-negative|Roue abdominale debout négative
 ab-wheel|Roue abdominale debout
-weighted-ab-wheel|Roue abdominale lestée
 one-arm-ab-wheel|Roue abdominale à un bras
 crunch|Crunch
 sit-up|Relevé de buste
