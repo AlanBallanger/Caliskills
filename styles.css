@@ -336,7 +336,7 @@ body:has(.pv) .toast { bottom: calc(80px + var(--sab)); } body:has(.pv-film:not(
 /* Édition de la carte et debug */
 .edit-bar { position: absolute; left: 10px; right: 10px; top: calc(var(--top-h) + var(--sat)); z-index: 6; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 10px 12px; border-radius: 18px; background: var(--panel); font-size: 13px; }
 .edit-bar b { margin-right: auto; } .edit-bar .btn { min-height: 38px; padding: 6px 11px; font-size: 13px; border-radius: 10px; }
-.gridpts { display: none; fill: none; stroke: #fff; stroke-opacity: .5; stroke-width: 4; stroke-linecap: round; pointer-events: none; } .world.grid .gridpts, .world.editing .gridpts { display: inline; } .world.far .gridpts { display: none; } .world.editing .node { cursor: grab; } .world.editing .node .rim { stroke: var(--act); stroke-width: 2.2; } .world .node.dragging { cursor: grabbing; filter: drop-shadow(0 4px 8px #0009); }
+.gridpts { display: none; fill: none; stroke: #fff; stroke-opacity: .5; stroke-width: 4; stroke-linecap: round; pointer-events: none; } .gridpts.fine { stroke-width: 2.6; stroke-opacity: .38; } .world.grid .gridpts, .world.editing .gridpts { display: inline; } .world.far .gridpts { display: none; } .world.editing .node { cursor: grab; } .world.editing .node .rim { stroke: var(--act); stroke-width: 2.2; } .world .node.dragging { cursor: grabbing; filter: drop-shadow(0 4px 8px #0009); }
 .zoom-dbg { position: absolute; left: 8px; bottom: 12px; margin: 0; padding: 6px 9px; background: #000a; color: #8dff8d; font: 11px/1.35 monospace; border-radius: 8px; pointer-events: none; z-index: 30; }
 
 @keyframes spin { to { transform: rotate(360deg); } }

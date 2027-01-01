@@ -163,23 +163,25 @@ export const loadShippedLayout = o => {
     Object.keys(SHIPPED).forEach(id => { const k = ovr(id).join(); (at[k] ||= []).push(id); });
     Object.values(at).filter(l => l.length > 1).forEach(l => l.forEach(id => { if (LOCAL[id]) { delete LOCAL[id]; again = true; } }));
   } };
-// Grille de la carte : un point tous les GRID, calée sur le centre du monde ; chaque skill est sur un point, un seul par point.
-export const GRID = 17;
-const snap = (x, y) => [HUB_C.x + Math.round((x - HUB_C.x) / GRID) * GRID, HUB_C.y + Math.round((y - HUB_C.y) / GRID) * GRID];
-// Pose un skill sur le point le plus proche ; si la place est prise, les deux skills échangent leurs places (refusé d'une catégorie à l'autre).
+// Grille de la carte : un point tous les GRID, calée sur le centre du monde ; un point sur deux est plus marqué (pas de la disposition livrée).
+export const GRID = 8.5;
+const snap = (x, y, g = GRID) => [HUB_C.x + Math.round((x - HUB_C.x) / g) * g, HUB_C.y + Math.round((y - HUB_C.y) / g) * g];
+// Pose un skill sur le point libre le plus proche ; lâché sur un autre skill, les deux échangent leurs places (refusé d'une catégorie à l'autre).
 export function dropNode(rid, id, x, y) {
-  const [gx, gy] = snap(x, y), from = hubLayout(rid)[id]; let other = null, at = null;
-  for (const r of Object.keys(CELL_DIR)) for (const [k, q] of Object.entries(hubLayout(r))) if (k !== id && Math.hypot(q.x - gx, q.y - gy) < 1) { other = k; at = r; }
-  if (other && at !== rid) return false;
-  const [fx, fy] = [from.x, from.y];
-  setNodePos(rid, id, gx, gy); if (other) setNodePos(rid, other, fx, fy);
-  return true;
+  const size = (r, k) => sizeOf(r, k) * NODE_X / L(), me = size(rid, id), from = { ...hubLayout(rid)[id] }, rest = [];
+  for (const r of Object.keys(CELL_DIR)) for (const [k, q] of Object.entries(hubLayout(r))) if (k !== id) rest.push({ r, k, x: q.x, y: q.y, d: size(r, k) });
+  const on = rest.find(o => Math.hypot(o.x - x, o.y - y) < Math.max(4, o.d));
+  if (on) { if (on.r !== rid) return false; setNodePos(rid, id, on.x, on.y); setNodePos(rid, on.k, from.x, from.y); return true; }
+  const [cx, cy] = snap(x, y), free = [];
+  for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) { const px = cx + i * GRID, py = cy + j * GRID; if (rest.every(o => Math.hypot(o.x - px, o.y - py) >= o.d + me + .8)) free.push([Math.hypot(px - x, py - y), px, py]); }
+  if (!free.length) return false;
+  const [, px, py] = free.sort((p, q) => p[0] - q[0])[0]; setNodePos(rid, id, px, py); return true;
 }
-// Les points de la grille dans une catégorie, en un seul tracé (chaque point est un trait de longueur nulle aux bouts ronds).
+// Les points de la grille dans une catégorie, en deux tracés : les principaux et les intermédiaires (chaque point est un trait de longueur nulle aux bouts ronds).
 function gridPath(rid) {
-  const P = BLOB[rid], xs = P.map(p => p[0]), ys = P.map(p => p[1]), [x0, y0] = snap(Math.min(...xs), Math.min(...ys)); let d = '';
+  const P = BLOB[rid], xs = P.map(p => p[0]), ys = P.map(p => p[1]), [x0, y0] = snap(Math.min(...xs), Math.min(...ys)), d = ['', ''];
   const within = (x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
-  for (let y = y0; y <= Math.max(...ys); y += GRID) for (let x = x0; x <= Math.max(...xs); x += GRID) if (within(x, y)) { const q = toLocal(rid, { x, y }); d += `M${q.x.toFixed(1)} ${q.y.toFixed(1)}h0`; }
+  for (let y = y0; y <= Math.max(...ys); y += GRID) for (let x = x0; x <= Math.max(...xs); x += GRID) if (within(x, y)) { const q = toLocal(rid, { x, y }), m = snap(x, y, GRID * 2); d[Math.hypot(m[0] - x, m[1] - y) < 1 ? 0 : 1] += `M${q.x.toFixed(1)} ${q.y.toFixed(1)}h0`; }
   return d;
 }
 export function setNodePos(rid, id, x, y) {
@@ -524,7 +526,7 @@ export function radialMarkup(rid) {
     </g>`;
   }).join('');
 
-  return `<g class="rad" style="--rc:${col};--sc:${rid === 'prep' ? 1 : (SC[rid] || 1).toFixed(3)}" data-rid="${rid}" data-sc="${rid === 'prep' ? 1 : (SC[rid] || 1).toFixed(3)}">${rings}<g class="groups">${groups}</g><path class="gridpts" d="${gridPath(rid)}"/><g class="edges">${edgeSvg}</g><g class="nodes">${nodes}</g><g class="tags">${tags.join('')}</g><g class="names">${names.join('')}</g></g>`;
+  return `<g class="rad" style="--rc:${col};--sc:${rid === 'prep' ? 1 : (SC[rid] || 1).toFixed(3)}" data-rid="${rid}" data-sc="${rid === 'prep' ? 1 : (SC[rid] || 1).toFixed(3)}">${rings}<g class="groups">${groups}</g>${gridPath(rid).map((d, i) => `<path class="gridpts${i ? ' fine' : ''}" d="${d}"/>`).join('')}<g class="edges">${edgeSvg}</g><g class="nodes">${nodes}</g><g class="tags">${tags.join('')}</g><g class="names">${names.join('')}</g></g>`;
 }
 
 // Encombrement de chaque skill (unités accueil) et secteur de sa région : sert à calculer et à contrôler la disposition.
