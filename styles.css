@@ -240,8 +240,12 @@ body.has-stage .rad .node.sel { opacity: 0; } body.has-stage .rad .node.dim { op
 .vid .pl { width: 40px; height: 40px; flex: none; border-radius: 50%; background: var(--panel); display: grid; place-items: center; } .vid .pl::after { content: ''; margin-left: 3px; border-left: 11px solid var(--c); border-block: 7px solid transparent; }
 .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .tile { border-radius: 20px; padding: 13px 16px; background: var(--panel); } .tile b { display: block; font-size: 23px; line-height: 28px; } .tile small { font-size: 14px; color: #b6c6e0; }
 .tips { margin-top: 14px; font-size: 15px; line-height: 21px; color: #dbe5f5; } .tips li + li { margin-top: 7px; }
-.gi-or { margin: 8px 0; text-align: center; font-size: 14px; font-weight: 600; color: #b9c8e2; }
-.gi-row { display: flex; align-items: center; gap: 16px; border-radius: 20px; padding: 12px 16px; background: var(--panel); font-weight: 600; } .gi-row + .gi-row { margin-top: 10px; } .gi-row .gi { flex: none; } .gi-row.two { gap: 6px; padding: 14px 10px 13px; } .gi-row.two span { flex: 1; min-width: 0; display: grid; justify-items: center; gap: 8px; text-align: center; } .gi-row.two .gi { width: 84px; height: 62px; } .gi-row.two em { font-style: normal; font-size: 14px; color: var(--muted); }
+.gts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding-top: 14px; }
+.gt { position: relative; min-width: 0; min-height: 126px; padding: 14px 6px 11px; border: 2px solid transparent; border-radius: 20px; background: var(--panel); display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 6px; text-align: center; font-size: 14px; line-height: 17px; font-weight: 700; }
+.gt .gi { width: 76px; height: 59px; } .gt span { flex: 1; display: grid; place-items: center; text-wrap: balance; }
+.gt.opt { background: none; border: 2px dashed color-mix(in srgb, var(--c, #45b4ff) 55%, #33486e); } .gt em { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); padding: 0 9px; border-radius: 10px; background: var(--c, #45b4ff); color: #0b1526; font-size: 11.5px; line-height: 20px; font-style: normal; font-weight: 800; }
+.gt.zero { background: #1b6a49; } .gt.zero i { height: 59px; display: grid; place-items: center; } .gt.zero i svg { width: 34px; height: 34px; padding: 8px; border-radius: 50%; background: #3df07f; color: #08301a; box-sizing: border-box; }
+.gt.or::before { content: 'ou'; position: absolute; left: -19px; top: 50%; width: 24px; height: 24px; margin-top: -12px; border-radius: 50%; background: #0f1d33; color: #cfdcf2; font-size: 12px; line-height: 23px; }
 
 /* Scène 3D au-dessus de la fiche */
 .v3dbox { position: absolute; left: 0; right: 0; bottom: 100%; height: var(--stage); z-index: 1; pointer-events: none; }

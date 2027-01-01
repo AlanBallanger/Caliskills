@@ -222,6 +222,11 @@ const navStrip = id => {
 const pickStep = (id, dir) => { const list = dir === 'easy' ? byId[id].prerequisites : kids[id]; return list.length ? list[Math.floor(Math.random() * list.length)] : null; };
 const TICK = '<svg class="tick" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M5 12.500l5 5L19.500 7"/></svg>';
 const LOCK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.500"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>';
+// Matériel : tuiles pleines pour ce qu'il faut, en pointillés pour ce qui est en option.
+const gearTiles = list => {
+  const free = list[0] === 'Aucun matériel', tile = (x, cls = '') => `<div class="gt${cls}">${free ? '<em>Option</em>' : ''}${gearIcon(x)}<span>${esc(x === 'Tapis ou sol propre' ? 'Tapis' : x)}</span></div>`;
+  return `<div class="gts">${free ? `<div class="gt zero"><i>${TICK}</i><span>Poids du corps</span></div>` : ''}${(free ? list.slice(1) : list).map(x => (CHOICE[x] || [x]).map((y, i) => tile(y, free ? ' opt' : i ? ' or' : '')).join('')).join('')}</div>`;
+};
 const TABS = [   // clé, nom, icône : progression, traction à la barre, séries, parallettes, lecture
   ['lv', 'Progression', '<g fill="currentColor" stroke="none"><rect x="3" y="14" width="4.600" height="7" rx="2.300"/><rect x="9.700" y="8.500" width="4.600" height="12.500" rx="2.300"/><rect x="16.400" y="3" width="4.600" height="18" rx="2.300"/></g>'],
   ['tech', 'Technique', '<path d="M3 2.500h18M8 2.500l-.500 3.700 2.700 3.200h3.600l2.700-3.200L16 2.500M12 9.400v4.500M9.200 21.700l2.800-7.800 2.800 7.800"/><circle cx="12" cy="5.800" r="1.100" fill="currentColor"/>'],
@@ -330,7 +335,7 @@ function openSheet(id) {
       <div class="panel" data-panel="tech"><ol class="stepl">${g.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol><div class="errbox"><b>Erreurs fréquentes</b><ul>${g.mistakes.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></div>
       <div class="panel" data-panel="vid">${G.videosOf(s).map(v => `<button class="vid" data-vid><span class="pl"></span><b>${esc(v.t)}</b><small>Bientôt</small></button>`).join('')}</div>
       <div class="panel" data-panel="train">${trainBody(s, id)}</div>
-      <div class="panel" data-panel="gear">${G.equipmentOf(s).map((x, i, all) => CHOICE[x] ? `${all[i - 1] === 'Aucun matériel' ? '<p class="gi-or">ou</p>' : ''}<div class="gi-row two">${CHOICE[x].map(y => `<span>${gearIcon(y)}${esc(y)}</span>`).join('<em>ou</em>')}</div>` : `<div class="gi-row">${gearIcon(x)}<span>${esc(x)}</span></div>`).join('')}</div>
+      <div class="panel" data-panel="gear">${gearTiles(G.equipmentOf(s))}</div>
     </div>`;
   paintLevels(id); paintPhotos($('#phs'), id, toast); pickTab(tab);
   $('#tabs').querySelectorAll('button').forEach(b => b.onclick = () => { if (tab !== b.dataset.tab) haptic('tick'); pickTab(b.dataset.tab); });
