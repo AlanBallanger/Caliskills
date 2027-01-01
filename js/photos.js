@@ -1,10 +1,12 @@
-// Mes photos : une miniature et un lien vers l'original, rangés sur cet appareil. L'original n'est jamais recopié quand le lien tient.
+// Mes photos : choisies dans la galerie, gardées en miniature et en copie allégée sur cet appareil.
+// Option « lien sans copie » : Chrome ne donne un lien durable vers l'original qu'en passant par le sélecteur Fichiers.
 // Tant qu'un lien n'a pas été rouvert avec succès après un redémarrage de l'app, une copie allégée est gardée par sécurité.
 import { esc } from './ui.js';
 import { haptic } from './haptics.js';
 
 const LINK = 'caliskills.link', SID = Math.random().toString(36).slice(2);   // SID : cette ouverture de l'app
 const canLink = () => 'showOpenFilePicker' in window && window.isSecureContext && window.top === window;
+export const LINK_ON = 'caliskills.photolink', linkOn = () => canLink() && localStorage.getItem(LINK_ON) === '1', linkable = canLink;
 const proven = () => localStorage.getItem(LINK) === 'ok';
 const wait = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(no, ms, new Error('délai dépassé')))]);
 
@@ -55,8 +57,8 @@ function shrink(p, side, q) {   // hors écran si possible : toBlob attend que l
 
 // ---------- Ajout ----------
 const TYPES = [{ description: 'Photos et vidéos', accept: { 'image/*': ['.jpg', '.jpeg', '.png', '.webp', '.heic', '.avif'], 'video/*': ['.mp4', '.mov', '.webm', '.3gp'] } }];
-async function choose(multiple) {   // → [{ file, handle? }]
-  if (canLink()) {
+async function choose(multiple, link = linkOn()) {   // → [{ file, handle? }]
+  if (link) {
     try { const hs = await window.showOpenFilePicker({ multiple, types: TYPES, excludeAcceptAllOption: true }); return await Promise.all(hs.map(async handle => ({ handle, file: await handle.getFile() }))); }
     catch (e) { if (e.name === 'AbortError') return []; if (e.name === 'SecurityError') throw e; }
   }
@@ -65,8 +67,8 @@ async function choose(multiple) {   // → [{ file, handle? }]
 async function fill(it, { file, handle }) {
   const p = await picture(file), video = isVideo(file);
   Object.assign(it, { name: file.name, video, w: p.w, h: p.h, dur: p.dur || 0, thumb: await shrink(p, 420, .78), sid: SID });
-  it.handle = handle || null; it.copy = video || (handle && proven()) ? null : await shrink(p, 1600, .8);
-  try { await put(it); } catch (e) { if (!it.handle) throw e; it.handle = null; it.copy = video ? null : await shrink(p, 1600, .8); await put(it); }   // lien impossible à garder ici
+  it.handle = handle || null; it.linked = !!handle; it.copy = video || (handle && proven()) ? null : await shrink(p, 2000, .8);
+  try { await put(it); } catch (e) { if (!it.handle) throw e; it.handle = null; it.copy = video ? null : await shrink(p, 2000, .8); await put(it); }   // lien impossible à garder ici
   return it;
 }
 async function add(skill, toast, each) {
@@ -140,7 +142,7 @@ function view(list, i, toast, again, duo = false) {
     const o = await original(it, ask); if (me !== turn) return;
     if (o.file) { file = o.file; if (it.video) stage.innerHTML = draw(it, file); else swap(stage.querySelector('img'), still(it, file)); return; }
     if (o.why === 'accord') { note.innerHTML = '<button>Voir l\'original</button>'; note.firstChild.onclick = () => show(true); }
-    else if (o.why === 'perdu' || it.video) { note.innerHTML = `<span>${esc(it.name)}</span><button>Relier à nouveau</button>`; note.lastChild.onclick = async () => { const [x] = await choose(false).catch(() => []); if (!x) return; try { await fill(it, x); changed = true; if (me === turn) { show(false); if (it.video && !it.handle) { file = x.file; stage.innerHTML = draw(it, file); } } } catch (e) { toast('Fichier illisible'); } }; }
+    else if (o.why === 'perdu' || it.video) { note.innerHTML = `<span>${esc(it.name)}</span><button>${it.linked || !it.video ? 'Relier à nouveau' : 'Relier la vidéo'}</button>`; note.lastChild.onclick = async () => { const [x] = await choose(false, canLink() && (it.video || linkOn())).catch(() => []); if (!x) return; try { await fill(it, x); changed = true; if (me === turn) { show(false); if (it.video && !it.handle) { file = x.file; stage.innerHTML = draw(it, file); } } } catch (e) { toast('Fichier illisible'); } }; }
   }
   const swap = async (im, src) => { const n = new Image(); n.src = src; try { await n.decode(); im.src = src; } catch (e) { /* la copie reste affichée */ } };   // l'original remplace l'aperçu une fois prêt
   // Pincer pour zoomer, glisser pour se déplacer, passer à la suivante ou fermer.

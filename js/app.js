@@ -15,7 +15,7 @@ import { describe } from './descriptions.js';
 import { searchSkills, namesLang, setNamesLang } from './names.js';
 import { gearIcon, CHOICE } from './gear.js';
 import { pictogram, hasPictogram } from './figures.js';
-import { paintPhotos, closePhoto, clearPhotos } from './photos.js';
+import { paintPhotos, closePhoto, clearPhotos, LINK_ON, linkOn, linkable } from './photos.js';
 
 const $ = s => document.querySelector(s);
 const view = $('#view'), sheet = $('#sheet'), title = $('#title'), headRight = $('#head-right');
@@ -697,7 +697,7 @@ function renderSettings() {
     </section>
     <h2>Plus</h2><section class="rows">
       <details><summary class="row">${ic('M12 3.500v17M3.500 12h17M9.500 6L12 3.500 14.500 6M9.500 18l2.500 2.500 2.500-2.500M6 9.500L3.500 12 6 14.500M18 9.500l2.500 2.500-2.500 2.500')}<span>Avancé</span>${next}</summary>
-        <button class="row" id="edit-on"><span>Déplacer les skills sur la carte</span>${next}</button><label class="row"><span>Taux de zoom affiché</span>${sw('dbg-zoom', localStorage.getItem('caliskills.dbg') === '1')}</label><a class="row" href="./js/test-lien.html"><span>Tester le lien vers mes photos</span>${next}</a></details>
+        <button class="row" id="edit-on"><span>Déplacer les skills sur la carte</span>${next}</button><label class="row"><span>Taux de zoom affiché</span>${sw('dbg-zoom', localStorage.getItem('caliskills.dbg') === '1')}</label>${linkable() ? `<label class="row"><span>Photos sans copie<small class="rs">Passe par Fichiers au lieu de la galerie</small></span>${sw('plink', linkOn())}</label><a class="row" href="./js/test-lien.html"><span>Tester le lien vers mes photos</span>${next}</a>` : ''}</details>
       <details><summary class="row">${ic('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5.500M12 7.600v.1')}<span>Crédits</span>${next}</summary>
         <p>Modèle anatomique 3D human-muscle-rig © 2026 Robin Neubauer, licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Adapté de BodyParts3D, © The Database Center for Life Science, licence CC BY 4.0. Rendu avec three.js (MIT).</p></details>
     </section>
@@ -709,6 +709,7 @@ function renderSettings() {
   $('#auto').onchange = e => S.setAuto(e.target.checked);
   $('#next-on').onchange = e => { localStorage.setItem(LS_NEXT, e.target.checked ? '1' : '0'); paintNext(); };
   $('#dbg-zoom').onchange = e => { localStorage.setItem('caliskills.dbg', e.target.checked ? '1' : '0'); world?.setDebug(e.target.checked); };
+  if ($('#plink')) $('#plink').onchange = e => localStorage.setItem(LINK_ON, e.target.checked ? '1' : '0');
   $('#edit-on').onclick = () => { localStorage.setItem('caliskills.edit', '1'); location.hash = '#/'; world?.setEdit(true); };
   $('#export').onclick = () => {
     const blob = new Blob([JSON.stringify({ levels: store.levels, goals: store.goals }, null, 1)], { type: 'application/json' });
