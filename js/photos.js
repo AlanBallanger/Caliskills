@@ -4,7 +4,7 @@
 import { esc } from './ui.js';
 import { haptic } from './haptics.js';
 
-const LINK = 'caliskills.link', SID = Math.random().toString(36).slice(2);   // SID : cette ouverture de l'app
+const WAY = 'caliskills.compare', LINK = 'caliskills.link', SID = Math.random().toString(36).slice(2);   // SID : cette ouverture de l'app
 const canLink = () => 'showOpenFilePicker' in window && window.isSecureContext && window.top === window;
 export const LINK_ON = 'caliskills.photolink', linkOn = () => canLink() && localStorage.getItem(LINK_ON) === '1', linkable = canLink;
 const proven = () => localStorage.getItem(LINK) === 'ok';
@@ -121,7 +121,7 @@ function view(list, i, toast, again, duo = false) {
   const el = document.createElement('div'); el.className = 'pv'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Mes photos'); document.body.append(el);
   rest(1); let left = 0, live = [], file = null, turn = 0, changed = false;
   close = () => { close = null; rest(-1); turn++; live.forEach(u => URL.revokeObjectURL(u)); el.remove(); if (changed) again(); };
-  el.innerHTML = `<div class="pv-top"><label class="pv-date"><span></span><input type="date" aria-label="Changer la date"></label><button class="pv-x" aria-label="Fermer">${ico('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
+  el.innerHTML = `<div class="pv-top"><label class="pv-date"><span></span><input type="date" aria-label="Changer la date"></label><div class="sg pv-way" role="radiogroup" aria-label="Sens de la comparaison"><button role="radio" data-w="x" aria-label="Gauche et droite">${ico('<rect x="3.500" y="4.500" width="7" height="15" rx="2"/><rect x="13.500" y="4.500" width="7" height="15" rx="2"/>')}</button><button role="radio" data-w="y" aria-label="Haut et bas">${ico('<rect x="4.500" y="3.500" width="15" height="7" rx="2"/><rect x="4.500" y="13.500" width="15" height="7" rx="2"/>')}</button></div><button class="pv-x" aria-label="Fermer">${ico('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
     <div class="pv-stage"></div><p class="pv-note"></p><div class="pv-film"></div>
     <div class="pv-bar"><button data-a="duo">${ico('<rect x="3.500" y="5" width="7" height="14" rx="2"/><rect x="13.500" y="5" width="7" height="14" rx="2"/>')}Comparer</button><button data-a="share">${ico('<path d="M12 15V4M8 7.500L12 3.500l4 4M5 13v6.500h14V13"/>')}Partager</button><button data-a="rm">${ico('<path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 13h9l1-13"/>')}<span>Retirer</span></button></div>`;
   const q = s => el.querySelector(s), stage = q('.pv-stage'), note = q('.pv-note'), film = q('.pv-film');
@@ -134,7 +134,7 @@ function view(list, i, toast, again, duo = false) {
     const on = film.querySelector(`[data-k="${i}"]`); if (on) film.scrollLeft = on.offsetLeft - film.clientWidth / 2 + 24;
     film.querySelectorAll('button').forEach(b => b.onclick = () => { i = +b.dataset.k; if (duo && i === left) left = i ? 0 : 1; haptic('tick'); show(true); });
     if (duo) {
-      const two = [list[left], it]; stage.innerHTML = two.map(x => `<figure>${draw(x)}<figcaption>${day(x.date, true)}</figcaption></figure>`).join('');
+      const two = [list[left], it]; stage.innerHTML = two.map(x => `<figure>${draw(x)}<figcaption>${day(x.date, true)}</figcaption></figure>`).join(''); setWay(localStorage.getItem(WAY) || (two.every(x => x.w > x.h) ? 'y' : 'x'));
       two.forEach(async (x, k) => { if (x.video) return; const o = await original(x, false); if (me === turn && o.file) swap(stage.querySelectorAll('img')[k], still(x, o.file)); }); return;
     }
     q('.pv-date span').textContent = day(it.date, true); const d = new Date(it.date); q('.pv-date input').value = new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -144,23 +144,30 @@ function view(list, i, toast, again, duo = false) {
     if (o.why === 'accord') { note.innerHTML = '<button>Voir l\'original</button>'; note.firstChild.onclick = () => show(true); }
     else if (o.why === 'perdu' || it.video) { note.innerHTML = `<span>${esc(it.name)}</span><button>${it.linked || !it.video ? 'Relier à nouveau' : 'Relier la vidéo'}</button>`; note.lastChild.onclick = async () => { const [x] = await choose(false, canLink() && (it.video || linkOn())).catch(() => []); if (!x) return; try { await fill(it, x); changed = true; if (me === turn) { show(false); if (it.video && !it.handle) { file = x.file; stage.innerHTML = draw(it, file); } } } catch (e) { toast('Fichier illisible'); } }; }
   }
+  const setWay = w => { stage.classList.toggle('tall', w === 'y'); el.querySelectorAll('[data-w]').forEach(b => b.setAttribute('aria-checked', b.dataset.w === w)); zoom.cover(); };   // sans choix enregistré, deux photos en largeur se placent l'une sous l'autre
+  el.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { localStorage.setItem(WAY, b.dataset.w); haptic('tick'); setWay(b.dataset.w); });
   const swap = async (im, src) => { const n = new Image(); n.src = src; try { await n.decode(); im.src = src; } catch (e) { /* la copie reste affichée */ } };   // l'original remplace l'aperçu une fois prêt
   // Pincer pour zoomer, glisser pour se déplacer, passer à la suivante ou fermer.
   const zoom = (() => {
-    let k = 1, x = 0, y = 0, pts = new Map(), d0 = 0, s0 = null, tap = 0, mv = 0;
-    const im = () => duo ? null : stage.querySelector('img'), set = (smooth) => { const n = im(); if (n) { n.style.transition = smooth ? 'transform .22s ease-out' : 'none'; n.style.transform = `translate(${x}px,${y}px) scale(${k})`; } };
+    let k = 1, x = 0, y = 0, pts = new Map(), s0 = null, tap = 0, mv = 0, cur = null;   // cur : la photo sous le doigt ; en comparaison chacune garde son cadrage
+    const im = () => cur?.isConnected ? cur : duo ? null : stage.querySelector('img'), pane = () => (duo ? im()?.parentElement : stage).getBoundingClientRect(), frames = new WeakMap();
+    const drawn = (n, r) => { const f = Math.min(r.width / n.naturalWidth, r.height / n.naturalHeight) || 1; return [n.naturalWidth * f, n.naturalHeight * f]; };
+    const full = () => { const r = pane(), [w, h] = drawn(im(), r); return Math.max(r.width / w, r.height / h); };   // zoom qui remplit tout le cadre
+    const take = n => { cur = n; [k, x, y] = frames.get(n) || [1, 0, 0]; };
+    const cover = async () => { for (const n of stage.querySelectorAll('figure img')) { try { await n.decode(); } catch (e) { /* cadre vide */ } if (!n.isConnected) return; cur = n; k = full(); x = y = 0; set(); } };
+    const set = (smooth) => { const n = im(); if (n) { frames.set(n, [k, x, y]); n.style.transition = smooth ? 'transform .22s ease-out' : 'none'; n.style.transform = `translate(${x}px,${y}px) scale(${k})`; } };
     const mid = () => { const p = [...pts.values()]; return p.length > 1 ? { x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2, d: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) } : { ...p[0], d: 0 }; };
     const begin = () => { const m = mid(); s0 = { ...m, k, ox: x, oy: y }; };
-    const at = (nk, m, f = s0) => { const r = stage.getBoundingClientRect(), cx = f.x - r.left - r.width / 2, cy = f.y - r.top - r.height / 2; x = m.x - f.x + cx - (cx - f.ox) * nk / f.k; y = m.y - f.y + cy - (cy - f.oy) * nk / f.k; k = nk; };
-    const keep = () => { const r = stage.getBoundingClientRect(), mx = r.width * (k - 1) / 2, my = r.height * (k - 1) / 2; x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-my, Math.min(my, y)); };
-    stage.onpointerdown = e => { if (!im()) return; stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 1) mv = 0; begin(); };
+    const at = (nk, m, f = s0) => { const r = pane(), cx = f.x - r.left - r.width / 2, cy = f.y - r.top - r.height / 2; x = m.x - f.x + cx - (cx - f.ox) * nk / f.k; y = m.y - f.y + cy - (cy - f.oy) * nk / f.k; k = nk; };
+    const keep = () => { const r = pane(), [w, h] = drawn(im(), r), mx = Math.max(0, w * k - r.width) / 2, my = Math.max(0, h * k - r.height) / 2; x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-my, Math.min(my, y)); };
+    stage.onpointerdown = e => { const n = e.target.closest('figure')?.querySelector('img') || (duo ? null : stage.querySelector('img')); if (!n) return; if (!pts.size && (duo || cur !== n)) take(n); stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.size === 1) mv = 0; begin(); };
     stage.onpointermove = e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); const m = mid(); mv = Math.max(mv, Math.hypot(m.x - s0.x, m.y - s0.y), pts.size > 1 ? 99 : 0);
-      if (pts.size > 1) at(Math.max(1, Math.min(6, s0.k * m.d / s0.d)), m); else { x = s0.ox + m.x - s0.x; y = s0.oy + (k > 1 ? m.y - s0.y : Math.max(0, m.y - s0.y)); if (k === 1) { if (Math.abs(x) > Math.abs(y)) y = 0; else x = 0; el.style.background = y ? `rgb(6 11 20 / ${Math.max(.3, 1 - y / 500)})` : ''; } } set(); };
+      if (pts.size > 1) at(Math.max(1, Math.min(6, s0.k * m.d / s0.d)), m); else { x = s0.ox + m.x - s0.x; y = s0.oy + (duo || k > 1 ? m.y - s0.y : Math.max(0, m.y - s0.y)); if (!duo && k === 1) { if (Math.abs(x) > Math.abs(y)) y = 0; else x = 0; el.style.background = y ? `rgb(6 11 20 / ${Math.max(.3, 1 - y / 500)})` : ''; } } set(); };
     stage.onpointerup = stage.onpointercancel = e => { if (!pts.delete(e.pointerId)) return; if (pts.size) return begin(); el.style.background = '';
-      if (k === 1 && e.type === 'pointerup') { if (y > 110) return closePhoto(); const n = i + (x < -60 ? 1 : x > 60 ? -1 : 0); if (n !== i && list[n]) { i = n; haptic('tick'); return show(false); } x = y = 0; }
-      if (mv < 8) { const t = performance.now(); if (t - tap < 320) { if (k > 1) { k = 1; x = y = 0; } else at(2.6, { x: e.clientX, y: e.clientY }, { x: e.clientX, y: e.clientY, k: 1, ox: 0, oy: 0 }); tap = 0; } else tap = t; }
+      if (!duo && k === 1 && e.type === 'pointerup') { if (y > 110) return closePhoto(); const n = i + (x < -60 ? 1 : x > 60 ? -1 : 0); if (n !== i && list[n]) { i = n; haptic('tick'); return show(false); } x = y = 0; }
+      if (mv < 8) { const t = performance.now(); if (t - tap < 320) { if (duo) { const f = full(); k = Math.abs(k - f) < .02 ? 1 : f; x = y = 0; } else if (k > 1) { k = 1; x = y = 0; } else at(2.6, { x: e.clientX, y: e.clientY }, { x: e.clientX, y: e.clientY, k: 1, ox: 0, oy: 0 }); tap = 0; } else tap = t; }
       keep(); set(true); };
-    return { reset: () => { k = 1; x = y = 0; pts.clear(); } };
+    return { cover, reset: () => { k = 1; x = y = 0; cur = null; pts.clear(); } };
   })();
   el.addEventListener('touchmove', e => { if (e.cancelable && !e.target.closest('.pv-film, video')) e.preventDefault(); }, { passive: false });   // sinon le navigateur croit à un défilement lancé et avale l'appui suivant
   q('.pv-x').onclick = closePhoto;
