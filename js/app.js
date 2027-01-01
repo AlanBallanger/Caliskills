@@ -1,5 +1,5 @@
 // Routeur, fiche de compétence, objectifs, réglages.
-import { MUSCLES_OF, MUSCLE_LABEL, MOVE3D } from './muscles.js';
+import { MUSCLES_OF, MUSCLE_LABEL, MOVE3D, variantsOf } from './muscles.js';
 import { preciseName } from './muscle-parts.js';
 import * as S from './state.js';
 import { beams, dust, crown, hush } from './fx.js';
@@ -13,7 +13,7 @@ import { esc, icon } from './ui.js';
 import * as G from './guides.js';
 import { describe } from './descriptions.js';
 import { searchSkills, namesLang, setNamesLang } from './names.js';
-import { gearIcon, CHOICE } from './gear.js';
+import { gearIcon, gripIcon, CHOICE } from './gear.js';
 import { pictogram, hasPictogram } from './figures.js';
 import { paintPhotos, closePhoto, clearPhotos, LINK_ON, linkOn, linkable } from './photos.js';
 
@@ -318,12 +318,13 @@ function pickTab(k) {
 }
 function openSheet(id) {
   const prevScroll = $('#sheet-in')?.scrollTop || 0, prevId = selected;
+  if (prevId !== id || !sheet.classList.contains('open') || nextAlt) alt = nextAlt; nextAlt = null;
   if (prevId !== id) haptic('tap');
   selected = id; if (won && won.id !== id) won = null;
   const s = byId[id], r = REGION[regionOf[id]], ok = S.isUnlocked(id), g = G.guideOf(s);
   for (const k of ['color', 'mid', 'dim']) { sheet.style.setProperty(k === 'color' ? '--c' : '--' + k, r[k]); $('#scrim').style.setProperty(k === 'color' ? '--c' : '--' + k, r[k]); }
   sheet.innerHTML = `
-    ${V3D_IDS.has(id) ? '<div class="v3dbox" id="v3dbox"><div class="v3d loading" id="v3d" aria-label="Démonstration 3D du mouvement"></div>' + muscleChips(id) + WIDE() + '</div>' : ''}
+    ${V3D_IDS.has(id) ? '<div class="v3dbox' + (variantsOf(id) ? ' two' : '') + '" id="v3dbox"><div class="v3d loading" id="v3d" aria-label="Démonstration 3D du mouvement"></div>' + muscleChips(id) + variantBtn(id) + WIDE() + '</div>' : ''}
     <div class="sh-band" id="band"><button class="grab" id="grab" aria-label="Fermer la fiche"></button>
       <div class="sh-head"><h2>${solid(s.name)}</h2><button class="goal-mini" id="goal"></button></div></div>
     <div class="sheet-in" id="sheet-in">
@@ -388,6 +389,31 @@ function muscleChips(id) {
   const chip = (k, c) => `<button type="button" class="mus ${c}" data-m="${k}">${MUSCLE_LABEL[k]}</button>`;
   return `<button type="button" class="mbtn" id="mbtn" aria-pressed="false" aria-label="Voir les muscles"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M7.400 2.600c1.500-.7 3.700-.6 4.600.3.800.8.700 2.300-.200 3-.700.600-1.600.700-2.400.500l-.300 6.700c1.300-1.200 2.800-1.700 4.400-1.500 1.900.200 3.200 1.200 4.300 2 .8.600 1.700.900 2.700 1 .7.100 1.100.5 1.100 1.100v3c0 .6-.4 1-1 1.200-3.100.9-6.200 1.200-9.200 1-3-.200-5.700-.900-7.500-2.200-.700-.500-.900-1.200-.800-2 .500-4.500 1.600-9 2.900-12.500.300-.800.700-1.300 1.400-1.600z"/><path class="no" d="M4 21L20.500 4.500" pathLength="1"/><path class="no in" d="M4 21L20.500 4.500" pathLength="1"/></svg></button><div class="muscles${m[0].length + m[1].length > 5 ? " many" : ""}">${m[0].length ? '<b>Principaux</b>' : ''}${m[0].map(k => chip(k, 'p')).join('')}${m[1].length ? '<b>Secondaires</b>' : ''}${m[1].map(k => chip(k, 's')).join('')}</div>`;
 }
+// ---------- Variantes de prise ou de matériel ----------
+let alt = null, nextAlt = null;   // variante montrée en 3D, et celle à montrer à la prochaine ouverture de fiche
+const variantNow = id => variantsOf(id)?.find(x => x.id === id && (x.v || null) === (alt?.v || null));
+function variantBtn(id) {
+  const g = variantsOf(id); if (!g) return ''; const now = variantNow(id);
+  return `<button type="button" class="vbtn" id="vbtn" aria-haspopup="true" aria-expanded="false" aria-label="Changer de prise, ${now.name}">${gripIcon(now.ico)}</button><div class="vmenu" id="vmenu" role="menu" hidden>${g.map((x, i) => `<button type="button" role="menuitemradio" data-alt="${i}" aria-checked="${x === now}">${gripIcon(x.ico)}<span>${x.name}</span></button>`).join('')}</div>`;
+}
+function showVariants(on) {   // renvoie vrai si la liste a changé d'état
+  const m = $('#vmenu'); if (!m || m.hidden === !on) return false;
+  m.hidden = !on; $('#vbtn').setAttribute('aria-expanded', on); $('#v3dbox').classList.toggle('picking', on); return true;
+}
+addEventListener('pointerdown', e => { if (!e.target.closest?.('#vmenu, #vbtn') && showVariants(false)) e.stopPropagation(); }, true);   // toucher ailleurs la referme
+function bindVariants(id) {
+  const g = variantsOf(id), btn = $('#vbtn'), menu = $('#vmenu'); if (!btn) return;
+  const open = showVariants;
+  btn.onclick = () => { haptic('tap'); if ($('#mbtn')?.getAttribute('aria-pressed') === 'true') v3d?.togglePanel(); open(menu.hidden); g.forEach(x => x.mv ? v3d?.prefetchClip(x.mv.clip) : v3d?.prefetch(x.id)); };
+  menu.querySelectorAll('button').forEach(b => b.onclick = async () => {
+    const x = g[+b.dataset.alt]; open(false); if (x === variantNow(id)) return;
+    haptic('tick');
+    if (x.id !== id) { nextAlt = x.mv ? x : null; goSkill(x.id); return; }
+    alt = x.mv ? x : null; btn.innerHTML = gripIcon(x.ico); btn.setAttribute('aria-label', `Changer de prise, ${x.name}`);
+    menu.querySelectorAll('button').forEach(o => o.setAttribute('aria-checked', o === b));
+    try { await v3d.show($('#v3d'), id, false, !calm(), alt?.mv); } catch (e) { /* la figure précédente reste */ }
+  });
+}
 // ---------- Figure en plein écran ----------
 const WIDE = () => `<button type="button" class="wbtn" id="wbtn" aria-label="${isWide() ? 'Quitter le plein écran' : 'Voir en plein écran'}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="o" d="M14.500 4H20v5.500M20 4l-6.500 6.500M9.500 20H4v-5.500M4 20l6.500-6.500"/><path class="c" d="M19 10.500h-5.500V5M13.500 10.500L20 4M5 13.500h5.500V19M10.500 13.500L4 20"/></svg></button>`;
 const isWide = () => sheet.classList.contains('wide');
@@ -396,7 +422,11 @@ function setWide(on) {
   haptic('tap'); const stage = sheet.getBoundingClientRect().top;
   sheet.classList.toggle('wide', on); document.body.classList.toggle('wide3d', on); if (on) sheet.classList.add('big');
   $('#wbtn')?.setAttribute('aria-label', on ? 'Quitter le plein écran' : 'Voir en plein écran');
-  v3d.expand(on, stage, () => sheet.classList.remove('big'));
+  // noms affichés : une figure couchée revient au centre tout de suite, puis la place est recalculée dans le nouveau cadre
+  const host = $('#v3d'), shift = x => v3d.setShift(x, (($('.muscles')?.offsetLeft ?? host.clientWidth) - host.clientWidth) / 2);
+  const again = () => { if (host.isConnected && host.names && isWide() === on) { crowd(); shift(shiftFor(host)); } };
+  if (host.names && on) { if (v3d.snapshot().body[2] > .6) shift(0); setTimeout(again, 620); }
+  v3d.expand(on, stage, () => { sheet.classList.remove('big'); requestAnimationFrame(again); });
 }
 const dropWide = () => { if (!sheet.classList.contains('big')) return; sheet.classList.remove('wide', 'big'); document.body.classList.remove('wide3d'); v3d?.shrink(); };
 // Glisser la fiche vers le bas (depuis la poignée, ou depuis le haut du texte) pour revenir au graphe.
@@ -440,17 +470,27 @@ addEventListener('pointerdown', e => { const n = e.target.closest?.('[data-skill
 // Noms des muscles affichés : le modèle garde sa taille et glisse au milieu de la place restante, sans sortir de l'écran.
 function shiftFor(host) {
   const s = v3d?.snapshot(), list = $('.muscles'); if (!s || !list) return 0;
-  const W = host.clientWidth, x0 = s.box[0] * W, w = s.box[2] * W, from = 12 + list.offsetWidth + 10;
-  return Math.round(Math.max(0, Math.min(from + Math.max(0, W - from - w) / 2 - x0, W - 6 - x0 - w)));
+  const W = host.clientWidth, [bx, , bw] = isWide() ? s.body : s.box, x0 = bx * W - s.shift, w = bw * W, to = list.offsetLeft - 10;   // place libre à gauche des noms
+  if (isWide() && (s.box[1] + s.box[3]) * host.clientHeight < (list.querySelector('b') || list).getBoundingClientRect().top - 12) return 0;   // plein écran : la figure passe au-dessus des noms
+  return Math.round(Math.min(0, Math.max(to - w - Math.max(0, to - w) / 2 - x0, 6 - x0)));
+}
+// Liste des muscles trop haute pour la scène : ses titres partent ; si elle touche encore le bouton plein écran, il se range à gauche des noms.
+function crowd() {
+  const box = $('#v3dbox'), list = $('.muscles'), w = $('#wbtn'); if (!box || !list || !w) return;
+  box.classList.remove('short', 'tight'); if (!box.classList.contains('detail')) return;
+  const top = () => Math.min(...[...list.children].filter(c => c.offsetHeight).map(c => c.offsetTop)) + list.offsetTop, low = w.offsetTop + w.offsetHeight + 4;
+  const aside = list.offsetLeft + list.offsetWidth < w.offsetLeft;
+  if (top() < (aside ? 8 : 24)) box.classList.add('short');
+  if (!aside && top() < low) { box.style.setProperty('--names', `${list.offsetWidth}px`); box.classList.add('tight'); }
 }
 async function mount3d(id, hold = false) {
   const host = $('#v3d'); if (!host) { v3d?.stop(); return false; }
-  host.addEventListener('muscledetail', e => { v3d?.setShift(e.detail ? shiftFor(host) : 0, e.detail ? (22 + ($('.muscles')?.offsetWidth || 0)) / 2 : 0); $('#v3dbox')?.classList.toggle('detail', !!e.detail); $('#mbtn')?.setAttribute('aria-pressed', !!e.detail); });
-  $('#wbtn').onclick = () => setWide(!isWide());
+  host.addEventListener('muscledetail', e => { v3d?.setShift(e.detail ? shiftFor(host) : 0, e.detail ? (($('.muscles')?.offsetLeft ?? host.clientWidth) - host.clientWidth) / 2 : 0); $('#v3dbox')?.classList.toggle('detail', !!e.detail); crowd(); host.names = !!e.detail; $('#mbtn')?.setAttribute('aria-pressed', !!e.detail); });
+  $('#wbtn').onclick = () => setWide(!isWide()); bindVariants(id);
   if ($('#mbtn')) $('#mbtn').onclick = () => { haptic('tap'); v3d?.togglePanel?.(); };
   host.addEventListener('musclefocus', e => { document.querySelectorAll('.mus').forEach(b => { const k = b.dataset.m, on = k === e.detail; b.classList.toggle('on', on); const full = on && preciseName(sheetId, k); b.innerHTML = MUSCLE_LABEL[k] + (full && full !== MUSCLE_LABEL[k] ? `<small>${full}</small>` : ''); }); });   // touché, un muscle donne aussi son nom exact
   document.querySelectorAll('.mus').forEach(b => { b.onclick = ev => { ev.stopPropagation(); haptic('tick'); v3d?.focusMuscle(b.dataset.m); }; });
-  try { v3d ||= await import('./viewer3d.js'); return await v3d.show(host, id, hold, !calm()); } catch (e) { host.hidden = true; return false; }
+  try { v3d ||= await import('./viewer3d.js'); return await v3d.show(host, id, hold, !calm(), alt?.mv); } catch (e) { host.hidden = true; return false; }
 }
 // ---------- La fiche s'ouvre depuis le rond touché, et s'y referme ----------
 let originBox = null, flyer = null;
@@ -589,8 +629,8 @@ async function flyIn(id, from, shown) {
 }
 // Le retour du téléphone (ou Échap) ferme la fiche : elle occupe une étape d'historique tant qu'elle est ouverte.
 let guard = false;
-addEventListener('popstate', () => { if (guard && (closePhoto() || ungate() || (isWide() && (setWide(false), true)))) { history.pushState(history.state, ''); return; } if (guard) { guard = false; closeSheet(); } });
-addEventListener('keydown', e => { if (e.key === 'Escape' && (closePhoto() || ungate())) return; if (e.key === 'Escape' && isWide()) { setWide(false); return; } if (e.key === 'Escape' && sheet.classList.contains('open')) closeSheet(); });
+addEventListener('popstate', () => { if (guard && (closePhoto() || ungate() || showVariants(false) || (isWide() && (setWide(false), true)))) { history.pushState(history.state, ''); return; } if (guard) { guard = false; closeSheet(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && (closePhoto() || ungate() || showVariants(false))) return; if (e.key === 'Escape' && isWide()) { setWide(false); return; } if (e.key === 'Escape' && sheet.classList.contains('open')) closeSheet(); });
 function closeSheet(plain = false) {
   closePhoto(); ungate(); dropWide(); redraw?.(); hush(); v3d?.home();
   if (guard) { guard = false; if (!plain) history.back(); }

@@ -29,3 +29,15 @@ const ICONS = {
 // Matériel au choix : chaque option a son dessin.
 export const CHOICE = { 'Parallettes ou barres parallèles': ['Parallettes', 'Barres parallèles'] };
 export const gearIcon = label => ICONS[label] || ICONS['Aucun matériel'];
+
+// Prises, vues par l'athlète : dos de la main, doigts repliés, main de profil ; l'agrès est en retrait.
+const BAR = '<path d="M1.500 8h25" stroke-opacity=".45" stroke-width="3.400"/>';
+const back = x => `<g transform="translate(${x} 0)"><path fill="currentColor" stroke="none" d="M0 6.500a2 2 0 0 1 4 0 2 2 0 0 1 3.400-.6A2 2 0 0 1 11 6.500v7c0 2.400-1.300 3.700-2 5V26H2.200v-7.500C1.400 17.200 0 15.900 0 13.500z"/></g>`;
+const palm = x => `<g transform="translate(${x} 0)"><path fill="currentColor" stroke="none" d="M0 14.500h11c0 2.200-1.300 3-2 4.300V26H2.200v-7.200C1.400 17.500 0 16.700 0 14.500z"/>${[0, 1, 2, 3].map(i => `<rect x="${i * 2.800}" y="4.200" width="2.600" height="9" rx="1.300" fill="currentColor" stroke="none"/>`).join('')}</g>`;
+const GRIPS = {
+  pron: BAR + back(8.500), supi: BAR + palm(8.500),
+  mix: BAR + `<g transform="translate(1.500 3) scale(.84)">${back(0)}</g><g transform="translate(17.200 3) scale(.84)">${palm(0)}</g>`,
+  neutral: '<path d="M8 1.500v7M20 1.500v7" stroke-opacity=".45" stroke-width="3.400"/>' + [[2.500, 1], [25.500, -1]].map(([x, s]) => `<g transform="translate(${x} 0) scale(${s} 1)"><path fill="currentColor" stroke="none" d="M1.500 10.500a3 3 0 0 1 3-3h3a3 3 0 0 1 3 3v4c0 2-1.200 2.800-1.600 4V26H3v-7.500c-.5-1.200-1.500-2-1.500-4z"/></g>`).join(''),
+  rings: '<path d="M8 1v9M20 1v9" stroke-opacity=".45" stroke-width="2.600"/><circle cx="8" cy="17" r="5.300" stroke-width="2.800"/><circle cx="20" cy="17" r="5.300" stroke-width="2.800"/>',
+};
+export const gripIcon = k => `<svg class="grip" viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true">${GRIPS[k]}</svg>`;

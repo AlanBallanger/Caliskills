@@ -537,6 +537,7 @@ export async function warm() {
   await pause(); s.skinF ||= facets(s, null, 4200);
   if (!s.host) { s.renderer.setSize(8, 8, false); s.camera.position.set(0, 1, 4); s.camera.lookAt(0, 1, 0); s.renderer.render(s.scene, s.camera); }
 }
+export const prefetchClip = c => { loadClip(c).catch(() => {}); };
 export const prefetch = id => { const c = MOVE3D[id]?.clip; if (c) loadClip(c).catch(() => {}); };
 // Copie de l'image affichée, avec la place qu'y occupe la figure (en fractions) : c'est elle qui vole entre le rond et la scène.
 export function snapshot() {
@@ -547,7 +548,9 @@ export function snapshot() {
   const x = m.getContext('2d', { willReadFrequently: true }); x.drawImage(c, 0, 0, w, h);
   const d = x.getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = -1, y1 = -1;
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (d[(j * w + i) * 4 + 3] > 40) { x0 = Math.min(x0, i); x1 = Math.max(x1, i); y0 = Math.min(y0, j); y1 = Math.max(y1, j); }
-  return { canvas: c, view: src, box: x1 < 0 ? [0, 0, 1, 1] : [x0 / w, y0 / h, (x1 + 1 - x0) / w, (y1 + 1 - y0) / h] };
+  const px = []; for (const n of [...FOCUS_BONES, 'forearm_r', 'forearm_l', 'shin_r', 'shin_l']) px.push((st.bones[n].getWorldPosition(_p2).project(st.camera).x + 1) / 2);   // le corps seul, sans l'agrès
+  const b0 = Math.min(...px) - .04, b1 = Math.max(...px) + .04;
+  return { canvas: c, view: src, shift: st.shift, body: [b0, 0, b1 - b0], box: x1 < 0 ? [0, 0, 1, 1] : [x0 / w, y0 / h, (x1 + 1 - x0) / w, (y1 + 1 - y0) / h] };
 }
 // Passage d'une figure à l'autre : le corps glisse de la pose affichée vers la première pose de la suivante, avec la caméra et les couleurs.
 const GLIDE = .75;
@@ -686,8 +689,8 @@ export function togglePanel() {
   s.panel = !s.panel; s.host.dispatchEvent(new CustomEvent('muscledetail', { detail: s.panel }));
   if (!s.panel) { if (s.mf) focusMuscle(null); paint(s, s.id, true); }
 }
-export async function show(host, id, hold = false, smooth = false) {
-  const mv = MOVE3D[id]; if (!mv) return false;
+export async function show(host, id, hold = false, smooth = false, alt = null) {   // alt : variante de prise ou de matériel
+  const mv = alt || MOVE3D[id]; if (!mv) return false;
   // une figure est déjà à l'écran : elle passe tout de suite dans la nouvelle fiche et continue de bouger pendant le chargement
   const on = smooth && !hold && st?.raf && st.cur && st.host, turn = st ? st.turn = (st.turn || 0) + 1 : 0;
   if (on) { host.classList.add('cont'); host.classList.remove('loading'); st.host = host; host.appendChild(st.renderer.domElement); resize(); } else host.classList.add('loading');
@@ -695,7 +698,7 @@ export async function show(host, id, hold = false, smooth = false) {
   try { s = await init(); } catch (e) { console.warn('3D indisponible', e); host.hidden = true; return false; }
   const clipData = mv.clip ? await loadClip(mv.clip).catch(() => null) : null;
   if (!host.isConnected || (turn && s.turn !== turn)) return false;
-  const was = on ? capture(s) : null, again = on && s.id === id;
+  const was = on ? capture(s) : null, again = on && s.id === id && s.cur.mv === mv;
   cancelAnimationFrame(s.raf); if (!again) endFete(s); s.glide = null; fadeProps(s, 1);
   Object.values(s.bones).forEach(b => b.quaternion.identity());
   s.bones.root.position.copy(s.restRoot);

@@ -57,6 +57,8 @@ export const MOVE3D = {
 };
 // Agrès (mêmes cotes que les clips) : mur devant les mains, banc, barres parallèles.
 export const PROPS = {
+  // barre à poignées : deux prises parallèles devant la barre (prise neutre)
+  nbar: [['hbar', 2.3, .12], ['bar', .2, 2.3, .24], ['bar', -.2, 2.3, .24]],
   pbar: [['hbar', 2.3, 0]],
   ringsH: [['ringsH']],
   ringsT: [['ringsH']],   // anneaux qui tournent avec les mains
@@ -1080,3 +1082,15 @@ Object.assign(PROPS, {
 });
 // --- fin agrès audit
 PROPS.barsF = PROPS.bars;   // barres parallèles où l'avant-bras est couché dessus : la main n'est pas remise en travers
+
+// Variantes de prise ou de matériel d'une figure : une entrée qui est déjà un skill y emmène ; les autres (`mv`) ne changent que la 3D.
+export const VARIANTS = [
+  [
+    { id: 'pull-up', name: 'Pronation', ico: 'pron' },
+    { id: 'chin-up', name: 'Supination', ico: 'supi' },
+    { id: 'mixed-grip-pull-up', name: 'Mixte', ico: 'mix' },
+    { id: 'pull-up', v: 'neutral', name: 'Neutre', ico: 'neutral', mv: { clip: 'c_pull_up_neutral', yaw: .75, prop: 'nbar' } },
+    { id: 'pull-up', v: 'rings', name: 'Anneaux', ico: 'rings', mv: { clip: 'c_pull_up_rings', yaw: .55, prop: 'ringsT' } },
+  ],
+];
+export const variantsOf = id => VARIANTS.find(g => g.some(x => x.id === id)) || null;
