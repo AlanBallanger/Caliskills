@@ -1,7 +1,6 @@
 // Mes photos : choisies dans la galerie, gardées en miniature et en copie allégée sur cet appareil.
 // Option « lien sans copie » : Chrome ne donne un lien durable vers l'original qu'en passant par le sélecteur Fichiers.
 // Tant qu'un lien n'a pas été rouvert avec succès après un redémarrage de l'app, une copie allégée est gardée par sécurité.
-import { esc } from './ui.js';
 import { haptic } from './haptics.js';
 
 const WAY = 'caliskills.compare', LINK = 'caliskills.link', SID = Math.random().toString(36).slice(2);   // SID : cette ouverture de l'app
@@ -25,6 +24,7 @@ export const clearPhotos = () => run('readwrite', s => s.clear()).catch(() => {}
 // ---------- Lecture d'un fichier ----------
 // Date de prise de vue écrite dans un JPEG (EXIF 0x9003), sinon celle du fichier.
 async function shotDate(file) {
+  if (isVideo(file)) { const t = await filmDate(file).catch(() => 0); if (t) return t; }
   try {
     const v = new DataView(await file.slice(0, 131072).arrayBuffer()); if (v.getUint16(0) !== 0xffd8) return file.lastModified;
     for (let o = 2; o < v.byteLength - 12 && v.getUint8(o) === 0xff; o += 2 + v.getUint16(o + 2)) {
@@ -36,7 +36,18 @@ async function shotDate(file) {
       const m = s.match(/(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/), t = m && +new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]); if (t) return t; break;
     }
   } catch (e) { /* pas d'EXIF lisible */ }
-  return file.lastModified || Date.now();
+  return nameDate(file.name) || file.lastModified || Date.now();
+}
+const nameDate = n => { const m = n.match(/(20\d\d)[-_]?([01]\d)[-_]?([0-3]\d)/), t = m && +new Date(+m[1], m[2] - 1, +m[3], 12); return t && t < Date.now() + 864e5 ? t : 0; };   // VID_20260312_…
+async function filmDate(file) {   // date de tournage d'un MP4 : boîte moov, puis mvhd (secondes depuis 1904)
+  const at = async (o, n) => new DataView(await file.slice(o, o + n).arrayBuffer());
+  for (let o = 0, end = file.size, n = 0; o < end - 8 && n < 60; n++) {
+    const v = await at(o, 32), kind = v.getUint32(4), size = v.getUint32(0) === 1 ? Number(v.getBigUint64(8)) : v.getUint32(0) || end - o; if (size < 8) break;
+    if (kind === 0x6d6f6f76) { o += 8; continue; }   // moov : on entre dedans
+    if (kind === 0x6d766864) { const t = ((v.getUint8(8) ? Number(v.getBigUint64(12)) : v.getUint32(12)) - 2082844800) * 1000; return t > 9466848e5 && t < Date.now() + 864e5 ? t : 0; }
+    o += size;
+  }
+  return 0;
 }
 const isVideo = f => f.type.startsWith('video') || /\.(mp4|mov|webm|mkv|3gp)$/i.test(f.name);
 async function picture(file) {   // de quoi dessiner : image décodée, ou une image du début de la vidéo
@@ -67,22 +78,23 @@ async function choose(multiple, link = linkOn()) {   // → [{ file, handle? }]
 async function fill(it, { file, handle, shot }) {   // shot : moment choisi dans une vidéo, rangé comme une photo
   const p = shot || await picture(file), video = !shot && isVideo(file);
   Object.assign(it, { name: file.name, video, w: p.w, h: p.h, dur: p.dur || 0, thumb: await shrink(p, 420, .78), sid: SID });
-  it.handle = handle || null; it.linked = !!handle; it.copy = video || (handle && proven()) ? null : await shrink(p, 2000, .8);
-  try { await put(it); } catch (e) { if (!it.handle) throw e; it.handle = null; it.copy = video ? null : await shrink(p, 2000, .8); await put(it); }   // lien impossible à garder ici
+  it.handle = handle || null; it.linked = !!handle; it.copy = handle && (video || proven()) ? null : video ? file : await shrink(p, 2000, .8);   // une vidéo gardée l'est entièrement, pour se lire tout de suite
+  try { await put(it); } catch (e) { if (!it.handle) throw e; it.handle = null; it.copy = video ? file : await shrink(p, 2000, .8); await put(it); }   // lien impossible à garder ici
   return it;
 }
+const why = e => e.name === 'QuotaExceededError' ? 'Plus assez de place' : 'Fichier illisible';
 async function add(skill, toast, each) {
-  const picked = await choose(true); let bad = 0, skip = 0; if (!picked.length) return 0;
+  const picked = await choose(true); let bad = 0, skip = 0, full = false; if (!picked.length) return 0;
   navigator.storage?.persist?.();
   rest(1);
-  for (const x of picked) try { if (isVideo(x.file)) { const m = await moment(x.file, true); if (!m) { skip++; continue; } if (m.shot) { x.shot = m.shot; x.handle = null; } } await fill({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), skill, date: await shotDate(x.file) }, x); await each(); } catch (e) { bad++; }
+  for (const x of picked) try { if (isVideo(x.file)) { const m = await moment(x.file, x.handle ? 'lien' : 'copie'); if (!m) { skip++; continue; } if (m.shot) { x.shot = m.shot; x.handle = null; } } await fill({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), skill, date: await shotDate(x.file) }, x); await each(); } catch (e) { if (e.name === 'QuotaExceededError') full = true; bad++; }
   rest(-1);
-  if (bad) toast(bad > 1 ? `${bad} fichiers illisibles` : 'Fichier illisible');
+  if (bad) toast(full ? 'Plus assez de place' : bad > 1 ? `${bad} fichiers illisibles` : 'Fichier illisible');
   return picked.length - bad - skip;
 }
 // L'original, ou null s'il n'est pas accessible. `ask` : on peut montrer la demande d'Android (il faut un toucher).
 async function original(it, ask) {
-  if (!it.handle) return { why: 'copie' };
+  if (!it.handle) return it.video && it.copy ? { file: it.copy } : { why: 'copie' };
   try {
     let p = await it.handle.queryPermission({ mode: 'read' }); if (p !== 'granted' && ask) p = await it.handle.requestPermission({ mode: 'read' });
     if (p !== 'granted') return { why: 'accord' };
@@ -117,6 +129,7 @@ export async function paintPhotos(host, skill, toast) {
 let close = null;
 export const closePhoto = () => { if (!close) return false; close(); return true; };
 // Choisir un moment d'une vidéo → { shot } (image), { video: true } (garder la vidéo) ou null (rien).
+const weight = n => n < 1e6 ? 'moins de 1 Mo' : `${Math.round(n / 1e6)} Mo`;
 function moment(file, whole) {
   closePhoto();
   return new Promise((done, fail) => {
@@ -124,7 +137,7 @@ function moment(file, whole) {
     el.innerHTML = `<div class="pv-top"><b>Choisis le moment</b><button class="pv-x" aria-label="Annuler">${ico('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
       <div class="pv-stage"><video muted playsinline preload="auto"></video></div>
       <div class="mo-row"><button data-s="-1" aria-label="Image précédente">${ico('<path d="M15 5l-7 7 7 7"/>')}</button><div class="mo-strip"><canvas width="640" height="96"></canvas><i></i><input type="range" min="0" max="1" step="any" value="0" aria-label="Moment dans la vidéo"></div><button data-s="1" aria-label="Image suivante">${ico('<path d="M9 5l7 7-7 7"/>')}</button></div>
-      <p class="mo-t"></p><div class="mo-bar">${whole ? '<button data-v>Garder la vidéo</button>' : ''}<button data-p>Garder la photo</button></div>`;
+      <p class="mo-t"></p><div class="mo-bar">${whole ? `<button data-v>Garder la vidéo${whole === 'lien' ? '' : `<small>${weight(file.size)}</small>`}</button>` : ''}<button data-p>Garder la photo</button></div>`;
     document.body.append(el); rest(1);
     const q = s => el.querySelector(s), v = q('video'), bar = q('input'), strip = q('canvas'); let want = null, over = false;
     const end = (r, err) => { if (over) return; over = true; close = null; rest(-1); el.remove(); setTimeout(() => URL.revokeObjectURL(src), 1000); err ? fail(err) : done(r); };
@@ -157,7 +170,7 @@ function view(list, i, toast, again, duo = false) {
     <div class="pv-stage"></div><p class="pv-note"></p><div class="pv-film"></div>
     <div class="pv-bar"><button data-a="duo">${ico('<rect x="3.500" y="5" width="7" height="14" rx="2"/><rect x="13.500" y="5" width="7" height="14" rx="2"/>')}Comparer</button><button data-a="cut" hidden>${ico('<path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="12" r="3"/>')}Moment</button><button data-a="share">${ico('<path d="M12 15V4M8 7.500L12 3.500l4 4M5 13v6.500h14V13"/>')}Partager</button><button data-a="rm">${ico('<path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l1 13h9l1-13"/>')}Retirer</button></div>`;
   const q = s => el.querySelector(s), stage = q('.pv-stage'), note = q('.pv-note'), film = q('.pv-film');
-  const still = (it, file) => { let u; if (file) { u = URL.createObjectURL(file); live.push(u); } else u = url(it.copy || it.thumb); return u; };
+  const still = (it, file) => { let u; if (file) { u = URL.createObjectURL(file); live.push(u); } else u = url((!it.video && it.copy) || it.thumb); return u; };
   const draw = (it, f) => { const src = still(it, f); return it.video && f ? `<video src="${src}" controls playsinline autoplay loop muted></video>` : `<img src="${src}" alt="" draggable="false">`; };
   async function show(ask) {
     const me = ++turn; live.forEach(u => URL.revokeObjectURL(u)); live = []; file = null; q('[data-a=cut]').hidden = true; zoom.reset();
@@ -174,7 +187,7 @@ function view(list, i, toast, again, duo = false) {
     const o = await original(it, ask); if (me !== turn) return;
     if (o.file) { file = o.file; if (it.video) { stage.innerHTML = draw(it, file); q('[data-a=cut]').hidden = false; } else swap(stage.querySelector('img'), still(it, file)); return; }
     if (o.why === 'accord') { note.innerHTML = '<button>Voir l\'original</button>'; note.firstChild.onclick = () => show(true); }
-    else if (o.why === 'perdu' || it.video) { note.innerHTML = `<span>${esc(it.name)}</span><button>${it.linked || !it.video ? 'Relier à nouveau' : 'Relier la vidéo'}</button>`; note.lastChild.onclick = async () => { const [x] = await choose(false, canLink() && (it.video || linkOn())).catch(() => []); if (!x) return; try { await fill(it, x); changed = true; if (me === turn) { show(false); if (it.video && !it.handle) { file = x.file; stage.innerHTML = draw(it, file); q('[data-a=cut]').hidden = false; } } } catch (e) { toast('Fichier illisible'); } }; }
+    else if (o.why === 'perdu' || it.video) { note.innerHTML = `<span>${it.linked ? 'Original introuvable' : 'Seul l\'aperçu est gardé'}</span><button>${it.video ? 'Choisir la vidéo' : 'Choisir la photo'}</button>`; note.lastChild.onclick = async () => { const [x] = await choose(false).catch(() => []); if (!x) return; try { if (it.video && !it.linked && !it.copy) { it.date = await shotDate(x.file); list.sort((a, b) => a.date - b.date); i = list.indexOf(it); } await fill(it, x); changed = true; if (me === turn) show(false); } catch (e) { toast(why(e)); } }; }
   }
   const setWay = w => { stage.classList.toggle('tall', w === 'y'); el.querySelectorAll('[data-w]').forEach(b => b.setAttribute('aria-checked', b.dataset.w === w)); zoom.cover(); };   // sans choix enregistré, deux photos en largeur se placent l'une sous l'autre
   el.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { localStorage.setItem(WAY, b.dataset.w); haptic('tick'); setWay(b.dataset.w); });
