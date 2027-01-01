@@ -390,6 +390,7 @@ function muscleChips(id) {
   return `<button type="button" class="mbtn" id="mbtn" aria-pressed="false" aria-label="Voir les muscles"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M7.400 2.600c1.500-.7 3.700-.6 4.600.3.800.8.700 2.300-.200 3-.700.600-1.600.700-2.400.500l-.300 6.700c1.300-1.200 2.800-1.700 4.400-1.500 1.900.200 3.200 1.200 4.300 2 .8.600 1.700.900 2.700 1 .7.100 1.100.5 1.100 1.100v3c0 .6-.4 1-1 1.200-3.100.9-6.200 1.200-9.200 1-3-.200-5.700-.900-7.500-2.200-.700-.500-.900-1.200-.800-2 .500-4.500 1.600-9 2.900-12.500.300-.800.700-1.300 1.400-1.600z"/><path class="no" d="M4 21L20.500 4.500" pathLength="1"/><path class="no in" d="M4 21L20.500 4.500" pathLength="1"/></svg></button><div class="muscles${m[0].length + m[1].length > 5 ? " many" : ""}">${m[0].length ? '<b>Principaux</b>' : ''}${m[0].map(k => chip(k, 'p')).join('')}${m[1].length ? '<b>Secondaires</b>' : ''}${m[1].map(k => chip(k, 's')).join('')}</div>`;
 }
 // ---------- Variantes de prise ou de matériel ----------
+let keepView = false;   // changement de prise : la vue 3D ne bouge pas
 let alt = null, nextAlt = null;   // variante montrée en 3D, et celle à montrer à la prochaine ouverture de fiche
 const variantNow = id => variantsOf(id)?.find(x => x.id === id && (x.v || null) === (alt?.v || null));
 function variantBtn(id) {
@@ -408,10 +409,10 @@ function bindVariants(id) {
   menu.querySelectorAll('button').forEach(b => b.onclick = async () => {
     const x = g[+b.dataset.alt]; open(false); if (x === variantNow(id)) return;
     haptic('tick');
-    if (x.id !== id) { nextAlt = x.mv ? x : null; goSkill(x.id); return; }
+    if (x.id !== id) { nextAlt = x.mv ? x : null; keepView = true; goSkill(x.id); return; }
     alt = x.mv ? x : null; btn.innerHTML = gripIcon(x.ico); btn.setAttribute('aria-label', `Changer de prise, ${x.name}`);
     menu.querySelectorAll('button').forEach(o => o.setAttribute('aria-checked', o === b));
-    try { await v3d.show($('#v3d'), id, false, !calm(), alt?.mv); } catch (e) { /* la figure précédente reste */ }
+    try { await v3d.show($('#v3d'), id, false, !calm(), alt?.mv, true); } catch (e) { /* la figure précédente reste */ }
   });
 }
 // ---------- Figure en plein écran ----------
@@ -490,7 +491,8 @@ async function mount3d(id, hold = false) {
   if ($('#mbtn')) $('#mbtn').onclick = () => { haptic('tap'); v3d?.togglePanel?.(); };
   host.addEventListener('musclefocus', e => { document.querySelectorAll('.mus').forEach(b => { const k = b.dataset.m, on = k === e.detail; b.classList.toggle('on', on); const full = on && preciseName(sheetId, k); b.innerHTML = MUSCLE_LABEL[k] + (full && full !== MUSCLE_LABEL[k] ? `<small>${full}</small>` : ''); }); });   // touché, un muscle donne aussi son nom exact
   document.querySelectorAll('.mus').forEach(b => { b.onclick = ev => { ev.stopPropagation(); haptic('tick'); v3d?.focusMuscle(b.dataset.m); }; });
-  try { v3d ||= await import('./viewer3d.js'); return await v3d.show(host, id, hold, !calm(), alt?.mv); } catch (e) { host.hidden = true; return false; }
+  const keep = keepView; keepView = false;
+  try { v3d ||= await import('./viewer3d.js'); return await v3d.show(host, id, hold, !calm(), alt?.mv, keep); } catch (e) { host.hidden = true; return false; }
 }
 // ---------- La fiche s'ouvre depuis le rond touché, et s'y referme ----------
 let originBox = null, flyer = null;

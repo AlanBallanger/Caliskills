@@ -625,14 +625,14 @@ function glide(S, dt) {
   const g = S.glide; g.t = Math.min(1, g.t + dt / GLIDE); const u = g.t, e = u * u * u * (u * (u * 6 - 15) + 10), same = g.prop === (S.cur.mv.prop || '');
   // pose d'arrivée, mains comprises
   Object.values(S.bones).forEach(b => b.quaternion.identity()); S.bones.root.position.copy(S.restRoot);
-  if (S.cur.clipData) applyClip(S, S.cur.clipData, clock(S.cur.mv, S.cur.clipData, 0, S.begin).t); else applyPose(S, S.meta.poses[S.cur.mv.pose]);
+  if (S.cur.clipData) applyClip(S, S.cur.clipData, clock(S.cur.mv, S.cur.clipData, g.keep ? S.time : 0, S.begin).t); else applyPose(S, S.meta.poses[S.cur.mv.pose]);
   showProp(S, S.cur.mv.prop, S.cur.mv); S.model.updateMatrixWorld(true); followHands(S);
   for (const [n, b] of Object.entries(S.bones)) b.quaternion.slerpQuaternions(g.q[n], _q.copy(b.quaternion), e);
   S.bones.root.position.lerpVectors(g.root, _p2.copy(S.bones.root.position), e);
   // l'ancien agrès s'efface, puis le nouveau apparaît ; le même agrès reste en place
   if (!same) { showProp(S, u < .4 ? g.prop : S.cur.mv.prop, S.cur.mv); fadeProps(S, u < .4 ? 1 - u / .4 : (u - .4) / .6); }
   S.model.updateMatrixWorld(true); followHands(S, true);
-  const turn = Math.atan2(Math.sin(g.to - g.yaw), Math.cos(g.to - g.yaw)); if (!S.touched) S.yaw = g.yaw + turn * e; S.pitch = g.pitch + (PITCH - g.pitch) * e;
+  const turn = Math.atan2(Math.sin(g.to - g.yaw), Math.cos(g.to - g.yaw)); if (!S.touched) S.yaw = g.yaw + turn * e; if (!g.keep) S.pitch = g.pitch + (PITCH - g.pitch) * e;
   for (let i = 0; i < S.data.length; i++) S.data[i] = g.ink[i] + (g.goal[i] - g.ink[i]) * e; S.palette.needsUpdate = true;
   if (u === 1) { S.glide = null; fadeProps(S, 1); }
 }
@@ -752,7 +752,7 @@ export function togglePanel() {
   s.panel = !s.panel; s.host.dispatchEvent(new CustomEvent('muscledetail', { detail: s.panel }));
   if (!s.panel) { if (s.mf) focusMuscle(null); paint(s, s.id, true); }
 }
-export async function show(host, id, hold = false, smooth = false, alt = null) {   // alt : variante de prise ou de matériel
+export async function show(host, id, hold = false, smooth = false, alt = null, keep = false) {   // alt : variante de prise ou de matériel ; keep : la vue et le moment du mouvement restent les mêmes
   const mv = alt || MOVE3D[id]; if (!mv) return false;
   // une figure est déjà à l'écran : elle passe tout de suite dans la nouvelle fiche et continue de bouger pendant le chargement
   const on = smooth && !hold && st?.raf && st.cur && st.host, turn = st ? st.turn = (st.turn || 0) + 1 : 0;
@@ -761,6 +761,7 @@ export async function show(host, id, hold = false, smooth = false, alt = null) {
   try { s = await init(); } catch (e) { console.warn('3D indisponible', e); host.hidden = true; return false; }
   const clipData = mv.clip ? await loadClip(mv.clip).catch(() => null) : null;
   if (!host.isConnected || (turn && s.turn !== turn)) return false;
+  const view = keep && on ? { yaw: s.yaw, pitch: s.pitch, zoom: s.zoom, zoomT: s.zoomT, pan: [...s.pan], panT: [...s.panT], touched: s.touched, time: s.time, begin: s.begin, d: s.cur.clipData?.duration, mf: !!s.mf } : null;
   const was = on ? capture(s) : null, again = on && s.id === id && s.cur.mv === mv;
   cancelAnimationFrame(s.raf); if (!again) endFete(s); s.glide = null; fadeProps(s, 1);
   Object.values(s.bones).forEach(b => b.quaternion.identity());
@@ -775,7 +776,11 @@ export async function show(host, id, hold = false, smooth = false, alt = null) {
   resize();
   if (was) {
     Object.assign(s, { zoom: was.zoom, shift: was.shift, pan: was.pan, focus: was.focus || null, span: was.span });
-    if (!again) { s.glide = { ...was, to: s.yaw, goal: s.data.slice() }; s.data.set(was.ink); s.yaw = was.yaw; s.pitch = was.pitch; }
+    if (view) {   // même angle, même zoom, même cadrage, même instant
+      const sway = t => view.touched ? 0 : Math.sin(t * .4) * .6, time = clipData && view.d ? view.time * clipData.duration / view.d : view.time;
+      Object.assign(s, { pitch: view.pitch, zoomT: view.mf ? 1 : view.zoomT, pan: view.pan, panT: view.panT, touched: view.touched, time, begin: view.begin, yaw: view.yaw + sway(view.time) - sway(time) });
+      s.glide = { ...was, yaw: s.yaw, to: s.yaw, keep: true, goal: s.data.slice() }; s.data.set(was.ink);
+    } else if (!again) { s.glide = { ...was, to: s.yaw, goal: s.data.slice() }; s.data.set(was.ink); s.yaw = was.yaw; s.pitch = was.pitch; }
   }
   if (!host._bound) {
     host._bound = true;
@@ -809,7 +814,7 @@ export async function show(host, id, hold = false, smooth = false, alt = null) {
     };
     host.addEventListener('pointerup', end); host.addEventListener('pointercancel', end);
   }
-  s.hold = hold; if (!again) { s.begin = !hold; s.time = 0; s.rate = hold ? 0 : .3; } s.t0 = performance.now();
+  s.hold = hold; if (view) s.rate = .3; else if (!again) { s.begin = !hold; s.time = 0; s.rate = hold ? 0 : .3; } s.t0 = performance.now();
   frame(s.t0);   // première image tout de suite
   host.classList.remove('loading');
   return true;
