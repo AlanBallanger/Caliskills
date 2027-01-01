@@ -165,7 +165,9 @@ function buildProps() {
   const glass = new THREE.MeshStandardMaterial({ color: 0x8fb0e6, roughness: .5, transparent: true, opacity: .2, depthWrite: false, side: THREE.DoubleSide });
   const metal = new THREE.MeshStandardMaterial({ color: 0x93a0b8, roughness: .26, metalness: 1, transparent: true });
   const band = new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: .6, transparent: true });
-  root.userData.fade = [wood, glass, metal, band].map(m => [m, m.opacity]);
+  const latex = new THREE.MeshStandardMaterial({ color: 0x9fd62f, roughness: .55, transparent: true });   // bande élastique
+  const latexFlat = latex.clone(); latexFlat.flatShading = true; latexFlat.side = THREE.DoubleSide;
+  root.userData.fade = [wood, glass, metal, band, latex, latexFlat].map(m => [m, m.opacity]);
   for (const [name, parts] of Object.entries(PROPS)) {
     const g = new THREE.Group(); g.name = name; g.visible = false;
     for (const p of parts) {
@@ -197,6 +199,14 @@ function buildProps() {
       }
       else if (p[0] === 'link') { // élastique, corde, bâton : va d'un point à l'autre (point fixe [x, y, z] ou nom d'os) : p = [type, de, vers, rayon, couleur]
         m = new THREE.Mesh(new THREE.CylinderGeometry(p[3] || .008, p[3] || .008, 1, 10), p[4] === 'metal' ? metal : p[4] === 'wood' ? wood : band); m.userData.link = [p[1], p[2]];
+      }
+      else if (p[0] === 'loop') { // bande élastique fermée, nouée à une barre : p = [type, point du nœud, axe de la barre, où passe la boucle (pieds, mains, buste)]
+        m = new THREE.Group(); const knot = new THREE.Group(), tie = new THREE.Mesh(new THREE.BoxGeometry(.046, .016, .02), latex); tie.position.y = -.03;
+        for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(.0265, .0265, .021, 24), latex); c.rotation.z = Math.PI / 2 - s * .2; c.position.x = s * .019; knot.add(c); }
+        knot.add(tie); knot.position.set(...p[1]);
+        const geo = new THREE.BufferGeometry(), idx = []; geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(LOOP_N * 4 * 3), 3));
+        for (let i = 0; i < LOOP_N - 1; i++) for (let k = 0; k < 4; k++) { const a = i * 4 + k, b = i * 4 + (k + 1) % 4; idx.push(a, b, a + 4, b, b + 4, a + 4); }
+        geo.setIndex(idx); const strap = new THREE.Mesh(geo, latexFlat); strap.frustumCulled = false; m.add(knot, strap); m.userData.loop = { at: new THREE.Vector3(...p[1]), axis: new THREE.Vector3(...p[2]), to: p[3], knot, strap };
       }
       else if (p[0] === 'at') { // charge portée : p = [type, os (ou deux os : milieu), rayon, épaisseur, décalage]
         m = new THREE.Mesh(new THREE.CylinderGeometry(p[2], p[2], p[3], 28), metal); m.rotation.x = p[5] ? 0 : Math.PI / 2; m.userData.at = [p[1], p[4]];
@@ -326,10 +336,54 @@ function gripPole(S) {
 }
 const _k = new THREE.Vector3(), _k2 = new THREE.Vector3();
 const spot = (S, w, v) => { if (typeof w[0] === 'number') return v.set(...w); if (Array.isArray(w[1])) return S.bones[w[0]].getWorldPosition(v).add(_k.set(...w[1])); const n = typeof w === 'string' ? [w] : w; v.set(0, 0, 0); for (const b of n) v.add(S.bones[b].getWorldPosition(_k)); return v.divideScalar(n.length); };
+// Bande élastique : un seul ruban plat part du nœud, fait le tour des pieds, des mains ou du buste et revient au nœud.
+const LOOP_N = 72;
+function followLoop(S, L) {
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), W = (b, o) => o.applyQuaternion(S.bones[b].getWorldQuaternion(_hq0)).add(S.bones[b].getWorldPosition(_k)), ax = L.axis, side = s => s < 0 ? 'r' : 'l';
+  let half, hug;   // half(s) : points d'un brin, du nœud au milieu de la boucle ; hug(s) : sens de la largeur du ruban autour du corps
+  if (L.to === 'pieds') {
+    const nez = [['head', .13, .08], ['spine_04', .15, 0], ['spine_02', .135, 0], ['pelvis', .135, 0], ['shin_r', .08, 0], ['shin_l', .08, 0], ['foot_r', .07, .04], ['foot_l', .07, .04]].map(([b, z, y]) => S.bones[b].getWorldPosition(V()).add(V(0, y, z)));
+    half = s => {
+      const f = 'foot_' + side(s), out = W(f, V(s * .052, -.03, .055)), sole = W(f, V(s * .03, -.082, .055)), mid = W('foot_r', V(0, -.084, .055)).add(W('foot_l', V(0, -.084, .055))).multiplyScalar(.5), A = L.at, pts = [[A.y - .034, A.z]];
+      // ruban tendu : il suit le devant du corps là où celui-ci dépasse de la ligne droite
+      const line = y => A.z + (out.z - A.z) * (A.y - y) / Math.max(.01, A.y - out.y);
+      for (const q of nez) if (q.y < A.y - .04 && q.y > out.y + .05) { const e = q.z - line(q.y); if (e > 0) pts.push([q.y, line(q.y) + e * THREE.MathUtils.smoothstep(A.y - q.y, .04, .22)]); }
+      pts.push([out.y, out.z]); pts.sort((a, b) => b[0] - a[0]);
+      const h = []; for (const q of pts) { while (h.length > 1) { const [a, b] = h.slice(-2); if ((b[1] - a[1]) * (a[0] - q[0]) <= (q[1] - a[1]) * (a[0] - b[0])) h.pop(); else break; } h.push(q); }
+      return [...h.slice(0, -1).map(([y, z]) => { const k = (A.y - y) / (A.y - out.y); return V(A.x + s * .012 + (out.x - A.x - s * .012) * k * k, y, z); }), out, sole, mid];
+    };
+    hug = s => V(0, 0, 1).applyQuaternion(S.bones['foot_' + side(s)].getWorldQuaternion(_hq0));
+  } else if (L.to === 'mains') {
+    const c = spot(S, S.grip.length > 1 ? ['middle_01_l', 'middle_01_r'] : 'middle_01_r', V()), d = c.clone().sub(L.at).normalize(), n = V().copy(ax);
+    half = s => [L.at.clone().addScaledVector(d, .034).addScaledVector(n, s * .012), c.clone().addScaledVector(d, -.05).addScaledVector(n, s * .03), c.clone().addScaledVector(d, .01).addScaledVector(n, s * .026), c.clone().addScaledVector(d, .03)];
+    hug = () => V(0, 0, 1);
+  } else {
+    const w = (x, y, z) => W('spine_04', V(x, y, z)), d = w(0, 0, -.1).sub(L.at).normalize();
+    half = s => [L.at.clone().addScaledVector(d, .034).addScaledVector(ax, s * .012), w(s * .13, .03, -.13), w(s * .178, .01, -.05), w(s * .175, 0, .04), w(s * .12, -.01, .125), w(0, -.015, .15)];
+    hug = () => V(0, 1, 0).applyQuaternion(S.bones.spine_04.getWorldQuaternion(_hq0));
+  }
+  const pos = L.strap.geometry.attributes.position, H = LOOP_N / 2; let len = 0; const ds = {};
+  for (const s of [-1, 1]) {
+    const q = half(s), cum = [0]; for (let i = 1; i < q.length; i++) cum.push(cum[i - 1] + q[i].distanceTo(q[i - 1])); len = cum[cum.length - 1];
+    const turn = cum[L.to === 'pieds' ? q.length - 3 : 1], far = len - turn; ds[s] = [];   // le long brin, puis le tour : la moitié des points chacun
+    for (let i = 0; i < H; i++) { const u = i / (H - 1), x = u < .6 ? turn * u / .6 : turn + far * (u - .6) / .4; let k = 1; while (k < q.length - 1 && cum[k] < x) k++; const f = (x - cum[k - 1]) / Math.max(1e-5, cum[k] - cum[k - 1]); ds[s].push([q[k - 1].clone().lerp(q[k], Math.min(1, f)), THREE.MathUtils.smoothstep(x, turn - .3, turn - .02)]); }
+    for (let n = 0; n < 2; n++) { const c = ds[s].map(a => a[0].clone()); for (let i = 1; i < H - 1; i++) ds[s][i][0].copy(c[i - 1]).add(c[i + 1]).addScaledVector(c[i], 2).multiplyScalar(.25); }   // angles adoucis
+  }
+  const path = [...ds[-1].map(a => [...a, -1]), ...ds[1].reverse().map(a => [...a, 1])], wide = THREE.MathUtils.clamp(.017 / Math.sqrt(len), .0095, .015), T = V(), B = V(), N = V(), old = V();   // plus la bande s'étire, plus elle est fine
+  path.forEach(([c, k, s], i) => {
+    T.copy(path[Math.min(LOOP_N - 1, i + 1)][0]).sub(path[Math.max(0, i - 1)][0]); if (T.lengthSq() < 1e-9) T.set(0, 1, 0); T.normalize();
+    const h = hug(s); if (h.dot(ax) < 0) h.negate(); B.copy(ax).multiplyScalar(1 - k).addScaledVector(h, k); B.addScaledVector(T, -B.dot(T)); if (B.lengthSq() < 1e-6) B.copy(old); B.normalize(); old.copy(B); N.crossVectors(T, B).multiplyScalar(.0028);
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([b, n], j) => pos.setXYZ(i * 4 + j, c.x + B.x * wide * b + N.x * n, c.y + B.y * wide * b + N.y * n, c.z + B.z * wide * b + N.z * n));
+  });
+  pos.needsUpdate = true; L.strap.geometry.computeVertexNormals();
+  const y = L.at.clone().sub(path[6][0]); y.addScaledVector(ax, -y.dot(ax)).normalize(); L.knot.quaternion.setFromRotationMatrix(_hm.makeBasis(ax, y, N.crossVectors(ax, y)));
+}
+const _hq0 = new THREE.Quaternion();
 function followLinks(S) {
   for (const g of S.props.children) if (g.visible) for (const m of g.children) {
     if (m.userData.jrope) { spot(S, 'hand_r', _hp); spot(S, 'hand_l', _hq); m.position.copy(_hp).add(_hq).multiplyScalar(.5); m.scale.set(_hp.distanceTo(_hq), m.userData.jrope, 1); spot(S, 'middle_01_r', _k2).sub(_hp).setX(0).normalize(); m.rotation.set(Math.atan2(_k2.z, _k2.y), 0, 0); }
     else if (m.userData.link) { spot(S, m.userData.link[0], _hp); spot(S, m.userData.link[1], _hq); m.position.copy(_hp).add(_hq).multiplyScalar(.5); _hq.sub(_hp); m.scale.y = Math.max(.01, _hq.length()); m.quaternion.setFromUnitVectors(UP, _hq.normalize()); }
+    else if (m.userData.loop) followLoop(S, m.userData.loop);
     else if (m.userData.cuff) { S.bones['foot_' + m.userData.cuff].getWorldPosition(_hp); S.bones['shin_' + m.userData.cuff].getWorldPosition(_hw).sub(_hp).normalize(); m.quaternion.setFromUnitVectors(UP, _hw); m.position.copy(_hp).addScaledVector(_hw, .085); }
     else if (m.userData.at) { spot(S, m.userData.at[0], _hp); const o = m.userData.at[1] || [0, 0, 0]; m.position.set(_hp.x + o[0], _hp.y + o[1], _hp.z + o[2]); }
   }
