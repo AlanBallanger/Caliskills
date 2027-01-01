@@ -2,7 +2,7 @@
 // Aller dans une région = zoomer à l'intérieur de sa bulle ; en sortir = dézoomer.
 import { closure, level, totalStats, MASTER_LEVEL } from './state.js';
 import { SPOTS, hubMarkup, shown, WHEEL_R, CORE_R } from './hub.js';
-import { HUB_C, NODE_X, radialMarkup, radialPos, radialRegions, regionSize, FIT_RADIUS, RAD_HUB, setNodePos } from './radial.js';
+import { HUB_C, NODE_X, radialMarkup, radialPos, radialRegions, regionSize, FIT_RADIUS, RAD_HUB, dropNode } from './radial.js';
 
 let ZOOM = 2.5;
 const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
@@ -127,8 +127,10 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onIsle,
   let dbg = null;
   const setDebug = on => { if (on && !dbg) { dbg = document.createElement('pre'); dbg.className = 'zoom-dbg'; host.appendChild(dbg); queueMicrotask(() => schedule()); } else if (!on && dbg) { dbg.remove(); dbg = null; } };
   setDebug(localStorage.getItem('caliskills.dbg') === '1');
+  svg.classList.toggle('grid', localStorage.getItem('caliskills.grid') === '1');
   function apply() {
     const k = st.k, r = .4 + .6 * (k - 1) / Math.max(.3, ZOOM - 1), ls = localScale(), far = r < .55;   // 0,4 à l'accueil, 1 quand une région remplit l'écran
+    svg.classList.toggle('far', st.mode === 'hub');
     if (dbg) requestAnimationFrame(() => { if (!dbg) return; const vis = lodEls.reduce((n, e) => n + (e.skill && e.vis ? 1 : 0), 0); dbg.textContent = `zoom k ${k.toFixed(2)} · relatif r ${r.toFixed(2)}\nrégion ${ZOOM.toFixed(2)} · max ${(ZOOM * 10).toFixed(1)}\nskills affichés ${vis}`; });
     cam.style.transform = `translate(${st.x.toFixed(2)}px, ${st.y.toFixed(2)}px) scale(${k.toFixed(4)})`;
     // La plaque de catégorie s'efface en zoomant ; les compétences clés restent à leur place, les autres apparaissent autour.
@@ -416,7 +418,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onIsle,
   const end = e => {
     if (drag && e.pointerId === drag.pid) {
       const d = drag; drag = null; d.ent.el.classList.remove('dragging');
-      if (d.lx != null && e.type === 'pointerup') { const sp = SPOTS[d.rid]; setNodePos(d.rid, d.ent.skill, sp.x + d.lx * RAD_HUB / FIT_RADIUS, sp.y + d.ly * RAD_HUB / FIT_RADIUS); update(); onEdit && onEdit(); }
+      if (d.lx != null && e.type === 'pointerup') { const sp = SPOTS[d.rid]; dropNode(d.rid, d.ent.skill, sp.x + d.lx * RAD_HUB / FIT_RADIUS, sp.y + d.ly * RAD_HUB / FIT_RADIUS); update(); onEdit && onEdit(); }
       else update();
       return;
     }
@@ -459,7 +461,7 @@ export function createWorld(host, { onRegion, onSkill, onSelect, onMode, onIsle,
     view: () => st.rid && st.mode === 'region' ? { rid: st.rid, k: st.k, cx: (W / 2 - st.x) / st.k, cy: (H / 2 - st.y) / st.k } : null,
     restore: v => { goRegion(v.rid, false); Object.assign(st, inside({ k: v.k, x: W / 2 - v.k * v.cx, y: H / 2 - v.k * v.cy }), { k: v.k }); apply(); },
     goRegion, goHub, update, reveal, highlight, relayout: () => layout(), focusNode, setDebug,
-    setEdit: on => { edit = !!on; svg.classList.toggle('editing', edit); },
+    setGrid: on => svg.classList.toggle('grid', !!on), setEdit: on => { edit = !!on; svg.classList.toggle('editing', edit); },
     zoomBy: f => { active(); const a = { k: st.k }; tween((() => { const nk = Math.max(kMin, Math.min(kMax(), st.k * f)), r = nk / st.k; return { k: nk, x: W / 2 - (W / 2 - st.x) * r, y: H / 2 - (H / 2 - st.y) * r }; })(), 280, settle); },
     get mode() { return st.mode; }, get rid() { return st.rid; },
     destroy: () => { cancelAnimationFrame(anim); ro.disconnect(); },
