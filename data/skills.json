@@ -5468,25 +5468,6 @@
   "confidence": "medium"
  },
  {
-  "id": "l-sit-one-leg-supported",
-  "name": "One-leg supported L-sit",
-  "category": "core",
-  "tier": 1,
-  "landmark": false,
-  "unit": "seconds",
-  "per_side": false,
-  "levels": [
-   10,
-   20,
-   30
-  ],
-  "prerequisites": [
-   "l-sit-foot-supported"
-  ],
-  "ready_note_source": "Foot-supported L-sit held 30 s (its level 3).",
-  "confidence": "medium"
- },
- {
   "id": "l-sit-tuck",
   "name": "Tuck L-sit",
   "category": "core",
@@ -5500,10 +5481,10 @@
    30
   ],
   "prerequisites": [
-   "l-sit-one-leg-supported",
+   "l-sit-foot-supported",
    "support-hold"
   ],
-  "ready_note_source": "One-leg supported L-sit 30 s and a support hold of 30 s (both level 3).",
+  "ready_note_source": "Foot-supported L-sit 30 s and a support hold of 30 s (both level 3).",
   "confidence": "medium"
  },
  {
@@ -6108,23 +6089,6 @@
   ]
  },
  {
-  "id": "one-arm-dragon-press",
-  "name": "One-arm dragon press",
-  "category": "core",
-  "tier": 5,
-  "landmark": false,
-  "unit": "reps",
-  "per_side": true,
-  "levels": [
-   1,
-   3,
-   5
-  ],
-  "prerequisites": [
-   "dragon-press"
-  ]
- },
- {
   "id": "dead-bug",
   "name": "Dead bug",
   "category": "core",
@@ -6409,23 +6373,6 @@
   ],
   "prerequisites": [
    "ab-wheel-negative"
-  ]
- },
- {
-  "id": "weighted-ab-wheel",
-  "name": "Weighted ab wheel rollout",
-  "category": "core",
-  "tier": 4,
-  "landmark": false,
-  "unit": "reps",
-  "per_side": false,
-  "levels": [
-   1,
-   3,
-   5
-  ],
-  "prerequisites": [
-   "ab-wheel"
   ]
  },
  {

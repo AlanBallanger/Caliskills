@@ -136,7 +136,7 @@ const OWN = {
 
 // Le matériel affiché est celui que l'on voit dans la 3D (accessoires `prop` de MOVE3D) ; sinon, le mouvement se fait au sol.
 const FROM_PROP = [
-  [/^ring|^strapP/, 'Anneaux'], [/^bars$/, 'Barres parallèles'], [/^paral$/, 'Parallettes ou barres parallèles'],
+  [/^ring|^strapP/, 'Anneaux'], [/^bars$/, 'Barres parallèles'], [/^paralN?$/, 'Parallettes ou barres parallèles'],
   [/^(pbar|bar_|barJ|barM)/, 'Barre de traction'], [/^(lowbar|barI|barV|barD|barS|dbar)$/, 'Barre basse'], [/^pole/, 'Barre verticale'],
   [/^wall/, 'Mur'], [/^(box|steps)/, 'Box ou marche stable'], [/^(bnch|bench)/, 'Banc'], [/^ghd$/, 'Banc à lombaires'],
   [/^wheel/, 'Roue abdominale'], [/^ramp$/, 'Plan incliné'], [/^(belt|ankles|plate)/, 'Lest'], [/^band/, 'Élastique'],

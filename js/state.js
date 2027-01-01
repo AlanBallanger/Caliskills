@@ -28,6 +28,7 @@ export async function loadData() {
   { const hasKid = new Set(skills.flatMap(s => s.prerequisites)); skills = skills.filter(s => s.prerequisites.length || hasKid.has(s.id)); }
   skills.forEach(s => { s.en = s.name; }); applyNames();
   byId = Object.fromEntries(skills.map(s => [s.id, s]));
+  store.goals = store.goals.filter(g => byId[g]);   // une compétence retirée du catalogue ne reste pas en objectif
   skills.forEach(s => { kids[s.id] = []; });
   skills.forEach(s => s.prerequisites.forEach(p => kids[p].push(s.id)));
   skills.forEach(s => {
