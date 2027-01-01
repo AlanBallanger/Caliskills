@@ -156,7 +156,13 @@ const ovr = id => LOCAL[id] || SHIPPED[id];
 export const loadShippedLayout = o => {
   // nouvelle disposition livrée : les anciens déplacements de cet appareil sont mis de côté (caliskills.layout.old), une seule fois
   try { const v = String(o?.version || 1); if (v !== (localStorage.getItem('caliskills.layout.v') || '1')) { if (Object.keys(LOCAL).length) localStorage.setItem('caliskills.layout.old', JSON.stringify(LOCAL)); LOCAL = {}; localStorage.removeItem(LS_LAYOUT); localStorage.setItem('caliskills.layout.v', v); } } catch (e) { /* stockage indisponible */ }
-  Object.entries(o?.nodes || o || {}).forEach(([id, v]) => { if (Array.isArray(v)) SHIPPED[id] = v; }); };
+  Object.entries(o?.nodes || o || {}).forEach(([id, v]) => { if (Array.isArray(v)) SHIPPED[id] = v; });
+  // un déplacement fait à la main reste, sauf si la nouvelle disposition a mis un autre skill sur ce point
+  for (let again = true; again;) {
+    again = false; const at = {};
+    Object.keys(SHIPPED).forEach(id => { const k = ovr(id).join(); (at[k] ||= []).push(id); });
+    Object.values(at).filter(l => l.length > 1).forEach(l => l.forEach(id => { if (LOCAL[id]) { delete LOCAL[id]; again = true; } }));
+  } };
 // Grille de la carte : un point tous les GRID, calée sur le centre du monde ; chaque skill est sur un point, un seul par point.
 export const GRID = 17;
 const snap = (x, y) => [HUB_C.x + Math.round((x - HUB_C.x) / GRID) * GRID, HUB_C.y + Math.round((y - HUB_C.y) / GRID) * GRID];
