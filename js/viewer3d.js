@@ -611,6 +611,7 @@ const FOCUS_BONES = ['head', 'pelvis', 'hand_r', 'hand_l', 'foot_r', 'foot_l'];
 const PITCH = .17;
 function frame(now) {
   if (!st.host || !st.cur) return;
+  if (document.body.dataset.photos) { st.t0 = now; st.raf = requestAnimationFrame(frame); return; }   // photos à l'écran ou en préparation : la figure attend
   // horloge propre à la scène : arrêtée pendant l'ouverture, puis elle accélère jusqu'à la vitesse normale
   const dt = Math.min(.1, Math.max(0, (now - st.t0) / 1000)), gliding = !!st.glide; st.t0 = now;
   if (st.glide) glide(st, dt);

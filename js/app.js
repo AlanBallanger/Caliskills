@@ -15,6 +15,7 @@ import { describe } from './descriptions.js';
 import { searchSkills, namesLang, setNamesLang } from './names.js';
 import { gearIcon, CHOICE } from './gear.js';
 import { pictogram, hasPictogram } from './figures.js';
+import { paintPhotos, closePhoto, clearPhotos } from './photos.js';
 
 const $ = s => document.querySelector(s);
 const view = $('#view'), sheet = $('#sheet'), title = $('#title'), headRight = $('#head-right');
@@ -321,14 +322,14 @@ function openSheet(id) {
       ${describe(id) ? `<p class="desc">${esc(describe(id))}</p>` : ''}
       ${navStrip(id)}
       <div class="tabs" id="tabs" role="tablist"><i></i>${TABS.map(([k, n, d]) => `<button role="tab" data-tab="${k}" aria-label="${n}"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg><span>${n}</span></button>`).join('')}</div>
-      <div class="panel" data-panel="lv"><div class="lvg" id="levels"></div><div id="won"></div>
+      <div class="panel" data-panel="lv"><div class="lvg" id="levels"></div><div id="won"></div><div class="phs" id="phs"></div>
         <div class="crit"><b>Pour que ça compte</b><ul>${critOf(s).map(c => `<li>${esc(c)}</li>`).join('')}</ul></div></div>
       <div class="panel" data-panel="tech"><ol class="stepl">${g.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol><div class="errbox"><b>Erreurs fréquentes</b><ul>${g.mistakes.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></div>
       <div class="panel" data-panel="vid">${G.videosOf(s).map(v => `<button class="vid" data-vid><span class="pl"></span><b>${esc(v.t)}</b><small>Bientôt</small></button>`).join('')}</div>
       <div class="panel" data-panel="train">${trainBody(s, id)}</div>
       <div class="panel" data-panel="gear">${G.equipmentOf(s).map((x, i, all) => CHOICE[x] ? `${all[i - 1] === 'Aucun matériel' ? '<p class="gi-or">ou</p>' : ''}<div class="gi-row two">${CHOICE[x].map(y => `<span>${gearIcon(y)}${esc(y)}</span>`).join('<em>ou</em>')}</div>` : `<div class="gi-row">${gearIcon(x)}<span>${esc(x)}</span></div>`).join('')}</div>
     </div>`;
-  paintLevels(id); pickTab(tab);
+  paintLevels(id); paintPhotos($('#phs'), id, toast); pickTab(tab);
   $('#tabs').querySelectorAll('button').forEach(b => b.onclick = () => { if (tab !== b.dataset.tab) haptic('tick'); pickTab(b.dataset.tab); });
   const from = sheet.classList.contains('open') ? null : originBox || nodeBox(id); originBox = null;
   if (!sheet.classList.contains('open')) { sheet.classList.add('enter'); setTimeout(() => sheet.classList.remove('enter'), 460); }   // montée un peu plus lente à l'ouverture
@@ -365,7 +366,7 @@ let sheetId = null;
 // Swipe horizontal n'importe où sur la fiche : droite → plus simple, gauche → plus dur.
 (() => {
   let sx = 0, sy = 0, on = false;
-  sheet.addEventListener('touchstart', e => { on = e.touches.length === 1 && !e.target.closest('#v3dbox, #navstrip'); if (on) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
+  sheet.addEventListener('touchstart', e => { on = e.touches.length === 1 && !e.target.closest('#v3dbox, #navstrip, .ph-row'); if (on) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
   sheet.addEventListener('touchend', e => {
     if (!on || !sheetId) return; on = false;
     const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
@@ -580,10 +581,10 @@ async function flyIn(id, from, shown) {
 }
 // Le retour du téléphone (ou Échap) ferme la fiche : elle occupe une étape d'historique tant qu'elle est ouverte.
 let guard = false;
-addEventListener('popstate', () => { if (guard && (ungate() || (isWide() && (setWide(false), true)))) { history.pushState(history.state, ''); return; } if (guard) { guard = false; closeSheet(); } });
-addEventListener('keydown', e => { if (e.key === 'Escape' && ungate()) return; if (e.key === 'Escape' && isWide()) { setWide(false); return; } if (e.key === 'Escape' && sheet.classList.contains('open')) closeSheet(); });
+addEventListener('popstate', () => { if (guard && (closePhoto() || ungate() || (isWide() && (setWide(false), true)))) { history.pushState(history.state, ''); return; } if (guard) { guard = false; closeSheet(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && (closePhoto() || ungate())) return; if (e.key === 'Escape' && isWide()) { setWide(false); return; } if (e.key === 'Escape' && sheet.classList.contains('open')) closeSheet(); });
 function closeSheet(plain = false) {
-  ungate(); dropWide(); redraw?.(); hush(); v3d?.home();
+  closePhoto(); ungate(); dropWide(); redraw?.(); hush(); v3d?.home();
   if (guard) { guard = false; if (!plain) history.back(); }
   const host = $('#v3d'), to = !plain && selected && host && sheet.classList.contains('open') && !calm() && nodeBox(selected);
   flyer?.remove(); flyer = null; if (!to) rim.clear();
@@ -696,7 +697,7 @@ function renderSettings() {
     </section>
     <h2>Plus</h2><section class="rows">
       <details><summary class="row">${ic('M12 3.500v17M3.500 12h17M9.500 6L12 3.500 14.500 6M9.500 18l2.500 2.500 2.500-2.500M6 9.500L3.500 12 6 14.500M18 9.500l2.500 2.500-2.500 2.500')}<span>Avancé</span>${next}</summary>
-        <button class="row" id="edit-on"><span>Déplacer les skills sur la carte</span>${next}</button><label class="row"><span>Taux de zoom affiché</span>${sw('dbg-zoom', localStorage.getItem('caliskills.dbg') === '1')}</label></details>
+        <button class="row" id="edit-on"><span>Déplacer les skills sur la carte</span>${next}</button><label class="row"><span>Taux de zoom affiché</span>${sw('dbg-zoom', localStorage.getItem('caliskills.dbg') === '1')}</label><a class="row" href="./js/test-lien.html"><span>Tester le lien vers mes photos</span>${next}</a></details>
       <details><summary class="row">${ic('M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5.500M12 7.600v.1')}<span>Crédits</span>${next}</summary>
         <p>Modèle anatomique 3D human-muscle-rig © 2026 Robin Neubauer, licence <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Adapté de BodyParts3D, © The Database Center for Life Science, licence CC BY 4.0. Rendu avec three.js (MIT).</p></details>
     </section>
@@ -717,7 +718,7 @@ function renderSettings() {
     try { S.importData(JSON.parse(await e.target.files[0].text())); toast('Progression importée'); renderSettings(); }
     catch (err) { toast('Fichier invalide'); }
   };
-  holdToRun($('#reset'), () => { S.resetAll(); toast('Progression effacée'); renderSettings(); });
+  holdToRun($('#reset'), () => { S.resetAll(); clearPhotos(); toast('Progression effacée'); renderSettings(); });
 }
 
 // Appui long : le bouton se remplit en 1,5 s ; relâcher avant annule.
