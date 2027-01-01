@@ -222,8 +222,8 @@ const navStrip = id => {
 const pickStep = (id, dir) => { const list = dir === 'easy' ? byId[id].prerequisites : kids[id]; return list.length ? list[Math.floor(Math.random() * list.length)] : null; };
 const TICK = '<svg class="tick" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M5 12.500l5 5L19.500 7"/></svg>';
 const LOCK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.500"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>';
-const TABS = [   // clé, nom, icône : marches, traction à la barre, chronomètre, parallettes, lecture
-  ['lv', 'Niveaux', '<path d="M5 20v-5M12 20v-10M19 20V4"/>'],
+const TABS = [   // clé, nom, icône : progression, traction à la barre, chronomètre, parallettes, lecture
+  ['lv', 'Progression', '<path d="M3 20h5.500v-5H14v-5h5.500V7M16 4.500l3.500-2.500L23 4.500"/>'],
   ['tech', 'Technique', '<path d="M3 2.500h18M8 2.500l-.500 3.700 2.700 3.200h3.600l2.700-3.200L16 2.500M12 9.400v4.500M9.200 21.700l2.800-7.800 2.800 7.800"/><circle cx="12" cy="5.800" r="1.100" fill="currentColor"/>'],
   ['train', 'Séance', '<circle cx="12" cy="13.500" r="7.500"/><path d="M12 9.500v4l2.500 2M9.500 2.500h5"/>'],
   ['gear', 'Matériel', '<path d="M2 12h13M4.500 12v8M12.500 12v8M2.800 20h3.400M10.800 20h3.400M9 4.500h13M11.500 4.500v4M19.500 4.500v8M17.800 12.500h3.400"/>'],
@@ -301,12 +301,15 @@ function showOnMap(from, to) {
   if (here) { world.update(); world.reveal(from, to); return; }
   go('#/r/' + rid); setTimeout(() => world?.reveal(from, to), 850);
 }
+// La carte du mouvement courant au milieu de la rangée ; à refaire quand l'onglet se montre, car caché il n'a pas de largeur.
+function midStrip() { const ns = $('#navstrip'), cu = ns?.querySelector('.cur'); if (cu) ns.scrollLeft = cu.offsetLeft - (ns.clientWidth - cu.offsetWidth) / 2; }
 function pickTab(k) {
   tab = k; const i = TABS.findIndex(x => x[0] === k);
   $('#tabs').style.setProperty('--i', i);
-  $('#tabs').style.gridTemplateColumns = TABS.map((_, j) => j === i ? '2.4fr' : '1fr').join(' ');
+  $('#tabs').style.gridTemplateColumns = TABS.map((_, j) => j === i ? '3fr' : '1fr').join(' ');
   $('#tabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === k));
   sheet.querySelectorAll('.panel').forEach(p => { p.hidden = p.dataset.panel !== k; });
+  if (k === 'lv') midStrip();
 }
 function openSheet(id) {
   const prevScroll = $('#sheet-in')?.scrollTop || 0, prevId = selected;
@@ -319,10 +322,10 @@ function openSheet(id) {
     <div class="sh-band" id="band"><button class="grab" id="grab" aria-label="Fermer la fiche"></button>
       <div class="sh-head"><h2>${solid(s.name)}</h2><button class="goal-mini" id="goal"></button></div></div>
     <div class="sheet-in" id="sheet-in">
-      ${describe(id) ? `<p class="desc">${esc(describe(id))}</p>` : ''}
-      ${navStrip(id)}
       <div class="tabs" id="tabs" role="tablist"><i></i>${TABS.map(([k, n, d]) => `<button role="tab" data-tab="${k}" aria-label="${n}"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg><span>${n}</span></button>`).join('')}</div>
-      <div class="panel" data-panel="lv"><div class="lvg" id="levels"></div><div id="won"></div><div class="phs" id="phs"></div>
+      <div class="panel" data-panel="lv">${describe(id) ? `<p class="desc">${esc(describe(id))}</p>` : ''}
+        ${navStrip(id)}
+        <div class="lvg" id="levels"></div><div id="won"></div><div class="phs" id="phs"></div>
         <div class="crit"><b>Pour que ça compte</b><ul>${critOf(s).map(c => `<li>${esc(c)}</li>`).join('')}</ul></div></div>
       <div class="panel" data-panel="tech"><ol class="stepl">${g.steps.map(x => `<li>${esc(x)}</li>`).join('')}</ol><div class="errbox"><b>Erreurs fréquentes</b><ul>${g.mistakes.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></div>
       <div class="panel" data-panel="vid">${G.videosOf(s).map(v => `<button class="vid" data-vid><span class="pl"></span><b>${esc(v.t)}</b><small>Bientôt</small></button>`).join('')}</div>
@@ -335,7 +338,7 @@ function openSheet(id) {
   if (!sheet.classList.contains('open')) { sheet.classList.add('enter'); setTimeout(() => sheet.classList.remove('enter'), 460); }   // montée un peu plus lente à l'ouverture
   sheet.classList.add('open');
   fitTitle(sheet.querySelector('.sh-head h2')); cropFigures(sheet);
-  { const ns = $('#navstrip'), cu = ns?.querySelector('.cur'); if (cu) ns.scrollLeft = cu.offsetLeft - (ns.clientWidth - cu.offsetWidth) / 2;
+  { const ns = $('#navstrip'); midStrip();
     const dots = [...$('#navdots')?.children || []], cards = [...ns?.children || []];
     let seen = -1; const upd = e => { const mid = ns.scrollLeft + ns.clientWidth / 2; let bi = 0, bd = 1e9; cards.forEach((c, i) => { const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid); if (d < bd) { bd = d; bi = i; } }); dots.forEach((d, i) => d.classList.toggle('on', i === bi)); if (e && seen >= 0 && seen !== bi) haptic('tick'); seen = bi; };
     if (ns) { ns.addEventListener('scroll', upd, { passive: true }); upd(); } }
